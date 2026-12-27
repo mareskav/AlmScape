@@ -9,6 +9,7 @@ internal sealed class Settings
     public double Latitude { get; set; } = 47.5;
     public double Longitude { get; set; } = 11.0;
     public string View { get; set; } = "eibsee";
+    public string Weather { get; set; } = "live";
     public int Fps { get; set; } = 24;
     public double RenderScale { get; set; } = 0.75;
     public double PauseWhenCovered { get; set; } = 0.95;

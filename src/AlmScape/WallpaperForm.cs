@@ -11,6 +11,7 @@ internal sealed class WallpaperForm : Form
     private readonly Settings _settings;
     private bool _ready;
     private bool _paused;
+    private string _weather = "";
 
     public Screen Monitor { get; }
 
@@ -44,6 +45,7 @@ internal sealed class WallpaperForm : Form
             _ready = e.IsSuccess;
             Log.Write($"renderer {Monitor.DeviceName}: loaded={e.IsSuccess}");
             Send();
+            SendWeather();
         };
         core.Navigate(string.Create(CultureInfo.InvariantCulture,
             $"https://almscape.invalid/index.html?lat={_settings.Latitude}&lon={_settings.Longitude}&view={Uri.EscapeDataString(_settings.View)}&fps={_settings.Fps}&scale={_settings.RenderScale}"));
@@ -55,6 +57,18 @@ internal sealed class WallpaperForm : Form
         _paused = paused;
         Log.Write($"{Monitor.DeviceName}: {(paused ? "paused" : "running")}");
         Send();
+    }
+
+    public void SetWeather(string message)
+    {
+        if (_weather == message) return;
+        _weather = message;
+        SendWeather();
+    }
+
+    private void SendWeather()
+    {
+        if (_ready && _weather.Length > 0) _view.CoreWebView2.PostWebMessageAsString("weather:" + _weather);
     }
 
     private void Send()

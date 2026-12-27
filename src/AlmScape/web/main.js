@@ -1,5 +1,6 @@
 import { moonIllumination, moonPosition, sunPosition } from './astro.js';
 import { fragment, vertex } from './shader.js';
+import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -15,6 +16,10 @@ const fixedTime = query.has('time') ? new Date(query.get('time')) : null;
 // Which view; its pictures and camera data are made by scene/build.py.
 const view = (query.get('view') ?? '').replace(/[^a-z0-9-]/g, '') || 'eibsee';
 
+// The host sends the weather; in a browser try ?weather=rain and the other names in weather.js.
+let weather = PRESETS[query.get('weather')] ?? FAIR;
+let drift = 0;
+
 const report = message => window.chrome?.webview?.postMessage(message);
 const canvas = document.getElementById('scene');
 const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' });
@@ -27,6 +32,7 @@ let handle = 0;
 let last = 0;
 let sky = null;
 let skyAt = 0;
+let drawnAt = 0;
 
 function compile(type, source) {
   const shader = gl.createShader(type);
@@ -44,7 +50,7 @@ function setUp() {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   uniforms = Object.fromEntries(['uSize', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uSunAz', 'uMoonAlt', 'uMoonAz',
-    'uMoonLit', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
+    'uMoonLit', 'uCloud', 'uFog', 'uRain', 'uSnow', 'uStorm', 'uWind', 'uDrift', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
     .map(name => [name, gl.getUniformLocation(program, name)]));
   gl.uniform1f(uniforms.uTanHalf, Math.tan((camera.fov * Math.PI) / 360));
   gl.uniform1f(uniforms.uHorizon, camera.horizon);
@@ -106,6 +112,17 @@ function draw(now) {
   gl.uniform1f(uniforms.uMoonAlt, sky.moon.altitude);
   gl.uniform1f(uniforms.uMoonAz, sky.moon.azimuth);
   gl.uniform1f(uniforms.uMoonLit, sky.lit);
+  const wind = crosswind(weather, camera.heading);
+  // Clouds add up their way, so that a change of the wind does not move them at once.
+  drift += (Math.min(Math.max(now - drawnAt, 0), 100) / 1000) * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
+  drawnAt = now;
+  gl.uniform1f(uniforms.uCloud, weather.cloud);
+  gl.uniform1f(uniforms.uFog, weather.fog);
+  gl.uniform1f(uniforms.uRain, weather.rain);
+  gl.uniform1f(uniforms.uSnow, weather.snow);
+  gl.uniform1f(uniforms.uStorm, weather.storm);
+  gl.uniform1f(uniforms.uWind, wind);
+  gl.uniform1f(uniforms.uDrift, drift);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -137,7 +154,12 @@ function setPaused(value) {
   }
 }
 
-window.chrome?.webview?.addEventListener('message', event => setPaused(event.data === 'pause'));
+window.chrome?.webview?.addEventListener('message', ({ data }) => {
+  if (!data.startsWith('weather:')) return setPaused(data === 'pause');
+  weather = fromMessage(JSON.parse(data.slice('weather:'.length)));
+  report(`weather cloud=${weather.cloud} fog=${weather.fog} rain=${weather.rain} snow=${weather.snow}`);
+  if (paused && uniforms) draw(performance.now());
+});
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   cancelAnimationFrame(handle);
