@@ -18,6 +18,7 @@
   <ItemGroup>
     <!-- Inside the exe, so that one file is the whole program. -->
     <EmbeddedResource Include="web\**\*" LogicalName="web/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="web/notices.txt" />
   </ItemGroup>
 
   <ItemGroup>

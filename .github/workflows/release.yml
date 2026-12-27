@@ -19,7 +19,7 @@ jobs:
       - run: node --test tests/astro.test.mjs
       - run: ./build.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
         shell: pwsh
-      - run: gh release create $env:GITHUB_REF_NAME (Get-Item dist/*.exe) --title "AlmScape $env:GITHUB_REF_NAME" --generate-notes
+      - run: gh release create $env:GITHUB_REF_NAME (Get-Item dist/*.exe) THIRD-PARTY-NOTICES.md LICENSE --title "AlmScape $env:GITHUB_REF_NAME" --generate-notes
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
