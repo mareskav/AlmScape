@@ -9,6 +9,7 @@ export const fragment = `#version 300 es
 precision highp float;
 
 uniform vec2 uSize;
+uniform float uHeading;
 uniform float uTime;
 uniform vec2 uSun;        // position in screen space, x 0..1, y 0..1
 uniform vec2 uMoon;
@@ -112,10 +113,14 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   vec3 sky = mix(horizonColor(day, dusk), zenith, pow(clamp((uv.y - 0.3) / 0.7, 0.0, 1.0), 0.6));
 
   // Stars.
-  vec2 grid = uv * uSize / 3.0;
-  float star = step(0.9965, hash(floor(grid)));
+  vec2 grid = p * 150.0;
+  vec2 cell = floor(grid);
+  float magnitude = pow(hash(cell + 11.0), 7.0);
+  vec2 at = 0.25 + 0.5 * vec2(hash(cell + 23.0), hash(cell + 37.0));
+  float pixel = 150.0 / uSize.y;
+  float star = step(0.88, hash(cell)) * (0.22 + 1.2 * magnitude) * exp(-pow(length(fract(grid) - at) / (pixel * (0.75 + 0.7 * magnitude)), 2.0));
   float twinkle = 0.65 + 0.35 * sin(uTime * 2.0 + hash(floor(grid) + 5.0) * 40.0);
-  sky += star * twinkle * smoothstep(-4.0, -12.0, uSunAlt) * 0.8 * smoothstep(0.3, 0.6, uv.y)
+  sky += star * twinkle * smoothstep(-4.0, -12.0, uSunAlt) * smoothstep(0.25, 0.55, uv.y)
     * (1.0 - smoothstep(0.2, 0.8, uCloud));
 
   // Sun and its glow.
@@ -123,12 +128,11 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   float ds = distance(p, sun);
   vec3 sunColor = mix(vec3(1.0, 0.55, 0.25), vec3(1.0, 0.96, 0.86), smoothstep(0.0, 25.0, uSunAlt));
   float sunUp = smoothstep(-6.0, 0.0, uSunAlt);
-  sky += sunColor * sunUp * (0.35 * exp(-ds * 7.0) + 0.25 * exp(-ds * 25.0));
-  sky = mix(sky, sunColor * 1.15, sunUp * smoothstep(0.028, 0.024, ds));
+  sky += sunColor * sunUp * (0.30 * exp(-ds * 5.0) + 0.55 * exp(-ds * 22.0)) * (1.0 - 0.9 * overcast());
 
   // Moon: a sphere lit from the direction of the Sun.
   vec2 moon = vec2(uMoon.x * aspect, uMoon.y);
-  vec2 md = (p - moon) / 0.026;
+  vec2 md = (p - moon) / 0.019;
   float r2 = dot(md, md);
   float moonUp = smoothstep(-2.0, 2.0, uMoonAlt);
   if (r2 < 1.0 && moonUp > 0.0) {
@@ -138,20 +142,28 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
     float lit = smoothstep(-0.05, 0.15, dot(n, vec3(toSun * sin(phase), cos(phase))));
     float maria = 0.75 + 0.35 * fbm(md * 2.3 + 4.0);
     vec3 face = vec3(0.92, 0.93, 0.90) * maria;
-    float alpha = moonUp * smoothstep(1.0, 0.85, r2);
+    float alpha = moonUp * smoothstep(1.0, 0.85, r2) * (1.0 - 0.95 * overcast());
     sky = mix(sky, mix(sky + face * 0.04, face, lit), alpha * mix(1.0, 0.75, day));
   }
   sky += vec3(0.35, 0.42, 0.55) * moonUp * uMoonLit * (1.0 - day) * 0.18 * exp(-distance(p, moon) * 9.0);
 
   // Drifting clouds, more and lower the more of the sky they cover, then a closed grey layer.
-  float shape = fbm(vec2(p.x * 1.6 - uDrift, uv.y * 5.0));
-  float from = mix(0.80, 0.24, uCloud);
+  float lift = 0.55 / (0.22 + max(uv.y - uHorizon, 0.0));
+  vec2 q = vec2((uv.x - 0.5) * aspect * (0.7 + 0.4 * lift) - uDrift, lift * 5.5);
+  q += 0.35 * fbm(q * 1.7 + 9.0);
+  float shape = fbm(q);
+  float thick = fbm(q + vec2(normalize(sun - p + 1e-4).x, -normalize(sun - p + 1e-4).y) * 0.16);
+  float from = mix(0.72, 0.24, uCloud);
   float cloud = smoothstep(from, from + 0.3, shape);
   cloud *= smoothstep(mix(0.45, 0.2, uCloud), 0.7, uv.y) * smoothstep(0.0, 0.15, uCloud);
   vec3 cloudColor = mix(vec3(0.07, 0.085, 0.13), vec3(0.97, 0.97, 0.99), day);
   cloudColor = mix(cloudColor, vec3(1.0, 0.60, 0.42), dusk * 0.7);
+  float shade = clamp(0.5 + (shape - thick) * 5.0, 0.0, 1.0);
+  cloudColor = mix(cloudColor * vec3(0.56, 0.63, 0.76), cloudColor * 1.08, shade);
   cloudColor = mix(cloudColor, greyColor(day), overcast());
-  sky = mix(sky, cloudColor, cloud * mix(0.65, 0.85, uCloud));
+  sky = mix(sky, cloudColor, cloud * mix(0.8, 0.95, uCloud));
+  float disc = sunUp * smoothstep(0.022, 0.012, ds) * (1.0 - cloud) * (1.0 - overcast()) * (1.0 - 0.7 * uFog);
+  sky = mix(sky, sunColor * 2.4, disc);
   sky = mix(sky, greyColor(day) * (0.75 + 0.5 * shape), overcast() * 0.95);
   sky = mix(sky, horizonColor(day, dusk), uFog * (1.0 - 0.5 * smoothstep(0.4, 1.0, uv.y)));
   return sky + lightning() * vec3(0.45, 0.50, 0.65) * (0.3 + shape);
@@ -188,10 +200,10 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float grain = noise(ground * 0.6) * 0.5 + noise(ground * 0.15) * 0.5;
 
   // Rock, meadow, forest floor, trees.
-  vec3 rock = mix(vec3(0.30, 0.29, 0.30), vec3(0.50, 0.48, 0.46), grain);
+  vec3 rock = mix(vec3(0.36, 0.345, 0.33), vec3(0.52, 0.50, 0.465), grain);
   float spring = uSeason.x, autumn = uSeason.y, winter = uSeason.z;
   float summer = 1.0 - spring - autumn - winter;
-  float patches = smoothstep(0.25, 0.75, fbm(ground * 0.11));
+  float patches = 0.3 + 0.4 * smoothstep(0.2, 0.8, fbm(ground * vec2(0.05, 0.14))) + 0.2 * (grain - 0.5);
   vec3 meadow = summer * mix(vec3(0.16, 0.27, 0.07), vec3(0.36, 0.44, 0.15), patches)
     + spring * mix(vec3(0.17, 0.33, 0.07), vec3(0.42, 0.54, 0.15), patches)
     + autumn * mix(vec3(0.27, 0.20, 0.07), vec3(0.52, 0.40, 0.13), patches)
@@ -206,7 +218,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   // Snow above the snow line of the season, and everywhere when it lies at the reported place.
   float line = mix(uSnowLine, 0.0, uGround);
-  float snow = smoothstep(line - 300.0, line + 350.0, height + (grain - 0.5) * 600.0) * smoothstep(0.45, 0.8, n.z);
+  float snow = smoothstep(line - 300.0, line + 350.0, height + (fbm(ground * 0.02) - 0.5) * 500.0 + (n.z - 0.7) * 900.0) * smoothstep(0.42, 0.66, n.z + (grain - 0.5) * 0.12);
   // The forest hides it, in winter the crowns are dusted.
   float dusting = max(winter, uGround) * smoothstep(0.3, 0.8, grain);
   snow *= mix(1.0, 0.7 * dusting, smoothstep(0.2, 0.4, material));
@@ -223,13 +235,17 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   vec3 ambient = mix(vec3(0.12, 0.17, 0.31), vec3(0.48, 0.56, 0.72), day);
   ambient = mix(ambient, vec3(0.42, 0.32, 0.38), dusk * 0.6);
   ambient = mix(ambient, vec3(dot(ambient, vec3(0.333))) * 1.15, overcast()) * (1.0 - 0.2 * uRain);
-  light += ambient * (0.55 + 0.45 * n.z);
+  vec3 fill = normalize(vec3(-sunDir.xy, 0.55));
+  light += ambient * (0.40 + 0.35 * n.z + 0.55 * max(dot(n, fill), 0.0));
   float moonUp = smoothstep(-2.0, 5.0, uMoonAlt);
   light += vec3(0.16, 0.22, 0.36) * moonUp * uMoonLit * (1.0 - day) * (1.0 - 0.85 * overcast()) * max(dot(n, direction(max(uMoonAlt, 5.0), uMoonAz)), 0.0);
   vec3 lit = albedo * (light + lightning() * 1.2 * (0.4 + 0.6 * n.z));
 
   // Haze with distance, and mist lying low in the mornings.
-  vec3 haze = horizonColor(day, dusk) * 0.95;
+  float off = abs(mod(uHeading + (t.x - 0.5) * 62.0 - uSunAz + 540.0, 360.0) - 180.0);
+  float toward = exp(-off * off / 1800.0);
+  vec3 cool = mix(vec3(0.085, 0.135, 0.240), vec3(0.50, 0.66, 0.88), day);
+  vec3 haze = mix(horizonColor(day, dusk), cool, max(dusk * (0.85 - 0.6 * toward), 0.35 * day * (1.0 - dusk)) * (1.0 - max(overcast(), uFog))) * 0.95;
   lit = mix(lit, haze, 1.0 - exp(-away / mix(24000.0, 9000.0, max(uRain, uSnow))));
   float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
   float mist = smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
@@ -313,7 +329,7 @@ void main() {
       vec4 shore = land(hit, dx, dy, day, dusk);
       mirrored = mix(mirrored, shore.rgb, shore.a);
     }
-    vec3 deep = mix(vec3(0.01, 0.025, 0.05), vec3(0.03, 0.22, 0.24), day);
+    vec3 deep = mix(vec3(0.01, 0.025, 0.05), mix(vec3(0.02, 0.17, 0.19), vec3(0.07, 0.11, 0.13), overcast()), day);
     float fresnel = clamp(0.35 + 0.6 * pow(1.0 - clamp(slope * 2.0, 0.0, 1.0), 4.0), 0.0, 0.92);
     col = mix(col, mix(deep, mirrored, fresnel) + ripple.x * 0.025 * day, water);
   }
@@ -322,5 +338,9 @@ void main() {
   if (uPrecipitation * uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.80, 0.84, 0.90), day), min(rainfall(p), 1.0) * 0.4);
   if (uPrecipitation * uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p), 1.0) * 0.85);
 
+  // Highlights roll off instead of clipping, and a little noise hides the banding of smooth gradients.
+  vec3 over = max(col - 0.70, 0.0);
+  col = min(col, 0.70) + 0.30 * (1.0 - exp(-over / 0.42));
+  col += (hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 91.0) - 1.0) / 255.0;
   color = vec4(col, 1.0);
 }`;

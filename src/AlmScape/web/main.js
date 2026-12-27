@@ -67,7 +67,7 @@ function setUp() {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  uniforms = Object.fromEntries(['uSize', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uSunAz', 'uMoonAlt', 'uMoonAz',
+  uniforms = Object.fromEntries(['uSize', 'uHeading', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uSunAz', 'uMoonAlt', 'uMoonAz',
     'uMoonLit', 'uCloud', 'uFog', 'uRain', 'uSnow', 'uStorm', 'uWind', 'uDrift',
     'uSeason', 'uSnowLine', 'uGround',
     'uReflections', 'uPrecipitation', 'uMist', 'uLightning', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
@@ -80,6 +80,7 @@ function setUp() {
 function showView() {
   gl.uniform1f(uniforms.uTanHalf, Math.tan((camera.fov * Math.PI) / 360));
   gl.uniform1f(uniforms.uHorizon, camera.horizon);
+  gl.uniform1f(uniforms.uHeading, camera.heading);
   gl.uniform1f(uniforms.uCameraZ, camera.height);
   textures.forEach(texture => gl.deleteTexture(texture));
   textures = pictures.map((picture, unit) => {
