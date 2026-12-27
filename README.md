@@ -64,7 +64,9 @@ building the app needs neither Blender nor the data.
 ## Settings
 
 `%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Restart the app after editing it.
-The location can also be changed in the tray menu under **Location…**, without a restart.
+The location can also be changed in the tray menu under **Location…**, without a restart: search a
+place by name, take it from Windows with **Use my location** (estimated from Wi-Fi or the network on a
+PC without GPS), or type coordinates.
 
 | Key | Meaning | Default |
 |---|---|---|
@@ -75,9 +77,10 @@ The location can also be changed in the tray menu under **Location…**, without
 | `RenderScale` | render resolution relative to the screen, 0.25–1 | 0.75 |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering | 0.95 |
 
-With `Weather` set to `live` the app asks `api.open-meteo.com` every 30 minutes for the weather, sending
+A search in **Location…** sends the typed name to `geocoding-api.open-meteo.com` (place data from
+[GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` the app asks `api.open-meteo.com` every 30 minutes for the weather, sending
 the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With
-any other choice it makes no network requests of its own. The free Open-Meteo API is for
+any other choice, and without a search, it makes no network requests of its own. The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
