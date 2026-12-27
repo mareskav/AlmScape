@@ -19,18 +19,29 @@ with the current season and weather, behind the desktop icons.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
 - Tray menu (left or right click): view, location, time of day, season, weather, quality, effects, pause,
-  start with Windows, exit, and under **More** the settings file, log and licences. The titles show the
+  start with Windows, exit, and under **More** the place name and update checks, settings file, log and
+  licences. The titles show the
   current choice, and changes apply at once.
 
 ## Download and run
 
-Get `AlmScape-<version>-x64.exe` (most PCs) or `-arm64.exe` (Snapdragon) from
-[Releases](https://github.com/mareskav/AlmScape/releases) and run it. There is no installer and no
-.NET to install; keep the file where you want it to stay and tick **Start with Windows** in the tray
-menu. To update, exit AlmScape and run the newer file. To remove it, untick that item, delete the exe
-and `%LOCALAPPDATA%\AlmScape`.
+From [Releases](https://github.com/mareskav/AlmScape/releases), take the files ending in `x64.exe`
+(most PCs) or `arm64.exe` (Snapdragon). There is no .NET to install.
 
-The exes are not code-signed, so Windows SmartScreen may warn on the first run.
+- **Installer**, `AlmScape-Setup-<version>-<arch>.exe`: installs for the current user without asking
+  for administrator rights, adds a Start menu shortcut and can start AlmScape with Windows. To update,
+  exit AlmScape and run the newer installer. Remove it in Windows Settings under **Installed apps**.
+- **Portable**, `AlmScape-<version>-<arch>.exe`: the program alone. Keep the file where you want it to
+  stay and tick **Start with Windows** in the tray menu. To update, exit AlmScape and run the newer
+  file. To remove it, untick that item and delete the file.
+
+Settings and the log stay in `%LOCALAPPDATA%\AlmScape` after removal; delete that folder by hand.
+
+Once a day AlmScape asks `api.github.com` for the latest release, and tells you about a newer one in
+the tray menu. It downloads and installs nothing by itself. **More → Check for updates** switches it
+off.
+
+The files are not code-signed, so Windows SmartScreen may warn on the first run.
 
 ## Requirements
 
@@ -40,7 +51,8 @@ The exes are not code-signed, so Windows SmartScreen may warn on the first run.
 
 ## Build and run
 
-`./build.ps1` makes the downloadable exes in `dist\`. The version is `<Version>` in
+`./build.ps1` makes the downloadable exes in `dist\`, with `-Installer` also the installers (needs
+[Inno Setup 6](https://jrsoftware.org/isinfo.php)). The version is `<Version>` in
 `src/AlmScape/AlmScape.csproj`; pushing a tag `v<version>` publishes a release.
 
 ```powershell
@@ -82,6 +94,7 @@ PC without GPS), or type coordinates.
 |---|---|---|
 | `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
 | `LookUpPlaceNames` | ask Nominatim for the name of coordinates, **More → Look up place names** in the tray menu | `true` |
+| `CheckForUpdates` | ask GitHub daily for a newer release, **More → Check for updates** | `true` |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
 | `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are in the tray menu) | `auto` |
@@ -96,7 +109,8 @@ PC without GPS), or type coordinates.
 A search in **Location…** sends the typed name to `geocoding-api.open-meteo.com` (place data from
 [GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` the app asks `api.open-meteo.com` every 30 minutes for the weather, sending
 the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With
-any other choice, and without a search, it makes no network requests of its own, with one exception: the tray
+any other choice, and without a search, it makes no network requests of its own, with two exceptions: the
+update check described above, and the tray
 menu and tooltip name the location, and for coordinates that come without a name the app asks
 `nominatim.openstreetmap.org` once, with coordinates rounded to about a kilometre
 (data © OpenStreetMap contributors). **More → Look up place names** switches that off. The free Open-Meteo API is for

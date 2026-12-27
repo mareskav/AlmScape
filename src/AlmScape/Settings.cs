@@ -16,6 +16,7 @@ internal sealed class Settings
     public string PlaceName { get; set; } = "Bavarian Alps";
     public string PlaceFor { get; set; } = "47.5, 11";
     public bool LookUpPlaceNames { get; set; } = true; // asks OpenStreetMap's Nominatim
+    public bool CheckForUpdates { get; set; } = true; // asks GitHub for the latest release
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"

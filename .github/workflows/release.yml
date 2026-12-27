@@ -17,7 +17,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs
-      - run: ./build.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+      # Not on every runner image.
+      - run: choco install innosetup --no-progress -y
+      - run: ./build.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v') -Installer
         shell: pwsh
       - run: gh release create $env:GITHUB_REF_NAME (Get-Item dist/*.exe) THIRD-PARTY-NOTICES.md LICENSE --title "AlmScape $env:GITHUB_REF_NAME" --generate-notes
         shell: pwsh

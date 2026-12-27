@@ -18,6 +18,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly TrayMenu _menu;
     private readonly PowerWatcher _power = new();
     private readonly WeatherService _weather;
+    private readonly UpdateService _updates;
     private CoreWebView2Environment? _environment;
     private bool _locked;
     private LocationDialog? _locationDialog;
@@ -32,7 +33,10 @@ internal sealed class WallpaperContext : ApplicationContext
     public WallpaperContext()
     {
         _weather = new WeatherService(_settings);
-        _menu = new TrayMenu(_settings, _weather);
+        _updates = new UpdateService(_settings);
+        _updates.Found += () => Tell($"AlmScape {_updates.Newer} is available. Click here to download it.",
+            ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
+        _menu = new TrayMenu(_settings, _weather, _updates);
         _menu.Changed += () =>
         {
             _settings.Save();
@@ -140,6 +144,7 @@ internal sealed class WallpaperContext : ApplicationContext
             SettingsChanged();
             TellIfBroken();
         }
+        if (!_locked) _updates.Tick();
         if (_building) return;
 
         // Explorer restarts destroy our child windows together with their parent.
