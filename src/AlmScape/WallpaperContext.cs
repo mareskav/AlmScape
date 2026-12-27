@@ -34,12 +34,18 @@ internal sealed class WallpaperContext : ApplicationContext
         menu.Items.Add("Log", null, (_, _) => Open(Log.FilePath));
         menu.Items.Add("Licences", null, (_, _) => Open(Path.Combine(WebAssets.Folder, "notices.txt")));
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
-        _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
+        _tray = new NotifyIcon { Icon = TrayIcon(), Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
+    }
+
+    private static Icon TrayIcon()
+    {
+        using var stream = typeof(WallpaperContext).Assembly.GetManifestResourceStream("app.ico")!;
+        return new Icon(stream, SystemInformation.SmallIconSize);
     }
 
     private ToolStripMenuItem ViewMenu()
