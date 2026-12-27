@@ -14,6 +14,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _pauseItem = new("Pause") { CheckOnClick = true };
     private readonly PowerWatcher _power = new();
+    private readonly WeatherService _weather;
     private CoreWebView2Environment? _environment;
     private bool _locked;
     private bool _building;
@@ -22,11 +23,14 @@ internal sealed class WallpaperContext : ApplicationContext
 
     public WallpaperContext()
     {
+        _weather = new WeatherService(_settings);
+        _weather.Changed += SendWeather;
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_pauseItem);
         menu.Items.Add(ViewMenu());
+        menu.Items.Add(WeatherMenu());
         var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
         autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
         menu.Items.Add(autostart);
@@ -67,6 +71,30 @@ internal sealed class WallpaperContext : ApplicationContext
         return menu;
     }
 
+    private ToolStripMenuItem WeatherMenu()
+    {
+        var menu = new ToolStripMenuItem("Weather");
+        foreach (var (id, name) in WeatherService.Modes)
+        {
+            var item = new ToolStripMenuItem(name) { Checked = id == _settings.Weather };
+            item.Click += (_, _) =>
+            {
+                foreach (ToolStripMenuItem other in menu.DropDownItems) other.Checked = other == item;
+                _settings.Weather = id;
+                _settings.Save();
+                SendWeather();
+            };
+            menu.DropDownItems.Add(item);
+        }
+        return menu;
+    }
+
+    private void SendWeather()
+    {
+        var message = _weather.Message;
+        foreach (var (form, _) in _windows) form.SetWeather(message);
+    }
+
     private void Tick()
     {
         if (_building) return;
@@ -79,6 +107,7 @@ internal sealed class WallpaperContext : ApplicationContext
             return;
         }
 
+        if (!_locked && !_power.DisplayOff) _weather.Tick();
         var forced = _pauseItem.Checked || _locked || _power.DisplayOff;
         var covering = forced ? [] : Visibility.CoveringWindows();
         foreach (var (form, _) in _windows)
@@ -106,6 +135,7 @@ internal sealed class WallpaperContext : ApplicationContext
                 // Never show a window that could cover the icons.
                 if (!DesktopLayer.Attach(handle, screen.Bounds))
                     throw new InvalidOperationException("could not attach behind the desktop icons");
+                form.SetWeather(_weather.Message);
                 form.Show();
                 await form.StartAsync(_environment);
             }

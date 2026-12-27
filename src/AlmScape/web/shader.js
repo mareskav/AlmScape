@@ -18,6 +18,15 @@ uniform float uMoonAlt;
 uniform float uMoonAz;
 uniform float uMoonLit;   // 0..1
 
+// Weather, see weather.js. Amounts are 0..1.
+uniform float uCloud;
+uniform float uFog;
+uniform float uRain;
+uniform float uSnow;
+uniform float uStorm;
+uniform float uWind;      // km/h across the picture, positive to the right
+uniform float uDrift;     // how far the clouds have moved
+
 // The prerendered mountains, see scene/build.py.
 uniform sampler2D uNormal;
 uniform sampler2D uData;
@@ -61,9 +70,27 @@ vec3 direction(float altitude, float azimuth) {
   return vec3(sin(z) * cos(a), cos(z) * cos(a), sin(a));   // east, north, up
 }
 
+// How much the sky is closed.
+float overcast() {
+  return smoothstep(0.55, 0.95, uCloud);
+}
+
+vec3 greyColor(float day) {
+  return mix(vec3(0.050, 0.060, 0.085), vec3(0.58, 0.62, 0.68), day) * (1.0 - 0.3 * uRain - 0.15 * uStorm);
+}
+
+// A short single flash every few seconds of a thunderstorm, never a flicker.
+float lightning() {
+  float slot = floor(uTime / 7.0);
+  float chance = hash(vec2(slot, 3.0));
+  float since = uTime - slot * 7.0 - chance * 5.0;
+  return uStorm * step(0.45, chance) * step(0.0, since) * exp(-since * 7.0);
+}
+
 vec3 horizonColor(float day, float dusk) {
   vec3 horizon = mix(vec3(0.085, 0.135, 0.240), vec3(0.62, 0.77, 0.92), day);
-  return mix(horizon, vec3(0.98, 0.49, 0.26), dusk * 0.85);
+  horizon = mix(horizon, vec3(0.98, 0.49, 0.26), dusk * 0.85 * (1.0 - overcast()));
+  return mix(horizon, greyColor(day) * 1.1, max(overcast(), uFog));
 }
 
 vec3 skyAt(vec2 uv, float day, float dusk) {
@@ -77,7 +104,8 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   vec2 grid = uv * uSize / 3.0;
   float star = step(0.9965, hash(floor(grid)));
   float twinkle = 0.65 + 0.35 * sin(uTime * 2.0 + hash(floor(grid) + 5.0) * 40.0);
-  sky += star * twinkle * smoothstep(-4.0, -12.0, uSunAlt) * 0.8 * smoothstep(0.3, 0.6, uv.y);
+  sky += star * twinkle * smoothstep(-4.0, -12.0, uSunAlt) * 0.8 * smoothstep(0.3, 0.6, uv.y)
+    * (1.0 - smoothstep(0.2, 0.8, uCloud));
 
   // Sun and its glow.
   vec2 sun = vec2(uSun.x * aspect, uSun.y);
@@ -104,12 +132,18 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   }
   sky += vec3(0.35, 0.42, 0.55) * moonUp * uMoonLit * (1.0 - day) * 0.18 * exp(-distance(p, moon) * 9.0);
 
-  // Thin drifting clouds.
-  float cloud = smoothstep(0.52, 0.82, fbm(vec2(p.x * 1.6 + uTime * 0.012, uv.y * 5.0)));
-  cloud *= smoothstep(0.42, 0.7, uv.y);
+  // Drifting clouds, more and lower the more of the sky they cover, then a closed grey layer.
+  float shape = fbm(vec2(p.x * 1.6 - uDrift, uv.y * 5.0));
+  float from = mix(0.80, 0.24, uCloud);
+  float cloud = smoothstep(from, from + 0.3, shape);
+  cloud *= smoothstep(mix(0.45, 0.2, uCloud), 0.7, uv.y) * smoothstep(0.0, 0.15, uCloud);
   vec3 cloudColor = mix(vec3(0.07, 0.085, 0.13), vec3(0.97, 0.97, 0.99), day);
   cloudColor = mix(cloudColor, vec3(1.0, 0.60, 0.42), dusk * 0.7);
-  return mix(sky, cloudColor, cloud * 0.65);
+  cloudColor = mix(cloudColor, greyColor(day), overcast());
+  sky = mix(sky, cloudColor, cloud * mix(0.65, 0.85, uCloud));
+  sky = mix(sky, greyColor(day) * (0.75 + 0.5 * shape), overcast() * 0.95);
+  sky = mix(sky, horizonColor(day, dusk), uFog * (1.0 - 0.5 * smoothstep(0.4, 1.0, uv.y)));
+  return sky + lightning() * vec3(0.45, 0.50, 0.65) * (0.3 + shape);
 }
 
 // The pictures cover the screen, anchored at the bottom: wide screens lose sky, narrow ones the sides.
@@ -153,28 +187,61 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float snow = smoothstep(2400.0, 3050.0, height + (grain - 0.5) * 600.0) * smoothstep(0.45, 0.8, n.z);
   albedo = mix(albedo, vec3(0.90, 0.93, 0.98), snow * (1.0 - smoothstep(0.2, 0.4, material)));
 
+  albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
+
   vec3 sunDir = direction(max(uSunAlt, 2.0), uSunAz);
   float baked = uSunAz < 180.0
     ? mix(shadows.r, shadows.g, smoothstep(105.0, 180.0, uSunAz))
     : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uSunAz));
   vec3 sunColor = mix(vec3(1.25, 0.60, 0.32), vec3(1.15, 1.08, 0.95), smoothstep(0.0, 25.0, uSunAlt));
-  vec3 light = sunColor * max(dot(n, sunDir), 0.0) * baked * smoothstep(-2.0, 5.0, uSunAlt);
+  vec3 light = sunColor * max(dot(n, sunDir), 0.0) * baked * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - 0.9 * overcast());
   vec3 ambient = mix(vec3(0.12, 0.17, 0.31), vec3(0.48, 0.56, 0.72), day);
   ambient = mix(ambient, vec3(0.42, 0.32, 0.38), dusk * 0.6);
+  ambient = mix(ambient, vec3(dot(ambient, vec3(0.333))) * 1.15, overcast()) * (1.0 - 0.2 * uRain);
   light += ambient * (0.55 + 0.45 * n.z);
   float moonUp = smoothstep(-2.0, 5.0, uMoonAlt);
-  light += vec3(0.16, 0.22, 0.36) * moonUp * uMoonLit * (1.0 - day) * max(dot(n, direction(max(uMoonAlt, 5.0), uMoonAz)), 0.0);
-  vec3 lit = albedo * light;
+  light += vec3(0.16, 0.22, 0.36) * moonUp * uMoonLit * (1.0 - day) * (1.0 - 0.85 * overcast()) * max(dot(n, direction(max(uMoonAlt, 5.0), uMoonAz)), 0.0);
+  vec3 lit = albedo * (light + lightning() * 1.2 * (0.4 + 0.6 * n.z));
 
   // Haze with distance, and mist lying low in the mornings.
   vec3 haze = horizonColor(day, dusk) * 0.95;
-  lit = mix(lit, haze, 1.0 - exp(-away / 24000.0));
+  lit = mix(lit, haze, 1.0 - exp(-away / mix(24000.0, 9000.0, max(uRain, uSnow))));
   float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
   float mist = smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
   mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uTime * 0.006, t.y * 26.0)));
   lit = mix(lit, haze * 1.05, mist * (0.2 + 0.6 * morning));
+  // Weather fog, thinner around the summits.
+  lit = mix(lit, haze, uFog * (1.0 - exp(-away / 3000.0)) * mix(1.0, 0.6, smoothstep(1500.0, 3200.0, height)));
 
   return vec4(lit, coverage);
+}
+
+// Falling streaks in three depths. p is in screen heights.
+float rainfall(vec2 p) {
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float s = 1.0 + float(i) * 0.6;
+    vec2 g = vec2((p.x - p.y * uWind * 0.008) * 70.0 * s, p.y * 9.0 * s);
+    g.y += uTime * 16.0 + hash(vec2(floor(g.x), float(i))) * 7.0;
+    vec2 f = fract(g);
+    float drop = step(1.0 - 0.3 * uRain, hash(floor(g) + float(i) * 31.0));
+    sum += drop * smoothstep(0.16, 0.0, abs(f.x - 0.5)) * smoothstep(0.0, 0.3, f.y) * smoothstep(1.0, 0.4, f.y) / s;
+  }
+  return sum;
+}
+
+float snowfall(vec2 p) {
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float s = 14.0 * (1.0 + float(i) * 0.7);
+    vec2 g = p * s;
+    g += vec2(-uTime * uWind * 0.06, uTime * (1.4 - 0.2 * float(i))) + float(i) * 17.3;
+    float h = hash(floor(g) + float(i) * 13.0);
+    vec2 centre = vec2(0.5 + 0.25 * sin(uTime * 0.8 + h * 40.0), 0.3 + 0.4 * hash(floor(g) + 71.0));
+    float flake = step(1.0 - 0.6 * uSnow, h) * smoothstep(0.13, 0.04, length(fract(g) - centre));
+    sum += flake * (1.0 - 0.22 * float(i));
+  }
+  return sum;
 }
 
 void main() {
@@ -197,6 +264,7 @@ void main() {
   if (water > 0.0) {
     // Mirror: walk up the picture until the reflected ray runs into something.
     vec2 ripple = vec2(noise(vec2(t.x * 260.0 + uTime * 0.5, t.y * 900.0)), noise(vec2(t.x * 240.0, t.y * 800.0 - uTime * 0.7))) - 0.5;
+    ripple *= 1.0 + min(abs(uWind), 40.0) / 20.0 + uRain;
     vec3 r = ray(t);
     float slope = -r.z / length(r.xy);
     float here = metres(data.r / data.b);
@@ -224,6 +292,10 @@ void main() {
     float fresnel = clamp(0.35 + 0.6 * pow(1.0 - clamp(slope * 2.0, 0.0, 1.0), 4.0), 0.0, 0.92);
     col = mix(col, mix(deep, mirrored, fresnel) + ripple.x * 0.025 * day, water);
   }
+
+  vec2 p = gl_FragCoord.xy / uSize.y;
+  if (uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.80, 0.84, 0.90), day), min(rainfall(p), 1.0) * 0.4);
+  if (uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p), 1.0) * 0.85);
 
   color = vec4(col, 1.0);
 }`;

@@ -2,17 +2,19 @@
 
 Original live wallpaper for Windows: alpine landscape that follows real time, sun, moon, weather and seasons.
 
-**Status: phase 2.** Mountain views rendered from real terrain, lit by the Sun and Moon of the moment,
-behind the desktop icons. Weather, seasons and quality presets are not there yet.
+**Status: phase 3.** Mountain views rendered from real terrain, lit by the Sun and Moon of the moment,
+with the current weather, behind the desktop icons. Seasons and quality presets are not there yet.
 
 ## What it does
 
 - Views: the Zugspitze from the Eibsee, the Matterhorn from the Riffelsee, Mont Blanc from Lac Blanc,
   Eiger, Mönch and Jungfrau from the Männlichen and the Watzmann.
 - Sun and Moon positions are computed locally for the configured location.
+- Current weather for the configured location: clouds, fog, rain, snow, thunderstorm and wind, from
+  [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
-- Tray menu: version, pause, view, start with Windows, settings file, log, licences, exit.
+- Tray menu: version, pause, view, weather, start with Windows, settings file, log, licences, exit.
 
 ## Download and run
 
@@ -39,10 +41,10 @@ The exes are not code-signed, so Windows SmartScreen may warn on the first run.
 dotnet run --project src/AlmScape -c Release
 ```
 
-Tests of the astronomy code (Node.js):
+Tests of the astronomy and weather code (Node.js):
 
 ```powershell
-node --test tests/astro.test.mjs
+node --test tests/astro.test.mjs tests/weather.test.mjs
 ```
 
 ## The mountain pictures
@@ -65,13 +67,18 @@ building the app needs neither Blender nor the data.
 
 | Key | Meaning | Default |
 |---|---|---|
-| `Latitude`, `Longitude` | location for Sun and Moon | 47.5, 11.0 (Bavarian Alps) |
+| `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
 | `View` | mountain view, also in the tray menu | `eibsee` |
+| `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
 | `Fps` | frame rate limit | 24 |
 | `RenderScale` | render resolution relative to the screen, 0.25–1 | 0.75 |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering | 0.95 |
 
-The location stays on your computer; the app makes no network requests of its own.
+With `Weather` set to `live` the app asks `api.open-meteo.com` every 30 minutes for the weather, sending
+the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With
+any other choice it makes no network requests of its own. The free Open-Meteo API is for
+non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License
 

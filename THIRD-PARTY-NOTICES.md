@@ -18,6 +18,13 @@ not endorsed by the European Union, ESA, DLR or Airbus.
 
 Licence: https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf
 
+Weather data
+------------
+
+Weather data by Open-Meteo.com (https://open-meteo.com/), licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). The app fetches it at run time and turns it into
+visual effects. The free API is for non-commercial use: https://open-meteo.com/en/terms
+
 Microsoft Edge WebView2 SDK
 ---------------------------
 

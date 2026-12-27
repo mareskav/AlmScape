@@ -1,0 +1,50 @@
+// What the renderer needs to know about the weather. Amounts are 0..1, wind is km/h and the direction it blows from.
+const make = values => ({ cloud: 0.3, fog: 0, rain: 0, snow: 0, storm: 0, wind: 6, from: 270, ...values });
+
+// Used when there is no current report.
+export const FAIR = make({});
+
+// The choices of the tray menu besides live weather.
+export const PRESETS = {
+  clear: make({ cloud: 0.05 }),
+  cloudy: make({ cloud: 0.6 }),
+  overcast: make({ cloud: 1 }),
+  fog: make({ cloud: 0.7, fog: 0.85 }),
+  rain: make({ cloud: 0.95, fog: 0.1, rain: 0.6 }),
+  snow: make({ cloud: 0.9, fog: 0.2, snow: 0.6 }),
+  storm: make({ cloud: 1, fog: 0.1, rain: 1, storm: 1, wind: 35 }),
+};
+
+// WMO weather codes of precipitation, with how hard it comes down.
+const RAIN = { 51: 0.15, 53: 0.25, 55: 0.35, 56: 0.2, 57: 0.35, 61: 0.35, 63: 0.6, 65: 1, 66: 0.35, 67: 0.8,
+  80: 0.4, 81: 0.65, 82: 1, 95: 0.75, 96: 0.85, 99: 1 };
+const SNOW = { 71: 0.3, 73: 0.6, 75: 1, 77: 0.2, 85: 0.5, 86: 1 };
+
+const clamp = value => Math.min(Math.max(value, 0), 1);
+const number = (value, fallback) => (Number.isFinite(value) ? value : fallback);
+
+/** The "current" block of an Open-Meteo forecast. */
+export function fromOpenMeteo(current) {
+  if (!current) return FAIR;
+  const code = current.weather_code;
+  const rain = RAIN[code] ?? 0;
+  const snow = SNOW[code] ?? 0;
+  const fogCode = code === 45 || code === 48 ? 0.85 : 0;
+  const murk = clamp(1 - number(current.visibility, 100000) / 5000);
+  const cloud = clamp(number(current.cloud_cover, FAIR.cloud * 100) / 100);
+  return make({
+    cloud: rain || snow ? Math.max(cloud, 0.8) : cloud,
+    fog: Math.max(fogCode, murk),
+    rain,
+    snow,
+    storm: code >= 95 ? 1 : 0,
+    wind: number(current.wind_speed_10m, FAIR.wind),
+    from: number(current.wind_direction_10m, FAIR.from),
+  });
+}
+
+/** A message of the host: {mode: "live", current: {...}} or {mode: "rain"}. */
+export const fromMessage = ({ mode, current }) => (mode === 'live' ? fromOpenMeteo(current) : PRESETS[mode] ?? FAIR);
+
+/** Wind across the picture in km/h, positive to the right, for a camera looking towards `heading`. */
+export const crosswind = ({ wind, from }, heading) => -wind * Math.sin(((from - heading) * Math.PI) / 180);
