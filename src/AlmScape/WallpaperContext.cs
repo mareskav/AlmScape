@@ -35,11 +35,7 @@ internal sealed class WallpaperContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_pauseItem);
-        menu.Items.Add(Choice("View", Views.All(), _settings.View, id =>
-        {
-            _settings.View = id;
-            Reload();
-        }));
+        menu.Items.Add(ViewMenu());
         menu.Items.Add(Choice("Season", Seasons, _settings.Season, id =>
         {
             _settings.Season = id;
@@ -51,6 +47,21 @@ internal sealed class WallpaperContext : ApplicationContext
             _settings.Save();
             SendWeather();
         }));
+        menu.Items.Add(Choice("Quality", Quality.Levels, _settings.Quality, id =>
+        {
+            _settings.Quality = id;
+            _settings.Save();
+        }));
+        var effects = new ToolStripMenuItem("Effects");
+        effects.DropDownItems.AddRange(
+        [
+            Toggle("Water reflections", _settings.Reflections, on => _settings.Reflections = on),
+            Toggle("Rain and snow", _settings.Precipitation, on => _settings.Precipitation = on),
+            Toggle("Mist", _settings.Mist, on => _settings.Mist = on),
+            Toggle("Lightning", _settings.Lightning, on => _settings.Lightning = on),
+        ]);
+        menu.Items.Add(effects);
+        menu.Items.Add(Toggle("Lower quality on battery", _settings.LowerOnBattery, on => _settings.LowerOnBattery = on));
         menu.Items.Add("Location…", null, (_, _) => AskLocation());
         var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
         autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
@@ -78,16 +89,64 @@ internal sealed class WallpaperContext : ApplicationContext
         string current, Action<string> chosen)
     {
         var menu = new ToolStripMenuItem(title);
+        var items = new List<ToolStripMenuItem>();
         foreach (var (id, name) in choices)
         {
             var item = new ToolStripMenuItem(name) { Checked = id == current };
+            items.Add(item);
             item.Click += (_, _) =>
             {
-                foreach (ToolStripMenuItem other in menu.DropDownItems) other.Checked = other == item;
+                foreach (var other in items) other.Checked = other == item;
                 chosen(id);
             };
             menu.DropDownItems.Add(item);
         }
+        return menu;
+    }
+
+    /// <summary>A ticked or unticked item; the next tick passes the change on.</summary>
+    private ToolStripMenuItem Toggle(string title, bool on, Action<bool> changed)
+    {
+        var item = new ToolStripMenuItem(title) { Checked = on, CheckOnClick = true };
+        item.CheckedChanged += (_, _) =>
+        {
+            changed(item.Checked);
+            _settings.Save();
+        };
+        return item;
+    }
+
+    /// <summary>The view of all monitors and, with more than one, of each of them.</summary>
+    private ToolStripMenuItem ViewMenu()
+    {
+        var menu = new ToolStripMenuItem("View");
+        // Built when opened: monitors come and go.
+        void Fill()
+        {
+            menu.DropDownItems.Clear();
+            var all = Choice("", Views.All(), _settings.MonitorViews.Count == 0 ? _settings.View : "", id =>
+            {
+                _settings.View = id;
+                _settings.MonitorViews.Clear();
+                Reload();
+            });
+            menu.DropDownItems.AddRange(all.DropDownItems.Cast<ToolStripItem>().ToArray());
+            var screens = Screen.AllScreens;
+            if (screens.Length < 2) return;
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            for (var i = 0; i < screens.Length; i++)
+            {
+                var monitor = screens[i].DeviceName;
+                var title = $"Monitor {i + 1} ({screens[i].Bounds.Width} × {screens[i].Bounds.Height})";
+                menu.DropDownItems.Add(Choice(title, Views.All(), _settings.ViewFor(monitor), id =>
+                {
+                    _settings.MonitorViews[monitor] = id;
+                    Reload();
+                }));
+            }
+        }
+        Fill();
+        menu.DropDownOpening += (_, _) => Fill();
         return menu;
     }
 
@@ -138,9 +197,16 @@ internal sealed class WallpaperContext : ApplicationContext
         if (!_locked && !_power.DisplayOff) _weather.Tick();
         var forced = _pauseItem.Checked || _locked || _power.DisplayOff;
         var covering = forced ? [] : Visibility.CoveringWindows();
+        var options = Options();
         foreach (var (form, _) in _windows)
+        {
+            form.SetOptions(options);
             form.SetPaused(forced || Visibility.Covered(form.Monitor.WorkingArea, covering) >= _settings.PauseWhenCovered);
+        }
     }
+
+    private string Options() =>
+        Quality.Message(_settings, SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline);
 
     private async Task RebuildAsync()
     {
@@ -164,6 +230,7 @@ internal sealed class WallpaperContext : ApplicationContext
                 if (!DesktopLayer.Attach(handle, screen.Bounds))
                     throw new InvalidOperationException("could not attach behind the desktop icons");
                 form.SetWeather(_weather.Message);
+                form.SetOptions(Options());
                 form.Show();
                 await form.StartAsync(_environment);
             }

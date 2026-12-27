@@ -2,8 +2,8 @@
 
 Original live wallpaper for Windows: alpine landscape that follows real time, sun, moon, weather and seasons.
 
-**Status: phase 4.** Mountain views rendered from real terrain, lit by the Sun and Moon of the moment,
-with the current season and weather, behind the desktop icons. Quality presets are not there yet.
+**Status: phase 5.** Mountain views rendered from real terrain, lit by the Sun and Moon of the moment,
+with the current season and weather, behind the desktop icons.
 
 ## What it does
 
@@ -14,9 +14,11 @@ with the current season and weather, behind the desktop icons. Quality presets a
   [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
 - Seasons follow the date (reversed south of the equator) or the tray menu: snow line, colours of the
   meadows and larches. Snow lying at the configured location covers the landscape.
+- Quality levels, switches for the expensive or distracting effects, lower quality on battery, and a
+  view of its own for each monitor.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
-- Tray menu: version, pause, view, season, weather, location, start with Windows, settings file, log, licences, exit.
+- Tray menu: version, pause, view, season, weather, quality, effects, location, start with Windows, settings file, log, licences, exit.
 
 ## Download and run
 
@@ -66,6 +68,7 @@ building the app needs neither Blender nor the data.
 ## Settings
 
 `%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Restart the app after editing it.
+Most of it is also in the tray menu and applies at once.
 The location can also be changed in the tray menu under **Location…**, without a restart: search a
 place by name, take it from Windows with **Use my location** (estimated from Wi-Fi or the network on a
 PC without GPS), or type coordinates.
@@ -76,8 +79,11 @@ PC without GPS), or type coordinates.
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
 | `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
-| `Fps` | frame rate limit | 24 |
-| `RenderScale` | render resolution relative to the screen, 0.25–1 | 0.75 |
+| `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |
+| `LowerOnBattery` | use `low` while running on battery | `true` |
+| `Fps`, `RenderScale` | frame rate limit and render resolution (0.25–1) with `custom` | 24, 0.75 |
+| `Reflections`, `Precipitation`, `Mist`, `Lightning` | effects | `true` |
+| `MonitorViews` | views by monitor device name where they differ from `View` | `{}` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering | 0.95 |
 
 A search in **Location…** sends the typed name to `geocoding-api.open-meteo.com` (place data from

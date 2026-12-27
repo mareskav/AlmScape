@@ -11,9 +11,19 @@ internal sealed class Settings
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
     public string Season { get; set; } = "auto";
-    public int Fps { get; set; } = 24;
-    public double RenderScale { get; set; } = 0.75;
+    public string Quality { get; set; } = "balanced";
+    public bool LowerOnBattery { get; set; } = true;
+    public int Fps { get; set; } = 24;              // with Quality "custom"
+    public double RenderScale { get; set; } = 0.75; // with Quality "custom"
+    public bool Reflections { get; set; } = true;
+    public bool Precipitation { get; set; } = true;
+    public bool Mist { get; set; } = true;
+    public bool Lightning { get; set; } = true;
+    // Views that differ from View on a monitor, by device name.
+    public Dictionary<string, string> MonitorViews { get; set; } = [];
     public double PauseWhenCovered { get; set; } = 0.95;
+
+    public string ViewFor(string monitor) => MonitorViews.GetValueOrDefault(monitor, View);
 
     public static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlmScape");
