@@ -1,0 +1,40 @@
+using System.Text.Json;
+
+namespace AlmScape;
+
+/// <summary>User settings, kept outside the repository in %LOCALAPPDATA%\AlmScape.</summary>
+internal sealed class Settings
+{
+    // A neutral default in the Bavarian Alps, not anybody's home.
+    public double Latitude { get; set; } = 47.5;
+    public double Longitude { get; set; } = 11.0;
+    public int Fps { get; set; } = 24;
+    public double RenderScale { get; set; } = 0.75;
+    public double PauseWhenCovered { get; set; } = 0.95;
+
+    public static readonly string Folder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlmScape");
+
+    public static readonly string FilePath = Path.Combine(Folder, "settings.json");
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static Settings Load()
+    {
+        Directory.CreateDirectory(Folder);
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+
+            var defaults = new Settings();
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(defaults, Json));
+            return defaults;
+        }
+        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.Write($"settings: {error.Message}; using defaults");
+            return new Settings();
+        }
+    }
+}

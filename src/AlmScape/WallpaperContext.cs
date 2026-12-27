@@ -1,0 +1,139 @@
+using System.Diagnostics;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
+using static AlmScape.Native;
+
+namespace AlmScape;
+
+/// <summary>Tray icon, one window per monitor, and the rules for pausing and re-attaching them.</summary>
+internal sealed class WallpaperContext : ApplicationContext
+{
+    private readonly Settings _settings = Settings.Load();
+    private readonly List<(WallpaperForm Form, IntPtr Handle)> _windows = [];
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 500 };
+    private readonly NotifyIcon _tray;
+    private readonly ToolStripMenuItem _pauseItem = new("Pause") { CheckOnClick = true };
+    private readonly PowerWatcher _power = new();
+    private CoreWebView2Environment? _environment;
+    private bool _locked;
+    private bool _building;
+    private bool _rebuildWanted = true;
+    private int _failures;
+
+    public WallpaperContext()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(_pauseItem);
+        var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
+        autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
+        menu.Items.Add(autostart);
+        menu.Items.Add("Settings file", null, (_, _) => Open(Settings.FilePath));
+        menu.Items.Add("Log", null, (_, _) => Open(Log.FilePath));
+        menu.Items.Add("Exit", null, (_, _) => ExitThread());
+        _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
+
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        _timer.Tick += (_, _) => Tick();
+        _timer.Start();
+    }
+
+    private void Tick()
+    {
+        if (_building) return;
+
+        // Explorer restarts destroy our child windows together with their parent.
+        if (_windows.Any(w => !IsWindow(w.Handle))) _rebuildWanted = true;
+        if (_rebuildWanted)
+        {
+            _ = RebuildAsync();
+            return;
+        }
+
+        var forced = _pauseItem.Checked || _locked || _power.DisplayOff;
+        var covering = forced ? [] : Visibility.CoveringWindows();
+        foreach (var (form, _) in _windows)
+            form.SetPaused(forced || Visibility.Covered(form.Monitor.WorkingArea, covering) >= _settings.PauseWhenCovered);
+    }
+
+    private async Task RebuildAsync()
+    {
+        _building = true;
+        try
+        {
+            CloseWindows();
+            if (FindWindow("Progman", null) == IntPtr.Zero) return; // Explorer is not back yet.
+
+            _environment ??= await CoreWebView2Environment.CreateAsync(null,
+                Path.Combine(Settings.Folder, "webview2"),
+                // Behind the icons Chromium can wrongly decide it is hidden; we decide that ourselves.
+                new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion"));
+
+            foreach (var screen in Screen.AllScreens)
+            {
+                var form = new WallpaperForm(screen, _settings);
+                var handle = form.Handle;
+                _windows.Add((form, handle));
+                // Never show a window that could cover the icons.
+                if (!DesktopLayer.Attach(handle, screen.Bounds))
+                    throw new InvalidOperationException("could not attach behind the desktop icons");
+                form.Show();
+                await form.StartAsync(_environment);
+            }
+            _rebuildWanted = false;
+            _failures = 0;
+        }
+        catch (Exception error)
+        {
+            Log.Write($"start failed: {error.Message}");
+            CloseWindows();
+            if (++_failures >= 5)
+            {
+                _tray.ShowBalloonTip(5000, "AlmScape", "Could not start the wallpaper, see the log.", ToolTipIcon.Error);
+                _rebuildWanted = false;
+            }
+        }
+        finally
+        {
+            _building = false;
+        }
+    }
+
+    private void CloseWindows()
+    {
+        foreach (var (form, _) in _windows) form.Dispose();
+        _windows.Clear();
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock) _locked = true;
+        if (e.Reason == SessionSwitchReason.SessionUnlock) _locked = false;
+    }
+
+    private void OnDisplayChanged(object? sender, EventArgs e)
+    {
+        _failures = 0;
+        _rebuildWanted = true;
+    }
+
+    private static void Open(string path)
+    {
+        if (File.Exists(path)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\""));
+    }
+
+    protected override void ExitThreadCore()
+    {
+        _timer.Stop();
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        CloseWindows();
+        _power.Dispose();
+        _tray.Visible = false;
+        _tray.Dispose();
+        Log.Write("exit");
+        base.ExitThreadCore();
+    }
+}
