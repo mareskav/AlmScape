@@ -25,6 +25,15 @@ Weather data by Open-Meteo.com (https://open-meteo.com/), licensed under CC BY 4
 (https://creativecommons.org/licenses/by/4.0/). The app fetches it at run time and turns it into
 visual effects. The free API is for non-commercial use: https://open-meteo.com/en/terms
 
+The place search uses the Open-Meteo geocoding API, with data from GeoNames
+(https://www.geonames.org/), licensed under CC BY 4.0.
+
+Microsoft Windows SDK .NET projection
+-------------------------------------
+
+The exe contains Microsoft.Windows.SDK.NET and WinRT.Runtime, © Microsoft Corporation, distributed
+under the Microsoft Windows SDK licence: https://aka.ms/WinSDKLicenseURL
+
 Microsoft Edge WebView2 SDK
 ---------------------------
 
