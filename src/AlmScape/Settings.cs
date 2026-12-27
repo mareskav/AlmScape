@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AlmScape;
 
@@ -8,6 +10,9 @@ internal sealed class Settings
     // A neutral default in the Bavarian Alps, not anybody's home.
     public double Latitude { get; set; } = 47.5;
     public double Longitude { get; set; } = 11.0;
+    // The name of the place, and the coordinates it was found for.
+    public string PlaceName { get; set; } = "";
+    public string PlaceFor { get; set; } = "";
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
     public string Season { get; set; } = "auto";
@@ -22,6 +27,15 @@ internal sealed class Settings
     // Views that differ from View on a monitor, by device name.
     public Dictionary<string, string> MonitorViews { get; set; } = [];
     public double PauseWhenCovered { get; set; } = 0.95;
+
+    [JsonIgnore]
+    public string Coordinates => string.Create(CultureInfo.InvariantCulture, $"{Latitude}, {Longitude}");
+
+    /// <summary>The place name, unless the coordinates have changed since.</summary>
+    [JsonIgnore]
+    public string? Place => PlaceFor == Coordinates && PlaceName.Length > 0 ? PlaceName : null;
+
+    public void SetPlace(string name) => (PlaceName, PlaceFor) = (name, Coordinates);
 
     public string ViewFor(string monitor) => MonitorViews.GetValueOrDefault(monitor, View);
 

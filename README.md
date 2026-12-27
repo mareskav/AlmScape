@@ -89,7 +89,10 @@ PC without GPS), or type coordinates.
 A search in **Location…** sends the typed name to `geocoding-api.open-meteo.com` (place data from
 [GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` the app asks `api.open-meteo.com` every 30 minutes for the weather, sending
 the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With
-any other choice, and without a search, it makes no network requests of its own. The free Open-Meteo API is for
+any other choice, and without a search, it makes no network requests of its own, with one exception: the tray
+menu and tooltip name the location, and for coordinates not picked from the search the app asks
+`nominatim.openstreetmap.org` once, with coordinates rounded to about a kilometre
+(data © OpenStreetMap contributors). The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

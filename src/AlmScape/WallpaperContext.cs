@@ -12,6 +12,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly List<(WallpaperForm Form, IntPtr Handle)> _windows = [];
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 500 };
     private readonly NotifyIcon _tray;
+    private readonly ToolStripMenuItem _locationItem = new();
     private readonly ToolStripMenuItem _pauseItem = new("Pause") { CheckOnClick = true };
     private readonly PowerWatcher _power = new();
     private readonly WeatherService _weather;
@@ -62,7 +63,8 @@ internal sealed class WallpaperContext : ApplicationContext
         ]);
         menu.Items.Add(effects);
         menu.Items.Add(Toggle("Lower quality on battery", _settings.LowerOnBattery, on => _settings.LowerOnBattery = on));
-        menu.Items.Add("Location…", null, (_, _) => AskLocation());
+        _locationItem.Click += (_, _) => AskLocation();
+        menu.Items.Add(_locationItem);
         var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
         autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
         menu.Items.Add(autostart);
@@ -71,6 +73,8 @@ internal sealed class WallpaperContext : ApplicationContext
         menu.Items.Add("Licences", null, (_, _) => Open(Path.Combine(WebAssets.Folder, "notices.txt")));
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         _tray = new NotifyIcon { Icon = TrayIcon(), Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
+        ShowPlace();
+        _ = NamePlaceAsync();
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
@@ -158,6 +162,35 @@ internal sealed class WallpaperContext : ApplicationContext
         _rebuildWanted = true;
     }
 
+    /// <summary>The place in the tray menu and tooltip; coordinates while it has no name.</summary>
+    private void ShowPlace()
+    {
+        var place = _settings.Place ?? _settings.Coordinates;
+        _locationItem.Text = $"Location: {place.Replace("&", "&&")}…";
+        var tip = $"AlmScape {AppInfo.Version}\n{place}";
+        _tray.Text = tip.Length > 127 ? tip[..127] : tip;
+    }
+
+    private async Task NamePlaceAsync()
+    {
+        if (_settings.Place is not null) return;
+        var (latitude, longitude) = (_settings.Latitude, _settings.Longitude);
+        try
+        {
+            var name = await Places.NameAsync(latitude, longitude);
+            // The location may have changed while waiting.
+            if (name is null || (latitude, longitude) != (_settings.Latitude, _settings.Longitude)) return;
+            _settings.SetPlace(name);
+            _settings.Save();
+            ShowPlace();
+        }
+        // Without a name the coordinates stay; the next start asks again.
+        catch (Exception error)
+        {
+            Log.Write($"place name: {error.Message}");
+        }
+    }
+
     private void AskLocation()
     {
         if (_locationDialog is not null)
@@ -172,8 +205,11 @@ internal sealed class WallpaperContext : ApplicationContext
 
         _settings.Latitude = dialog.Latitude;
         _settings.Longitude = dialog.Longitude;
+        if (dialog.PlaceName is { } name) _settings.SetPlace(name);
         _weather.LocationChanged();
         Reload();
+        ShowPlace();
+        _ = NamePlaceAsync();
     }
 
     private void SendWeather()

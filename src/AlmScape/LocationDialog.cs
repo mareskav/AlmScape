@@ -14,6 +14,10 @@ internal sealed partial class LocationDialog : Form
 
     public double Latitude { get; private set; }
     public double Longitude { get; private set; }
+    /// <summary>The name of the search result taken over unchanged; null otherwise.</summary>
+    public string? PlaceName { get; private set; }
+
+    private (string Text, string Name) _picked = ("", "");
 
     public LocationDialog(double latitude, double longitude)
     {
@@ -42,7 +46,9 @@ internal sealed partial class LocationDialog : Form
         _search.Leave += (_, _) => AcceptButton = ok;
         _found.SelectedIndexChanged += (_, _) =>
         {
-            if (_found.SelectedItem is Place place) Fill(place.Latitude, place.Longitude);
+            if (_found.SelectedItem is not Place place) return;
+            Fill(place.Latitude, place.Longitude);
+            _picked = (_input.Text, place.Name);
         };
         var searching = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
         searching.Controls.AddRange([_search, search]);
@@ -129,6 +135,7 @@ internal sealed partial class LocationDialog : Form
             return;
         }
         (Latitude, Longitude) = (latitude, longitude);
+        PlaceName = _input.Text == _picked.Text ? _picked.Name : null;
         DialogResult = DialogResult.OK;
     }
 
