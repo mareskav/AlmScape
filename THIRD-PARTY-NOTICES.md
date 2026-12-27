@@ -25,6 +25,10 @@ Weather data by Open-Meteo.com (https://open-meteo.com/), licensed under CC BY 4
 (https://creativecommons.org/licenses/by/4.0/). The app fetches it at run time and turns it into
 visual effects. The free API is for non-commercial use: https://open-meteo.com/en/terms
 
+The name of a location that was not picked from the search comes from the Nominatim service of
+OpenStreetMap (https://nominatim.openstreetmap.org/), data © OpenStreetMap contributors, ODbL
+(https://www.openstreetmap.org/copyright).
+
 The place search uses the Open-Meteo geocoding API, with data from GeoNames
 (https://www.geonames.org/), licensed under CC BY 4.0.
 

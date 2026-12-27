@@ -9,7 +9,7 @@ internal sealed record Place(string Name, double Latitude, double Longitude)
     public override string ToString() => Name;
 }
 
-/// <summary>Finds coordinates, by a name or for this computer. Both only when the user asks in the location dialog.</summary>
+/// <summary>Finds coordinates, by a name or for this computer. or the name of coordinates.</summary>
 internal static class Places
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
@@ -27,6 +27,22 @@ internal static class Places
                 .Where(part => !string.IsNullOrEmpty(part))),
             found.GetProperty("latitude").GetDouble(),
             found.GetProperty("longitude").GetDouble()))];
+    }
+
+    /// <summary>The town at or near the coordinates; null out in the open sea and the like.</summary>
+    public static async Task<string?> NameAsync(double latitude, double longitude)
+    {
+        // Two decimals, about a kilometre, are enough to name a town and tell less about the user.
+        using var request = new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture,
+            $"https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat={latitude:0.##}&lon={longitude:0.##}&accept-language={CultureInfo.CurrentUICulture.TwoLetterISOLanguageName}"));
+        // The service asks every application to say what it is.
+        request.Headers.UserAgent.ParseAdd($"AlmScape/{AppInfo.Version.Split('+', ' ')[0]}");
+        using var response = await Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } found
+            ? found
+            : null;
     }
 
     /// <summary>Where Windows thinks this computer is; null when it is not allowed to say.</summary>

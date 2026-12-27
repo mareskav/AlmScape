@@ -27,6 +27,12 @@ uniform float uStorm;
 uniform float uWind;      // km/h across the picture, positive to the right
 uniform float uDrift;     // how far the clouds have moved
 
+// Effects the user can switch off, 0 or 1.
+uniform float uReflections;
+uniform float uPrecipitation;
+uniform float uMist;
+uniform float uLightning;
+
 // Season, see seasons.js.
 uniform vec3 uSeason;     // spring, autumn, winter, 0..1
 uniform float uSnowLine;  // metres above sea level
@@ -89,7 +95,7 @@ float lightning() {
   float slot = floor(uTime / 7.0);
   float chance = hash(vec2(slot, 3.0));
   float since = uTime - slot * 7.0 - chance * 5.0;
-  return uStorm * step(0.45, chance) * step(0.0, since) * exp(-since * 7.0);
+  return uLightning * uStorm * step(0.45, chance) * step(0.0, since) * exp(-since * 7.0);
 }
 
 vec3 horizonColor(float day, float dusk) {
@@ -228,7 +234,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
   float mist = smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
   mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uTime * 0.006, t.y * 26.0)));
-  lit = mix(lit, haze * 1.05, mist * (0.2 + 0.6 * morning));
+  lit = mix(lit, haze * 1.05, uMist * mist * (0.2 + 0.6 * morning));
   // Weather fog, thinner around the summits.
   lit = mix(lit, haze, uFog * (1.0 - exp(-away / 3000.0)) * mix(1.0, 0.6, smoothstep(1500.0, 3200.0, height)));
 
@@ -289,7 +295,7 @@ void main() {
     float here = metres(data.r / data.b);
     vec2 hit = vec2(t.x, 2.0 * uHorizon - t.y);
     bool found = false;
-    for (int i = 1; i <= 48; i++) {
+    for (int i = 1; uReflections > 0.0 && i <= 48; i++) {
       float y = t.y + (2.0 * uHorizon - t.y + 0.35 - t.y) * float(i) / 48.0;
       vec3 other = textureLod(uData, vec2(t.x, y), 0.0).rgb;
       if (other.b < 0.5 || other.g / other.b > 0.72) continue;
@@ -313,8 +319,8 @@ void main() {
   }
 
   vec2 p = gl_FragCoord.xy / uSize.y;
-  if (uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.80, 0.84, 0.90), day), min(rainfall(p), 1.0) * 0.4);
-  if (uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p), 1.0) * 0.85);
+  if (uPrecipitation * uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.80, 0.84, 0.90), day), min(rainfall(p), 1.0) * 0.4);
+  if (uPrecipitation * uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p), 1.0) * 0.85);
 
   color = vec4(col, 1.0);
 }`;

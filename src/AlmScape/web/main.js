@@ -1,4 +1,5 @@
 import { moonIllumination, moonPosition, sunPosition } from './astro.js';
+import { momentAt } from './daytime.js';
 import { seasonAt } from './seasons.js';
 import { fragment, vertex } from './shader.js';
 import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
@@ -10,8 +11,21 @@ const number = (name, fallback) => {
 };
 const latitude = number('lat', 47.5);
 const longitude = number('lon', 11.0);
-const frameInterval = 1000 / Math.min(Math.max(number('fps', 24), 1), 60);
-const renderScale = Math.min(Math.max(number('scale', 0.75), 0.25), 1);
+// Sent by the host; in a browser ?fps=, ?scale= and ?off=reflections,precipitation,mist,lightning.
+let frameInterval;
+let renderScale;
+let effects;
+function setOptions(options) {
+  frameInterval = 1000 / Math.min(Math.max(options.fps, 1), 60);
+  renderScale = Math.min(Math.max(options.scale, 0.25), 1);
+  effects = Object.fromEntries(['reflections', 'precipitation', 'mist', 'lightning']
+    .map(name => [name, options[name] === false ? 0 : 1]));
+}
+setOptions({
+  fps: number('fps', 24),
+  scale: number('scale', 0.75),
+  ...Object.fromEntries((query.get('off') ?? '').split(',').map(name => [name, false])),
+});
 // For trying out other moments in a browser: ?time=2026-06-21T20:00:00Z
 const fixedTime = query.has('time') ? new Date(query.get('time')) : null;
 // Which view; its pictures and camera data are made by scene/build.py.
@@ -19,6 +33,8 @@ const view = (query.get('view') ?? '').replace(/[^a-z0-9-]/g, '') || 'eibsee';
 
 // "auto" or a name from seasons.js; in a browser try ?season=winter.
 const season = query.get('season');
+// "auto", a name from daytime.js or HH:MM; in a browser try ?daytime=sunset.
+const daytime = query.get('daytime');
 
 // The host sends the weather; in a browser try ?weather=rain and the other names in weather.js.
 let weather = PRESETS[query.get('weather')] ?? FAIR;
@@ -55,7 +71,8 @@ function setUp() {
   gl.useProgram(program);
   uniforms = Object.fromEntries(['uSize', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uSunAz', 'uMoonAlt', 'uMoonAz',
     'uMoonLit', 'uCloud', 'uFog', 'uRain', 'uSnow', 'uStorm', 'uWind', 'uDrift',
-    'uSeason', 'uSnowLine', 'uGround', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
+    'uSeason', 'uSnowLine', 'uGround',
+    'uReflections', 'uPrecipitation', 'uMist', 'uLightning', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
     .map(name => [name, gl.getUniformLocation(program, name)]));
   gl.uniform1f(uniforms.uTanHalf, Math.tan((camera.fov * Math.PI) / 360));
   gl.uniform1f(uniforms.uHorizon, camera.horizon);
@@ -100,7 +117,7 @@ function draw(now) {
   }
   // The sky moves slowly; recompute it once a minute.
   if (!sky || now - skyAt > 60000) {
-    const date = fixedTime ?? new Date();
+    const date = momentAt(daytime, fixedTime ?? new Date(), latitude, longitude);
     sky = {
       sun: sunPosition(date, latitude, longitude),
       moon: moonPosition(date, latitude, longitude),
@@ -132,6 +149,10 @@ function draw(now) {
   gl.uniform1f(uniforms.uStorm, weather.storm);
   gl.uniform1f(uniforms.uWind, wind);
   gl.uniform1f(uniforms.uDrift, drift);
+  gl.uniform1f(uniforms.uReflections, effects.reflections);
+  gl.uniform1f(uniforms.uPrecipitation, effects.precipitation);
+  gl.uniform1f(uniforms.uMist, effects.mist);
+  gl.uniform1f(uniforms.uLightning, effects.lightning);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -164,9 +185,15 @@ function setPaused(value) {
 }
 
 window.chrome?.webview?.addEventListener('message', ({ data }) => {
-  if (!data.startsWith('weather:')) return setPaused(data === 'pause');
-  weather = fromMessage(JSON.parse(data.slice('weather:'.length)));
-  report(`weather cloud=${weather.cloud} fog=${weather.fog} rain=${weather.rain} snow=${weather.snow} ground=${weather.ground}`);
+  if (data.startsWith('options:')) {
+    setOptions(JSON.parse(data.slice('options:'.length)));
+    report(data);
+  } else if (data.startsWith('weather:')) {
+    weather = fromMessage(JSON.parse(data.slice('weather:'.length)));
+    report(`weather cloud=${weather.cloud} fog=${weather.fog} rain=${weather.rain} snow=${weather.snow} ground=${weather.ground}`);
+  } else {
+    return setPaused(data === 'pause');
+  }
   if (paused && uniforms) draw(performance.now());
 });
 canvas.addEventListener('webglcontextlost', event => {
