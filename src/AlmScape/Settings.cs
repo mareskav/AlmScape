@@ -15,6 +15,7 @@ internal sealed class Settings
     public string PlaceFor { get; set; } = "";
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
+    public string TimeOfDay { get; set; } = "auto"; // or a name from the tray menu, or "HH:mm"
     public string Season { get; set; } = "auto";
     public string Quality { get; set; } = "balanced";
     public bool LowerOnBattery { get; set; } = true;

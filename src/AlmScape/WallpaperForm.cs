@@ -50,7 +50,7 @@ internal sealed class WallpaperForm : Form
             SendOptions();
         };
         core.Navigate(string.Create(CultureInfo.InvariantCulture,
-            $"https://almscape.invalid/index.html?lat={_settings.Latitude}&lon={_settings.Longitude}&view={Uri.EscapeDataString(_settings.ViewFor(Monitor.DeviceName))}&season={Uri.EscapeDataString(_settings.Season)}"));
+            $"https://almscape.invalid/index.html?lat={_settings.Latitude}&lon={_settings.Longitude}&view={Uri.EscapeDataString(_settings.ViewFor(Monitor.DeviceName))}&daytime={Uri.EscapeDataString(_settings.TimeOfDay)}&season={Uri.EscapeDataString(_settings.Season)}"));
     }
 
     public void SetPaused(bool paused)

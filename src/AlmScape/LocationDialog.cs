@@ -10,16 +10,17 @@ internal sealed partial class LocationDialog : Form
     private readonly TextBox _search = new() { Width = 320, PlaceholderText = "Town or place" };
     private readonly ListBox _found = new() { Width = 400, Height = 110, IntegralHeight = false };
     private readonly TextBox _input = new() { Width = 400 };
+    private readonly Label _place = new() { AutoSize = true, MaximumSize = new Size(400, 0), UseMnemonic = false };
     private readonly Label _error = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(400, 0) };
 
     public double Latitude { get; private set; }
     public double Longitude { get; private set; }
-    /// <summary>The name of the search result taken over unchanged; null otherwise.</summary>
+    /// <summary>The name shown for the accepted coordinates; null when it is not known.</summary>
     public string? PlaceName { get; private set; }
 
     private (string Text, string Name) _picked = ("", "");
 
-    public LocationDialog(double latitude, double longitude)
+    public LocationDialog(double latitude, double longitude, string? place)
     {
         Text = "AlmScape location";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -32,6 +33,9 @@ internal sealed partial class LocationDialog : Form
         TopMost = true;
 
         _input.Text = string.Create(CultureInfo.InvariantCulture, $"{latitude}, {longitude}");
+        if (place is not null) _picked = (_input.Text, place);
+        ShowPlace();
+        _input.TextChanged += (_, _) => ShowPlace();
         var ok = new Button { Text = "OK", AutoSize = true };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         ok.Click += (_, _) => Accept();
@@ -48,7 +52,7 @@ internal sealed partial class LocationDialog : Form
         {
             if (_found.SelectedItem is not Place place) return;
             Fill(place.Latitude, place.Longitude);
-            _picked = (_input.Text, place.Name);
+            Pick(place.Name);
         };
         var searching = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
         searching.Controls.AddRange([_search, search]);
@@ -59,12 +63,22 @@ internal sealed partial class LocationDialog : Form
         layout.Controls.Add(searching);
         layout.Controls.Add(_found);
         layout.Controls.Add(here);
+        layout.Controls.Add(_place);
         layout.Controls.Add(new Label { AutoSize = true, Text = "GPS latitude, longitude, for example 47.4212, 10.9853" });
         layout.Controls.Add(_input);
         layout.Controls.Add(_error);
         layout.Controls.Add(buttons);
         Controls.Add(layout);
     }
+
+    private void Pick(string name)
+    {
+        _picked = (_input.Text, name);
+        ShowPlace();
+    }
+
+    private void ShowPlace() =>
+        _place.Text = _input.Text == _picked.Text ? $"Location: {_picked.Name}" : "Location:";
 
     private void Fill(double latitude, double longitude) =>
         _input.Text = string.Create(CultureInfo.InvariantCulture, $"{Math.Round(latitude, 4)}, {Math.Round(longitude, 4)}");
@@ -87,6 +101,18 @@ internal sealed partial class LocationDialog : Form
         if (position is { } found)
         {
             Fill(found.Latitude, found.Longitude);
+            var filled = _input.Text;
+            try
+            {
+                var name = await Places.NameAsync(found.Latitude, found.Longitude);
+                // The coordinates may have changed while waiting.
+                if (name is not null && !IsDisposed && _input.Text == filled) Pick(name);
+            }
+            // The coordinates are what counts; a missing name is no failure.
+            catch (Exception error)
+            {
+                Log.Write($"place name: {error.Message}");
+            }
             return;
         }
         _error.Text = "Windows does not allow it. Turn on location access for desktop apps, then try again.";

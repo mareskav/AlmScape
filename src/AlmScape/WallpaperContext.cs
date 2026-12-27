@@ -23,6 +23,12 @@ internal sealed class WallpaperContext : ApplicationContext
     private bool _rebuildWanted = true;
     private int _failures;
 
+    private static readonly (string Id, string Name)[] TimesOfDay =
+    [
+        ("auto", "By the clock"), ("dawn", "Dawn"), ("morning", "Morning"), ("noon", "Noon"),
+        ("afternoon", "Afternoon"), ("sunset", "Sunset"), ("night", "Night"),
+    ];
+
     private static readonly (string Id, string Name)[] Seasons =
     [
         ("auto", "By date"), ("spring", "Spring"), ("summer", "Summer"), ("autumn", "Autumn"), ("winter", "Winter"),
@@ -37,6 +43,11 @@ internal sealed class WallpaperContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_pauseItem);
         menu.Items.Add(ViewMenu());
+        menu.Items.Add(Choice("Time of day", TimesOfDay, _settings.TimeOfDay, id =>
+        {
+            _settings.TimeOfDay = id;
+            Reload();
+        }));
         menu.Items.Add(Choice("Season", Seasons, _settings.Season, id =>
         {
             _settings.Season = id;
@@ -198,7 +209,7 @@ internal sealed class WallpaperContext : ApplicationContext
             _locationDialog.Activate();
             return;
         }
-        using var dialog = _locationDialog = new LocationDialog(_settings.Latitude, _settings.Longitude);
+        using var dialog = _locationDialog = new LocationDialog(_settings.Latitude, _settings.Longitude, _settings.Place);
         var accepted = dialog.ShowDialog() == DialogResult.OK;
         _locationDialog = null;
         if (!accepted) return;

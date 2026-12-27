@@ -18,7 +18,7 @@ with the current season and weather, behind the desktop icons.
   view of its own for each monitor.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
-- Tray menu: version, pause, view, season, weather, quality, effects, location, start with Windows, settings file, log, licences, exit.
+- Tray menu: version, pause, view, time of day, season, weather, quality, effects, location, start with Windows, settings file, log, licences, exit.
 
 ## Download and run
 
@@ -48,7 +48,7 @@ dotnet run --project src/AlmScape -c Release
 Tests of the astronomy, weather and season code (Node.js):
 
 ```powershell
-node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs
+node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs
 ```
 
 ## The mountain pictures
@@ -78,6 +78,7 @@ PC without GPS), or type coordinates.
 | `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
+| `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` | `auto` |
 | `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
 | `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |
 | `LowerOnBattery` | use `low` while running on battery | `true` |

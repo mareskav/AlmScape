@@ -1,4 +1,5 @@
 import { moonIllumination, moonPosition, sunPosition } from './astro.js';
+import { momentAt } from './daytime.js';
 import { seasonAt } from './seasons.js';
 import { fragment, vertex } from './shader.js';
 import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
@@ -32,6 +33,8 @@ const view = (query.get('view') ?? '').replace(/[^a-z0-9-]/g, '') || 'eibsee';
 
 // "auto" or a name from seasons.js; in a browser try ?season=winter.
 const season = query.get('season');
+// "auto", a name from daytime.js or HH:MM; in a browser try ?daytime=sunset.
+const daytime = query.get('daytime');
 
 // The host sends the weather; in a browser try ?weather=rain and the other names in weather.js.
 let weather = PRESETS[query.get('weather')] ?? FAIR;
@@ -114,7 +117,7 @@ function draw(now) {
   }
   // The sky moves slowly; recompute it once a minute.
   if (!sky || now - skyAt > 60000) {
-    const date = fixedTime ?? new Date();
+    const date = momentAt(daytime, fixedTime ?? new Date(), latitude, longitude);
     sky = {
       sun: sunPosition(date, latitude, longitude),
       moon: moonPosition(date, latitude, longitude),
