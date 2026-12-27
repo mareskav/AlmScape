@@ -1,5 +1,5 @@
-// What the renderer needs to know about the weather. Amounts are 0..1, wind is km/h and the direction it blows from.
-const make = values => ({ cloud: 0.3, fog: 0, rain: 0, snow: 0, storm: 0, wind: 6, from: 270, ...values });
+// What the renderer needs to know about the weather. Amounts are 0..1, ground is lying snow, wind is km/h and the direction it blows from.
+const make = values => ({ cloud: 0.3, fog: 0, rain: 0, snow: 0, storm: 0, ground: 0, wind: 6, from: 270, ...values });
 
 // Used when there is no current report.
 export const FAIR = make({});
@@ -11,7 +11,7 @@ export const PRESETS = {
   overcast: make({ cloud: 1 }),
   fog: make({ cloud: 0.7, fog: 0.85 }),
   rain: make({ cloud: 0.95, fog: 0.1, rain: 0.6 }),
-  snow: make({ cloud: 0.9, fog: 0.2, snow: 0.6 }),
+  snow: make({ cloud: 0.9, fog: 0.2, snow: 0.6, ground: 0.7 }),
   storm: make({ cloud: 1, fog: 0.1, rain: 1, storm: 1, wind: 35 }),
 };
 
@@ -38,6 +38,8 @@ export function fromOpenMeteo(current) {
     rain,
     snow,
     storm: code >= 95 ? 1 : 0,
+    // Metres of lying snow; 10 cm cover the land.
+    ground: clamp(number(current.snow_depth, 0) / 0.1),
     wind: number(current.wind_speed_10m, FAIR.wind),
     from: number(current.wind_direction_10m, FAIR.from),
   });

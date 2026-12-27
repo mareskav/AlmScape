@@ -2,8 +2,8 @@
 
 Original live wallpaper for Windows: alpine landscape that follows real time, sun, moon, weather and seasons.
 
-**Status: phase 3.** Mountain views rendered from real terrain, lit by the Sun and Moon of the moment,
-with the current weather, behind the desktop icons. Seasons and quality presets are not there yet.
+**Status: phase 4.** Mountain views rendered from real terrain, lit by the Sun and Moon of the moment,
+with the current season and weather, behind the desktop icons. Quality presets are not there yet.
 
 ## What it does
 
@@ -12,9 +12,11 @@ with the current weather, behind the desktop icons. Seasons and quality presets 
 - Sun and Moon positions are computed locally for the configured location.
 - Current weather for the configured location: clouds, fog, rain, snow, thunderstorm and wind, from
   [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
+- Seasons follow the date (reversed south of the equator) or the tray menu: snow line, colours of the
+  meadows and larches. Snow lying at the configured location covers the landscape.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
-- Tray menu: version, pause, view, weather, location, start with Windows, settings file, log, licences, exit.
+- Tray menu: version, pause, view, season, weather, location, start with Windows, settings file, log, licences, exit.
 
 ## Download and run
 
@@ -41,10 +43,10 @@ The exes are not code-signed, so Windows SmartScreen may warn on the first run.
 dotnet run --project src/AlmScape -c Release
 ```
 
-Tests of the astronomy and weather code (Node.js):
+Tests of the astronomy, weather and season code (Node.js):
 
 ```powershell
-node --test tests/astro.test.mjs tests/weather.test.mjs
+node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs
 ```
 
 ## The mountain pictures
@@ -73,6 +75,7 @@ PC without GPS), or type coordinates.
 | `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
+| `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
 | `Fps` | frame rate limit | 24 |
 | `RenderScale` | render resolution relative to the screen, 0.25–1 | 0.75 |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering | 0.95 |

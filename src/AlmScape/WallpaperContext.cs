@@ -22,6 +22,11 @@ internal sealed class WallpaperContext : ApplicationContext
     private bool _rebuildWanted = true;
     private int _failures;
 
+    private static readonly (string Id, string Name)[] Seasons =
+    [
+        ("auto", "By date"), ("spring", "Spring"), ("summer", "Summer"), ("autumn", "Autumn"), ("winter", "Winter"),
+    ];
+
     public WallpaperContext()
     {
         _weather = new WeatherService(_settings);
@@ -30,8 +35,22 @@ internal sealed class WallpaperContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_pauseItem);
-        menu.Items.Add(ViewMenu());
-        menu.Items.Add(WeatherMenu());
+        menu.Items.Add(Choice("View", Views.All(), _settings.View, id =>
+        {
+            _settings.View = id;
+            Reload();
+        }));
+        menu.Items.Add(Choice("Season", Seasons, _settings.Season, id =>
+        {
+            _settings.Season = id;
+            Reload();
+        }));
+        menu.Items.Add(Choice("Weather", WeatherService.Modes, _settings.Weather, id =>
+        {
+            _settings.Weather = id;
+            _settings.Save();
+            SendWeather();
+        }));
         menu.Items.Add("Location…", null, (_, _) => AskLocation());
         var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
         autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
@@ -54,41 +73,30 @@ internal sealed class WallpaperContext : ApplicationContext
         return new Icon(stream, SystemInformation.SmallIconSize);
     }
 
-    private ToolStripMenuItem ViewMenu()
+    /// <summary>A submenu with one of its items ticked.</summary>
+    private static ToolStripMenuItem Choice(string title, IEnumerable<(string Id, string Name)> choices,
+        string current, Action<string> chosen)
     {
-        var menu = new ToolStripMenuItem("View");
-        foreach (var (id, name) in Views.All())
+        var menu = new ToolStripMenuItem(title);
+        foreach (var (id, name) in choices)
         {
-            var item = new ToolStripMenuItem(name) { Checked = id == _settings.View };
+            var item = new ToolStripMenuItem(name) { Checked = id == current };
             item.Click += (_, _) =>
             {
                 foreach (ToolStripMenuItem other in menu.DropDownItems) other.Checked = other == item;
-                _settings.View = id;
-                _settings.Save();
-                _failures = 0;
-                _rebuildWanted = true;
+                chosen(id);
             };
             menu.DropDownItems.Add(item);
         }
         return menu;
     }
 
-    private ToolStripMenuItem WeatherMenu()
+    /// <summary>Saves a change that the renderer only takes when it loads.</summary>
+    private void Reload()
     {
-        var menu = new ToolStripMenuItem("Weather");
-        foreach (var (id, name) in WeatherService.Modes)
-        {
-            var item = new ToolStripMenuItem(name) { Checked = id == _settings.Weather };
-            item.Click += (_, _) =>
-            {
-                foreach (ToolStripMenuItem other in menu.DropDownItems) other.Checked = other == item;
-                _settings.Weather = id;
-                _settings.Save();
-                SendWeather();
-            };
-            menu.DropDownItems.Add(item);
-        }
-        return menu;
+        _settings.Save();
+        _failures = 0;
+        _rebuildWanted = true;
     }
 
     private void AskLocation()
@@ -105,11 +113,8 @@ internal sealed class WallpaperContext : ApplicationContext
 
         _settings.Latitude = dialog.Latitude;
         _settings.Longitude = dialog.Longitude;
-        _settings.Save();
         _weather.LocationChanged();
-        // The renderer gets the location for Sun and Moon when it loads.
-        _failures = 0;
-        _rebuildWanted = true;
+        Reload();
     }
 
     private void SendWeather()

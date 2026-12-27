@@ -66,7 +66,7 @@ internal sealed class WeatherService(Settings settings)
         {
             var query = Query;
             var body = await Http.GetStringAsync($"https://api.open-meteo.com/v1/forecast?{query}"
-                + "&current=weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m");
+                + "&current=weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,snow_depth");
             var current = JsonNode.Parse(body)?["current"] ?? throw new JsonException("no current weather");
             _report = new Report(query, DateTime.UtcNow, current.ToJsonString());
             // The location may have changed while waiting for the answer.
