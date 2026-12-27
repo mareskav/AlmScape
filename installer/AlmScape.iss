@@ -1,0 +1,58 @@
+; Per-user installer. Built by build.ps1 -Installer, which passes AppVersion, Arch and Source.
+
+[Setup]
+AppId={{6F0B7C7E-3B7A-4C55-9C1F-2E2F6B6C8A41}
+AppName=AlmScape
+AppVersion={#AppVersion}
+AppVerName=AlmScape {#AppVersion}
+AppPublisherURL=https://github.com/mareskav/AlmScape
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\AlmScape
+DisableProgramGroupPage=yes
+DisableDirPage=auto
+; The name of the program's own mutex: setup and uninstall wait for AlmScape to be exited.
+AppMutex=Local\AlmScape
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+#endif
+OutputBaseFilename=AlmScape-Setup-{#AppVersion}-{#Arch}
+SetupIconFile=..\src\AlmScape\app.ico
+UninstallDisplayIcon={app}\AlmScape.exe
+UninstallDisplayName=AlmScape
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Files]
+Source: "{#Source}"; DestDir: "{app}"; DestName: "AlmScape.exe"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"
+
+[Icons]
+Name: "{autoprograms}\AlmScape"; Filename: "{app}\AlmScape.exe"
+
+[Tasks]
+Name: autostart; Description: "Start AlmScape with Windows"; Flags: unchecked
+
+[Registry]
+; The same value the tray menu's "Start with Windows" writes.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AlmScape"; ValueData: """{app}\AlmScape.exe"""; Tasks: autostart
+
+[Run]
+Filename: "{app}\AlmScape.exe"; Description: "Start AlmScape"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Removes "Start with Windows" if it starts this copy, whether setup or the tray menu wrote it.
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Command: String;
+begin
+  if (Step = usPostUninstall)
+    and RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AlmScape', Command)
+    and (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Command)) > 0) then
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'AlmScape');
+end;

@@ -1,7 +1,8 @@
-# Builds the downloadable single-file exes into dist\.
+# Builds the downloadable single-file exes into dist\, with -Installer also their installers.
 param(
     [string]$Version,
-    [string[]]$Runtime = @('win-x64', 'win-arm64')
+    [string[]]$Runtime = @('win-x64', 'win-arm64'),
+    [switch]$Installer
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,4 +18,16 @@ foreach ($rid in $Runtime) {
         -p:EnableCompressionInSingleFile=true -p:DebugType=none
     if ($LASTEXITCODE) { throw "publish failed for $rid" }
     Copy-Item "$out\AlmScape.exe" (Join-Path $dist "AlmScape-$Version-$($rid.Substring(4)).exe") -Force
+
+    if ($Installer) {
+        $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+        if (-not $iscc) {
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" |
+                Where-Object { Test-Path $_ } | Select-Object -First 1
+        }
+        if (-not $iscc) { throw 'Inno Setup 6 (ISCC.exe) not found' }
+        & $iscc /Qp "/DAppVersion=$Version" "/DArch=$($rid.Substring(4))" "/DSource=$out\AlmScape.exe" "/O$dist" `
+            (Join-Path $PSScriptRoot 'installer\AlmScape.iss')
+        if ($LASTEXITCODE) { throw "installer failed for $rid" }
+    }
 }

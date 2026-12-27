@@ -7,6 +7,7 @@ internal sealed class TrayMenu : ContextMenuStrip
 {
     private readonly Settings _settings;
     private readonly WeatherService _weather;
+    private readonly UpdateService _updates;
 
     public bool Paused { get; private set; }
 
@@ -15,9 +16,9 @@ internal sealed class TrayMenu : ContextMenuStrip
     public event Action? LocationWanted;
     public event Action? ExitWanted;
 
-    public TrayMenu(Settings settings, WeatherService weather)
+    public TrayMenu(Settings settings, WeatherService weather, UpdateService updates)
     {
-        (_settings, _weather) = (settings, weather);
+        (_settings, _weather, _updates) = (settings, weather, updates);
         Fill();
         Opening += (_, _) => Fill();
     }
@@ -30,6 +31,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         foreach (var item in old) item.Dispose();
 
         Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
+        if (_updates.Newer is { } newer) Items.Add(Command($"Download AlmScape {newer}…", () => Browse(_updates.Page)));
         Items.Add(new ToolStripSeparator());
         // What the picture shows.
         Items.Add(ViewMenu());
@@ -53,6 +55,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         more.DropDownItems.AddRange(
         [
             Toggle("Look up place names", _settings.LookUpPlaceNames, on => _settings.LookUpPlaceNames = on),
+            Toggle("Check for updates", _settings.CheckForUpdates, on => _settings.CheckForUpdates = on),
             Command("Edit settings file", () =>
             {
                 if (!File.Exists(Settings.FilePath)) _settings.Save();
@@ -159,6 +162,18 @@ internal sealed class TrayMenu : ContextMenuStrip
             Toggle("Lightning", _settings.Lightning, on => _settings.Lightning = on),
         ]);
         return menu;
+    }
+
+    public static void Browse(string address)
+    {
+        try
+        {
+            using (Process.Start(new ProcessStartInfo(address) { UseShellExecute = true })) { }
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            Log.Write($"browser: {error.Message}");
+        }
     }
 
     public static void Open(string path)
