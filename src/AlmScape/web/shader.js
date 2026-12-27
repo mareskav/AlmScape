@@ -27,6 +27,11 @@ uniform float uStorm;
 uniform float uWind;      // km/h across the picture, positive to the right
 uniform float uDrift;     // how far the clouds have moved
 
+// Season, see seasons.js.
+uniform vec3 uSeason;     // spring, autumn, winter, 0..1
+uniform float uSnowLine;  // metres above sea level
+uniform float uGround;    // snow lying at the place of the weather report, 0..1
+
 // The prerendered mountains, see scene/build.py.
 uniform sampler2D uNormal;
 uniform sampler2D uData;
@@ -178,14 +183,28 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   // Rock, meadow, forest floor, trees.
   vec3 rock = mix(vec3(0.30, 0.29, 0.30), vec3(0.50, 0.48, 0.46), grain);
-  vec3 meadow = mix(vec3(0.16, 0.27, 0.07), vec3(0.36, 0.44, 0.15), smoothstep(0.25, 0.75, fbm(ground * 0.11)));
+  float spring = uSeason.x, autumn = uSeason.y, winter = uSeason.z;
+  float summer = 1.0 - spring - autumn - winter;
+  float patches = smoothstep(0.25, 0.75, fbm(ground * 0.11));
+  vec3 meadow = summer * mix(vec3(0.16, 0.27, 0.07), vec3(0.36, 0.44, 0.15), patches)
+    + spring * mix(vec3(0.17, 0.33, 0.07), vec3(0.42, 0.54, 0.15), patches)
+    + autumn * mix(vec3(0.27, 0.20, 0.07), vec3(0.52, 0.40, 0.13), patches)
+    + winter * mix(vec3(0.21, 0.18, 0.11), vec3(0.37, 0.32, 0.20), patches);
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, material));
   albedo = mix(albedo, vec3(0.09, 0.17, 0.09), smoothstep(0.22, 0.39, material));
   albedo = mix(albedo, vec3(0.075, 0.17, 0.095) * (0.7 + 0.6 * grain), smoothstep(0.42, 0.59, material));
 
-  // Old snow in the gullies of the highest ground.
-  float snow = smoothstep(2400.0, 3050.0, height + (grain - 0.5) * 600.0) * smoothstep(0.45, 0.8, n.z);
-  albedo = mix(albedo, vec3(0.90, 0.93, 0.98), snow * (1.0 - smoothstep(0.2, 0.4, material)));
+  // Larches turn in autumn.
+  float larch = autumn * smoothstep(0.45, 0.65, fbm(ground * 0.05 + 31.0)) * smoothstep(0.22, 0.42, material);
+  albedo = mix(albedo, vec3(0.42, 0.22, 0.03) * (0.7 + 0.6 * grain), larch);
+
+  // Snow above the snow line of the season, and everywhere when it lies at the reported place.
+  float line = mix(uSnowLine, 0.0, uGround);
+  float snow = smoothstep(line - 300.0, line + 350.0, height + (grain - 0.5) * 600.0) * smoothstep(0.45, 0.8, n.z);
+  // The forest hides it, in winter the crowns are dusted.
+  float dusting = max(winter, uGround) * smoothstep(0.3, 0.8, grain);
+  snow *= mix(1.0, 0.7 * dusting, smoothstep(0.2, 0.4, material));
+  albedo = mix(albedo, vec3(0.90, 0.93, 0.98), snow);
 
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
 

@@ -14,6 +14,12 @@ test('snowfall is snow, not rain', () => {
   assert.ok(snow.snow > 0 && snow.rain === 0);
 });
 
+test('10 cm of lying snow cover the land', () => {
+  assert.equal(fromOpenMeteo({ weather_code: 0, snow_depth: 0.05 }).ground, 0.5);
+  assert.equal(fromOpenMeteo({ weather_code: 0, snow_depth: 0.6 }).ground, 1);
+  assert.equal(fromOpenMeteo({ weather_code: 0 }).ground, 0);
+});
+
 test('fog comes from the code or from poor visibility', () => {
   assert.ok(fromOpenMeteo({ weather_code: 45 }).fog > 0.8);
   assert.ok(fromOpenMeteo({ weather_code: 3, visibility: 1000 }).fog > 0.7);

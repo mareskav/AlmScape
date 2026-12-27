@@ -48,7 +48,7 @@ internal sealed class WallpaperForm : Form
             SendWeather();
         };
         core.Navigate(string.Create(CultureInfo.InvariantCulture,
-            $"https://almscape.invalid/index.html?lat={_settings.Latitude}&lon={_settings.Longitude}&view={Uri.EscapeDataString(_settings.View)}&fps={_settings.Fps}&scale={_settings.RenderScale}"));
+            $"https://almscape.invalid/index.html?lat={_settings.Latitude}&lon={_settings.Longitude}&view={Uri.EscapeDataString(_settings.View)}&season={Uri.EscapeDataString(_settings.Season)}&fps={_settings.Fps}&scale={_settings.RenderScale}"));
     }
 
     public void SetPaused(bool paused)
