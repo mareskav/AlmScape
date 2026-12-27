@@ -9,7 +9,9 @@ internal static class Program
         if (!first) return;
 
         ApplicationConfiguration.Initialize();
-        Log.Write("start");
+        Log.Write($"start {AppInfo.Version}");
+        WebAssets.Extract();
+        Autostart.Refresh();
         Application.Run(new WallpaperContext());
     }
 }

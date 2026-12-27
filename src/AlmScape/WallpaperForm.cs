@@ -36,7 +36,7 @@ internal sealed class WallpaperForm : Form
         core.Settings.AreDevToolsEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
         core.SetVirtualHostNameToFolderMapping("almscape.invalid",
-            Path.Combine(AppContext.BaseDirectory, "web"), CoreWebView2HostResourceAccessKind.Allow);
+            WebAssets.Folder, CoreWebView2HostResourceAccessKind.Allow);
         core.WebMessageReceived += (_, e) => Log.Write($"renderer {Monitor.DeviceName}: {e.TryGetWebMessageAsString()}");
         core.ProcessFailed += (_, e) => Log.Write($"renderer process failed: {e.ProcessFailedKind}");
         core.NavigationCompleted += (_, e) =>

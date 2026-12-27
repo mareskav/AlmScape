@@ -10,7 +10,17 @@ desktop icons. Weather, seasons, a richer scene and quality presets are not ther
 - Sun and Moon positions are computed locally for the configured location.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
-- Tray menu: pause, settings file, log, exit.
+- Tray menu: version, pause, start with Windows, settings file, log, exit.
+
+## Download and run
+
+Get `AlmScape-<version>-x64.exe` (most PCs) or `-arm64.exe` (Snapdragon) from
+[Releases](https://github.com/mareskav/AlmScape/releases) and run it. There is no installer and no
+.NET to install; keep the file where you want it to stay and tick **Start with Windows** in the tray
+menu. To update, exit AlmScape and run the newer file. To remove it, untick that item, delete the exe
+and `%LOCALAPPDATA%\AlmScape`.
+
+The exes are not code-signed, so Windows SmartScreen may warn on the first run.
 
 ## Requirements
 
@@ -19,6 +29,9 @@ desktop icons. Weather, seasons, a richer scene and quality presets are not ther
 - ARM64 or x64
 
 ## Build and run
+
+`./build.ps1` makes the downloadable exes in `dist\`. The version is `<Version>` in
+`src/AlmScape/AlmScape.csproj`; pushing a tag `v<version>` publishes a release.
 
 ```powershell
 dotnet run --project src/AlmScape -c Release

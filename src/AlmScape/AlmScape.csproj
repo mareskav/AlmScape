@@ -2,6 +2,9 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Version>0.1.0</Version>
+    <!-- The exe should say 0.1.0, not 0.1.0+commit. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
@@ -13,7 +16,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Inside the exe, so that one file is the whole program. -->
+    <EmbeddedResource Include="web\**\*" LogicalName="web/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

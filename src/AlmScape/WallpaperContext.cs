@@ -23,11 +23,16 @@ internal sealed class WallpaperContext : ApplicationContext
     public WallpaperContext()
     {
         var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_pauseItem);
+        var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
+        autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
+        menu.Items.Add(autostart);
         menu.Items.Add("Settings file", null, (_, _) => Open(Settings.FilePath));
         menu.Items.Add("Log", null, (_, _) => Open(Log.FilePath));
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
-        _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "AlmScape", ContextMenuStrip = menu, Visible = true };
+        _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
