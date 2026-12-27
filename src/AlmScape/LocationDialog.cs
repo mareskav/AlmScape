@@ -25,9 +25,12 @@ internal sealed partial class LocationDialog : Form
     public event Action? Accepted;
 
     private (string Text, string Name) _picked = ("", "");
+    private readonly Settings _settings;
 
-    public LocationDialog(double latitude, double longitude, string? place)
+    public LocationDialog(Settings settings)
     {
+        _settings = settings;
+        var (latitude, longitude, place) = (settings.Latitude, settings.Longitude, settings.Place);
         Text = "AlmScape location";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
@@ -121,6 +124,8 @@ internal sealed partial class LocationDialog : Form
         if (position is { } found)
         {
             Fill(found.Latitude, found.Longitude);
+            // Read now, not when the dialog opened: it can be switched off meanwhile.
+            if (!_settings.LookUpPlaceNames) return;
             var filled = _input.Text;
             try
             {

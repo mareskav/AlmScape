@@ -52,6 +52,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         var more = new ToolStripMenuItem("More");
         more.DropDownItems.AddRange(
         [
+            Toggle("Look up place names", _settings.LookUpPlaceNames, on => _settings.LookUpPlaceNames = on),
             Command("Edit settings file", () =>
             {
                 if (!File.Exists(Settings.FilePath)) _settings.Save();

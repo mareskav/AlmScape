@@ -94,7 +94,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private async Task NamePlaceAsync()
     {
         var coordinates = _settings.Coordinates;
-        if (_settings.PlaceKnown || _nameAsked == coordinates) return;
+        if (!_settings.LookUpPlaceNames || _settings.PlaceKnown || _nameAsked == coordinates) return;
         _nameAsked = coordinates;
         try
         {
@@ -119,7 +119,7 @@ internal sealed class WallpaperContext : ApplicationContext
             _locationDialog.Activate();
             return;
         }
-        var dialog = _locationDialog = new LocationDialog(_settings.Latitude, _settings.Longitude, _settings.Place);
+        var dialog = _locationDialog = new LocationDialog(_settings);
         dialog.FormClosed += (_, _) => _locationDialog = null;
         dialog.Accepted += () =>
         {

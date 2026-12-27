@@ -81,6 +81,7 @@ PC without GPS), or type coordinates.
 | Key | Meaning | Default |
 |---|---|---|
 | `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
+| `LookUpPlaceNames` | ask Nominatim for the name of coordinates, **More → Look up place names** in the tray menu | `true` |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
 | `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are in the tray menu) | `auto` |
@@ -98,7 +99,7 @@ the location rounded to 0.1° (about 10 km) and nothing else beyond what any web
 any other choice, and without a search, it makes no network requests of its own, with one exception: the tray
 menu and tooltip name the location, and for coordinates that come without a name the app asks
 `nominatim.openstreetmap.org` once, with coordinates rounded to about a kilometre
-(data © OpenStreetMap contributors). The free Open-Meteo API is for
+(data © OpenStreetMap contributors). **More → Look up place names** switches that off. The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
