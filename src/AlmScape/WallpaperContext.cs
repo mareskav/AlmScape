@@ -17,6 +17,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly WeatherService _weather;
     private CoreWebView2Environment? _environment;
     private bool _locked;
+    private LocationDialog? _locationDialog;
     private bool _building;
     private bool _rebuildWanted = true;
     private int _failures;
@@ -31,6 +32,7 @@ internal sealed class WallpaperContext : ApplicationContext
         menu.Items.Add(_pauseItem);
         menu.Items.Add(ViewMenu());
         menu.Items.Add(WeatherMenu());
+        menu.Items.Add("Location…", null, (_, _) => AskLocation());
         var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
         autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
         menu.Items.Add(autostart);
@@ -87,6 +89,27 @@ internal sealed class WallpaperContext : ApplicationContext
             menu.DropDownItems.Add(item);
         }
         return menu;
+    }
+
+    private void AskLocation()
+    {
+        if (_locationDialog is not null)
+        {
+            _locationDialog.Activate();
+            return;
+        }
+        using var dialog = _locationDialog = new LocationDialog(_settings.Latitude, _settings.Longitude);
+        var accepted = dialog.ShowDialog() == DialogResult.OK;
+        _locationDialog = null;
+        if (!accepted) return;
+
+        _settings.Latitude = dialog.Latitude;
+        _settings.Longitude = dialog.Longitude;
+        _settings.Save();
+        _weather.LocationChanged();
+        // The renderer gets the location for Sun and Moon when it loads.
+        _failures = 0;
+        _rebuildWanted = true;
     }
 
     private void SendWeather()

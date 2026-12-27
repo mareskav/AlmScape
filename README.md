@@ -14,7 +14,7 @@ with the current weather, behind the desktop icons. Seasons and quality presets 
   [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
-- Tray menu: version, pause, view, weather, start with Windows, settings file, log, licences, exit.
+- Tray menu: version, pause, view, weather, location, start with Windows, settings file, log, licences, exit.
 
 ## Download and run
 
@@ -64,6 +64,7 @@ building the app needs neither Blender nor the data.
 ## Settings
 
 `%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Restart the app after editing it.
+The location can also be changed in the tray menu under **Location…**, without a restart.
 
 | Key | Meaning | Default |
 |---|---|---|

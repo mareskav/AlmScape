@@ -44,6 +44,9 @@ internal sealed class WeatherService(Settings settings)
         }
     }
 
+    /// <summary>Asks for the new place at the next tick.</summary>
+    public void LocationChanged() => _nextFetch = DateTime.MinValue;
+
     /// <summary>Called often from the UI thread; fetches only when a report is due.</summary>
     public async void Tick()
     {
@@ -66,7 +69,8 @@ internal sealed class WeatherService(Settings settings)
                 + "&current=weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m");
             var current = JsonNode.Parse(body)?["current"] ?? throw new JsonException("no current weather");
             _report = new Report(query, DateTime.UtcNow, current.ToJsonString());
-            _nextFetch = DateTime.UtcNow + Interval;
+            // The location may have changed while waiting for the answer.
+            _nextFetch = query == Query ? DateTime.UtcNow + Interval : DateTime.MinValue;
             Log.Write($"weather: code {current["weather_code"]}, clouds {current["cloud_cover"]} %");
             SaveCache(_report);
         }
