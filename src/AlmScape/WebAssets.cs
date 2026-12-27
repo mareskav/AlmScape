@@ -13,9 +13,17 @@ internal static class WebAssets
         var assembly = typeof(WebAssets).Assembly;
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)))
         {
-            using var source = assembly.GetManifestResourceStream(name)!;
-            using var target = File.Create(Path.Combine(Folder, name[Prefix.Length..]));
-            source.CopyTo(target);
+            try
+            {
+                using var source = assembly.GetManifestResourceStream(name)!;
+                using var target = File.Create(Path.Combine(Folder, name[Prefix.Length..]));
+                source.CopyTo(target);
+            }
+            // The browser of a run that has just ended may still hold the file; the old one mostly does.
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Log.Write($"web files: {error.Message}");
+            }
         }
     }
 }

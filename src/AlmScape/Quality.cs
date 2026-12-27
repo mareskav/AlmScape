@@ -8,13 +8,15 @@ internal static class Quality
 {
     public static readonly (string Id, string Name)[] Levels =
     [
-        ("low", "Low (15 fps)"), ("balanced", "Balanced (24 fps)"), ("high", "High (30 fps, full resolution)"),
+        ("low", "Low (15 fps, half resolution)"), ("balanced", "Balanced (24 fps, 75 % resolution)"), ("high", "High (30 fps, full resolution)"),
         ("custom", "Custom (settings file)"),
     ];
 
-    public static string Message(Settings settings, bool onBattery)
+    public static bool OnBattery => SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline;
+
+    public static string Message(Settings settings)
     {
-        var (fps, scale) = onBattery && settings.LowerOnBattery ? (15, 0.5) : settings.Quality switch
+        var (fps, scale) = OnBattery && settings.LowerOnBattery ? (15, 0.5) : settings.Quality switch
         {
             "low" => (15, 0.5),
             "high" => (30, 1.0),

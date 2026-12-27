@@ -6,9 +6,19 @@ internal static class Program
     private static void Main()
     {
         using var single = new Mutex(true, @"Local\AlmScape", out var first);
-        if (!first) return;
-
         ApplicationConfiguration.Initialize();
+        Application.SetColorMode(SystemColorMode.System);
+        if (!first)
+        {
+            // Also what somebody sees who starts a newer exe before leaving the old one.
+            MessageBox.Show("AlmScape is already running. Its icon is in the notification area of the taskbar.\n\n"
+                + "To start another version, choose Exit in the menu of that icon first.",
+                "AlmScape", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        // Nobody watches a wallpaper: note the error and go on, instead of asking whether to quit.
+        Application.ThreadException += (_, e) => Log.Write($"error: {e.Exception}");
         Log.Write($"start {AppInfo.Version}");
         WebAssets.Extract();
         Autostart.Refresh();

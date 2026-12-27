@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -8,18 +7,18 @@ namespace AlmScape;
 internal sealed class WallpaperForm : Form
 {
     private readonly WebView2 _view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
-    private readonly Settings _settings;
+    // What the renderer was last told, by kind, as JSON.
+    private readonly Dictionary<string, string> _state = [];
     private bool _ready;
-    private bool _paused;
-    private string _weather = "";
-    private string _options = "";
 
     public Screen Monitor { get; }
 
-    public WallpaperForm(Screen monitor, Settings settings)
+    /// <summary>The renderer has died or cannot draw; the window is of no more use.</summary>
+    public bool Failed { get; private set; }
+
+    public WallpaperForm(Screen monitor)
     {
         Monitor = monitor;
-        _settings = settings;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -39,54 +38,50 @@ internal sealed class WallpaperForm : Form
         core.Settings.IsStatusBarEnabled = false;
         core.SetVirtualHostNameToFolderMapping("almscape.invalid",
             WebAssets.Folder, CoreWebView2HostResourceAccessKind.Allow);
-        core.WebMessageReceived += (_, e) => Log.Write($"renderer {Monitor.DeviceName}: {e.TryGetWebMessageAsString()}");
-        core.ProcessFailed += (_, e) => Log.Write($"renderer process failed: {e.ProcessFailedKind}");
+        core.WebMessageReceived += (_, e) =>
+        {
+            var message = e.TryGetWebMessageAsString();
+            Log.Write($"renderer {Monitor.DeviceName}: {message}");
+            if (message.StartsWith("renderer error", StringComparison.Ordinal)) Failed = true;
+        };
+        core.ProcessFailed += (_, e) =>
+        {
+            Log.Write($"renderer process failed: {e.ProcessFailedKind}");
+            // The other processes are restarted by WebView2.
+            if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
+                or CoreWebView2ProcessFailedKind.RenderProcessExited) Failed = true;
+        };
         core.NavigationCompleted += (_, e) =>
         {
-            _ready = e.IsSuccess;
             Log.Write($"renderer {Monitor.DeviceName}: loaded={e.IsSuccess}");
-            Send();
-            SendWeather();
-            SendOptions();
+            _ready = e.IsSuccess;
+            if (!_ready) Failed = true;
+            foreach (var kind in _state.Keys) Send(kind);
         };
-        core.Navigate(string.Create(CultureInfo.InvariantCulture,
-            $"https://almscape.invalid/index.html?lat={_settings.Latitude}&lon={_settings.Longitude}&view={Uri.EscapeDataString(_settings.ViewFor(Monitor.DeviceName))}&daytime={Uri.EscapeDataString(_settings.TimeOfDay)}&season={Uri.EscapeDataString(_settings.Season)}"));
+        core.Navigate("https://almscape.invalid/index.html");
     }
 
-    public void SetPaused(bool paused)
+    /// <summary>Tells the renderer something, unless it already knows.</summary>
+    public void Set(string kind, string json)
     {
-        if (_paused == paused) return;
-        _paused = paused;
-        Log.Write($"{Monitor.DeviceName}: {(paused ? "paused" : "running")}");
-        Send();
+        if (_state.TryGetValue(kind, out var known) && known == json) return;
+        _state[kind] = json;
+        if (kind == "paused") Log.Write($"{Monitor.DeviceName}: {(json == "true" ? "paused" : "running")}");
+        Send(kind);
     }
 
-    public void SetWeather(string message)
+    private void Send(string kind)
     {
-        if (_weather == message) return;
-        _weather = message;
-        SendWeather();
-    }
-
-    public void SetOptions(string message)
-    {
-        if (_options == message) return;
-        _options = message;
-        SendOptions();
-    }
-
-    private void SendOptions()
-    {
-        if (_ready && _options.Length > 0) _view.CoreWebView2.PostWebMessageAsString("options:" + _options);
-    }
-
-    private void SendWeather()
-    {
-        if (_ready && _weather.Length > 0) _view.CoreWebView2.PostWebMessageAsString("weather:" + _weather);
-    }
-
-    private void Send()
-    {
-        if (_ready) _view.CoreWebView2.PostWebMessageAsString(_paused ? "pause" : "resume");
+        if (!_ready || Failed) return;
+        try
+        {
+            _view.CoreWebView2.PostWebMessageAsString($"{kind}:{_state[kind]}");
+        }
+        // The browser process is gone, and its event has not come yet.
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            Log.Write($"renderer {Monitor.DeviceName}: {error.Message}");
+            Failed = true;
+        }
     }
 }
