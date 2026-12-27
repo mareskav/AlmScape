@@ -8,6 +8,7 @@ internal sealed class Settings
     // A neutral default in the Bavarian Alps, not anybody's home.
     public double Latitude { get; set; } = 47.5;
     public double Longitude { get; set; } = 11.0;
+    public string View { get; set; } = "eibsee";
     public int Fps { get; set; } = 24;
     public double RenderScale { get; set; } = 0.75;
     public double PauseWhenCovered { get; set; } = 0.95;
@@ -35,6 +36,18 @@ internal sealed class Settings
         {
             Log.Write($"settings: {error.Message}; using defaults");
             return new Settings();
+        }
+    }
+
+    public void Save()
+    {
+        try
+        {
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"settings: {error.Message}");
         }
     }
 }

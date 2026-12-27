@@ -12,12 +12,16 @@ const frameInterval = 1000 / Math.min(Math.max(number('fps', 24), 1), 60);
 const renderScale = Math.min(Math.max(number('scale', 0.75), 0.25), 1);
 // For trying out other moments in a browser: ?time=2026-06-21T20:00:00Z
 const fixedTime = query.has('time') ? new Date(query.get('time')) : null;
+// Which view; its pictures and camera data are made by scene/build.py.
+const view = (query.get('view') ?? '').replace(/[^a-z0-9-]/g, '') || 'eibsee';
 
 const report = message => window.chrome?.webview?.postMessage(message);
 const canvas = document.getElementById('scene');
 const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' });
 
 let uniforms;
+let camera;
+let pictures;
 let paused = false;
 let handle = 0;
 let last = 0;
@@ -39,12 +43,41 @@ function setUp() {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  uniforms = Object.fromEntries(['uSize', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uMoonAlt', 'uMoonLit']
+  uniforms = Object.fromEntries(['uSize', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uSunAz', 'uMoonAlt', 'uMoonAz',
+    'uMoonLit', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
     .map(name => [name, gl.getUniformLocation(program, name)]));
+  gl.uniform1f(uniforms.uTanHalf, Math.tan((camera.fov * Math.PI) / 360));
+  gl.uniform1f(uniforms.uHorizon, camera.horizon);
+  gl.uniform1f(uniforms.uCameraZ, camera.height);
+  [uniforms.uNormal, uniforms.uData, uniforms.uShadow].forEach((uniform, unit) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, pictures[unit]);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(uniform, unit);
+  });
 }
 
-// The camera looks south: east is on the left, west on the right.
-const onScreen = ({ altitude, azimuth }) => [(azimuth - 180) / 220 + 0.5, 0.36 + (altitude / 65) * 0.55];
+async function fetched(file) {
+  const response = await fetch(file);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  return response;
+}
+
+async function load() {
+  camera = await (await fetched(`${view}.json`)).json();
+  // The pictures hold data, not colours: the browser must not convert them.
+  pictures = await Promise.all(['normal', 'data', 'shadow'].map(async kind => createImageBitmap(
+    await (await fetched(`${view}-${kind}.webp`)).blob(),
+    { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })));
+}
+
+// The sky is squeezed to show more of it than the lens would: 220 degrees across, centred on the view.
+const onScreen = ({ altitude, azimuth }) =>
+  [(((azimuth - camera.heading + 540) % 360) - 180) / 220 + 0.5, camera.horizon + (altitude / 65) * 0.55];
 
 function draw(now) {
   const width = Math.round(canvas.clientWidth * devicePixelRatio * renderScale);
@@ -69,7 +102,9 @@ function draw(now) {
   gl.uniform2f(uniforms.uSun, ...onScreen(sky.sun));
   gl.uniform2f(uniforms.uMoon, ...onScreen(sky.moon));
   gl.uniform1f(uniforms.uSunAlt, sky.sun.altitude);
+  gl.uniform1f(uniforms.uSunAz, sky.sun.azimuth);
   gl.uniform1f(uniforms.uMoonAlt, sky.moon.altitude);
+  gl.uniform1f(uniforms.uMoonAz, sky.moon.azimuth);
   gl.uniform1f(uniforms.uMoonLit, sky.lit);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -94,7 +129,7 @@ function loop(now) {
 function setPaused(value) {
   paused = value;
   cancelAnimationFrame(handle);
-  if (!paused) {
+  if (!paused && uniforms) {
     frames = 0;
     countedSince = performance.now();
     skyAt = -Infinity;
@@ -109,16 +144,18 @@ canvas.addEventListener('webglcontextlost', event => {
   report('webgl context lost');
 });
 canvas.addEventListener('webglcontextrestored', () => {
+  if (!pictures) return;
   setUp();
   setPaused(paused);
   report('webgl context restored');
 });
-addEventListener('resize', () => { if (paused) draw(performance.now()); });
+addEventListener('resize', () => { if (paused && uniforms) draw(performance.now()); });
 
 try {
+  await load();
   setUp();
   draw(performance.now());
-  setPaused(false);
+  setPaused(paused);
 } catch (error) {
   report(`renderer error: ${error.message}`);
 }

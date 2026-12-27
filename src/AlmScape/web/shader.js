@@ -13,9 +13,22 @@ uniform float uTime;
 uniform vec2 uSun;        // position in screen space, x 0..1, y 0..1
 uniform vec2 uMoon;
 uniform float uSunAlt;    // degrees
+uniform float uSunAz;
 uniform float uMoonAlt;
+uniform float uMoonAz;
 uniform float uMoonLit;   // 0..1
+
+// The prerendered mountains, see scene/build.py.
+uniform sampler2D uNormal;
+uniform sampler2D uData;
+uniform sampler2D uShadow;
+uniform float uTanHalf;   // tangent of half the horizontal field of view
+uniform float uHorizon;   // height of the horizon in the pictures, 0..1
+uniform float uCameraZ;   // metres above sea level
 out vec4 color;
+
+const float PICTURE = 1.6;    // width / height of the pictures
+const float FAR = 25000.0;
 
 // Integer hash: no visible repetition at large coordinates. Arguments are whole numbers or lattice corners.
 float hash(vec2 p) {
@@ -43,45 +56,25 @@ float fbm(vec2 p) {
   return v;
 }
 
-// Height of a mountain ridge; "1 - abs" noise gives sharp summits.
-float ridge(float x, float seed, float base, float height) {
-  float v = 0.0, a = 0.55, f = 2.2;
-  for (int i = 0; i < 6; i++) {
-    float n = noise(vec2(x * f + seed, seed));
-    v += a * (1.0 - abs(n * 2.0 - 1.0));
-    a *= 0.48;
-    f *= 2.1;
-  }
-  return base + height * (v - 0.55);
+vec3 direction(float altitude, float azimuth) {
+  float a = radians(altitude), z = radians(azimuth);
+  return vec3(sin(z) * cos(a), cos(z) * cos(a), sin(a));   // east, north, up
 }
 
-// A row of simple spruce shapes standing on the meadow.
-float trees(vec2 p, float aspect, float ground) {
-  float cell = floor(p.x * 38.0);
-  float side = smoothstep(0.18, 0.46, abs(p.x / aspect - 0.5));
-  float height = (0.05 + 0.13 * hash(vec2(cell, 3.0))) * side * step(0.35, hash(vec2(cell, 9.0)));
-  float up = (p.y - ground + 0.02) / max(height, 0.001);
-  float sway = 0.0012 * sin(uTime * 1.3 + cell) * up;
-  float dx = abs((p.x + sway) * 38.0 - cell - 0.5) / 38.0;
-  float width = (1.0 - up) * height * 0.22 * (0.75 + 0.25 * abs(fract(up * 7.0) - 0.5) * 2.0);
-  return step(0.0, up) * step(up, 1.0) * step(dx, width);
+vec3 horizonColor(float day, float dusk) {
+  vec3 horizon = mix(vec3(0.085, 0.135, 0.240), vec3(0.62, 0.77, 0.92), day);
+  return mix(horizon, vec3(0.98, 0.49, 0.26), dusk * 0.85);
 }
 
-void main() {
-  vec2 uv = gl_FragCoord.xy / uSize;
+vec3 skyAt(vec2 uv, float day, float dusk) {
   float aspect = uSize.x / uSize.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
 
-  float day = smoothstep(-8.0, 8.0, uSunAlt);
-  float dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
-
   vec3 zenith = mix(vec3(0.020, 0.038, 0.095), vec3(0.16, 0.39, 0.74), day);
-  vec3 horizon = mix(vec3(0.085, 0.135, 0.240), vec3(0.62, 0.77, 0.92), day);
-  horizon = mix(horizon, vec3(0.98, 0.49, 0.26), dusk * 0.85);
-  vec3 sky = mix(horizon, zenith, pow(clamp((uv.y - 0.3) / 0.7, 0.0, 1.0), 0.6));
+  vec3 sky = mix(horizonColor(day, dusk), zenith, pow(clamp((uv.y - 0.3) / 0.7, 0.0, 1.0), 0.6));
 
   // Stars.
-  vec2 grid = gl_FragCoord.xy / 3.0;
+  vec2 grid = uv * uSize / 3.0;
   float star = step(0.9965, hash(floor(grid)));
   float twinkle = 0.65 + 0.35 * sin(uTime * 2.0 + hash(floor(grid) + 5.0) * 40.0);
   sky += star * twinkle * smoothstep(-4.0, -12.0, uSunAlt) * 0.8 * smoothstep(0.3, 0.6, uv.y);
@@ -116,45 +109,121 @@ void main() {
   cloud *= smoothstep(0.42, 0.7, uv.y);
   vec3 cloudColor = mix(vec3(0.07, 0.085, 0.13), vec3(0.97, 0.97, 0.99), day);
   cloudColor = mix(cloudColor, vec3(1.0, 0.60, 0.42), dusk * 0.7);
-  sky = mix(sky, cloudColor, cloud * 0.65);
+  return mix(sky, cloudColor, cloud * 0.65);
+}
 
-  vec3 col = sky;
-  float light = mix(0.32 + 0.20 * uMoonLit * moonUp, 1.0, day);
-  vec3 tint = mix(vec3(0.55, 0.68, 1.0), mix(vec3(1.0), vec3(1.15, 0.82, 0.68), dusk), day);
-  float sunSide = clamp((uSun.x - 0.5) * 2.0, -1.0, 1.0);
+// The pictures cover the screen, anchored at the bottom: wide screens lose sky, narrow ones the sides.
+vec2 pictureScale() {
+  float ratio = uSize.x / uSize.y / PICTURE;
+  return ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0);
+}
 
-  // Three ranges, far to near, fading into haze with distance.
-  for (int i = 0; i < 3; i++) {
-    float k = float(i);
-    float base = 0.46 - 0.085 * k;
-    float x = p.x * (0.75 + 0.2 * k) + k * 3.7;
-    float h = ridge(x, 3.1 + k * 11.0, base, 0.34 - 0.08 * k);
-    if (uv.y >= h + 1.5 / uSize.y) continue;
+// The view ray through a point of the pictures: x right, y ahead, z up.
+vec3 ray(vec2 t) {
+  return vec3((t.x - 0.5) * 2.0 * uTanHalf, 1.0, (t.y - uHorizon) * 2.0 * uTanHalf / PICTURE);
+}
 
-    float slope = (ridge(x + 0.006, 3.1 + k * 11.0, base, 0.34 - 0.08 * k) - h) / 0.006;
-    // Crest shading follows the outline; lower down, slanting ribs and gullies take over.
-    float depth = h - uv.y;
-    vec2 q = vec2(p.x * 11.0 + depth * 22.0 * (noise(vec2(p.x * 2.5, k)) - 0.5), depth * 16.0 + k * 7.0);
-    float relief = fbm(q + vec2(0.35 * (sunSide < 0.0 ? -1.0 : 1.0), 0.0)) - fbm(q);
-    float crest = clamp(0.8 - slope * sunSide * 0.9, 0.45, 1.25);
-    float face = mix(clamp(0.9 + relief * 1.4, 0.6, 1.3), crest, exp(-depth * 30.0));
-    float detail = fbm(vec2(p.x * 9.0, uv.y * 22.0) + k * 9.0);
-    vec3 rock = mix(vec3(0.20, 0.23, 0.29), vec3(0.09, 0.15, 0.12), k / 2.0) * (0.75 + 0.5 * detail);
-    float snowLine = base + 0.075 - 0.02 * k + (detail - 0.5) * 0.12;
-    float snow = smoothstep(snowLine, snowLine + 0.025, uv.y) * (1.0 - 0.45 * k);
-    vec3 ground = mix(rock, vec3(0.88, 0.91, 0.96), snow) * face * light * tint;
-    ground = mix(ground, horizon, 0.55 - 0.24 * k);
-    col = mix(col, ground, smoothstep(h + 1.5 / uSize.y, h - 0.5 / uSize.y, uv.y));
+float metres(float encoded) {
+  return 10.0 * exp(encoded * log(FAR / 10.0));
+}
+
+// The lit land at a point of the pictures; coverage goes to alpha.
+vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
+  vec3 data = textureGrad(uData, t, dx, dy).rgb;
+  float coverage = data.b;
+  if (coverage < 0.004) return vec4(0.0);
+  float away = metres(data.r / coverage);
+  float material = data.g / coverage;
+  vec3 n = normalize(textureGrad(uNormal, t, dx, dy).rgb / coverage * 2.0 - 1.0);
+  vec3 shadows = textureGrad(uShadow, t, dx, dy).rgb / coverage;
+
+  vec3 view = normalize(ray(t));
+  float height = uCameraZ + away * view.z;
+  vec2 ground = vec2(t.x * 900.0, t.y * 560.0);
+  float grain = noise(ground * 0.6) * 0.5 + noise(ground * 0.15) * 0.5;
+
+  // Rock, meadow, forest floor, trees.
+  vec3 rock = mix(vec3(0.30, 0.29, 0.30), vec3(0.50, 0.48, 0.46), grain);
+  vec3 meadow = mix(vec3(0.16, 0.27, 0.07), vec3(0.36, 0.44, 0.15), smoothstep(0.25, 0.75, fbm(ground * 0.11)));
+  vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, material));
+  albedo = mix(albedo, vec3(0.09, 0.17, 0.09), smoothstep(0.22, 0.39, material));
+  albedo = mix(albedo, vec3(0.075, 0.17, 0.095) * (0.7 + 0.6 * grain), smoothstep(0.42, 0.59, material));
+
+  // Old snow in the gullies of the highest ground.
+  float snow = smoothstep(2400.0, 3050.0, height + (grain - 0.5) * 600.0) * smoothstep(0.45, 0.8, n.z);
+  albedo = mix(albedo, vec3(0.90, 0.93, 0.98), snow * (1.0 - smoothstep(0.2, 0.4, material)));
+
+  vec3 sunDir = direction(max(uSunAlt, 2.0), uSunAz);
+  float baked = uSunAz < 180.0
+    ? mix(shadows.r, shadows.g, smoothstep(105.0, 180.0, uSunAz))
+    : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uSunAz));
+  vec3 sunColor = mix(vec3(1.25, 0.60, 0.32), vec3(1.15, 1.08, 0.95), smoothstep(0.0, 25.0, uSunAlt));
+  vec3 light = sunColor * max(dot(n, sunDir), 0.0) * baked * smoothstep(-2.0, 5.0, uSunAlt);
+  vec3 ambient = mix(vec3(0.12, 0.17, 0.31), vec3(0.48, 0.56, 0.72), day);
+  ambient = mix(ambient, vec3(0.42, 0.32, 0.38), dusk * 0.6);
+  light += ambient * (0.55 + 0.45 * n.z);
+  float moonUp = smoothstep(-2.0, 5.0, uMoonAlt);
+  light += vec3(0.16, 0.22, 0.36) * moonUp * uMoonLit * (1.0 - day) * max(dot(n, direction(max(uMoonAlt, 5.0), uMoonAz)), 0.0);
+  vec3 lit = albedo * light;
+
+  // Haze with distance, and mist lying low in the mornings.
+  vec3 haze = horizonColor(day, dusk) * 0.95;
+  lit = mix(lit, haze, 1.0 - exp(-away / 24000.0));
+  float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
+  float mist = smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
+  mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uTime * 0.006, t.y * 26.0)));
+  lit = mix(lit, haze * 1.05, mist * (0.2 + 0.6 * morning));
+
+  return vec4(lit, coverage);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  float day = smoothstep(-8.0, 8.0, uSunAlt);
+  float dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
+
+  vec2 scale = pictureScale();
+  vec2 t = vec2(0.5 + (uv.x - 0.5) * scale.x, uv.y * scale.y);
+  vec2 dx = vec2(scale.x / uSize.x, 0.0);
+  vec2 dy = vec2(0.0, scale.y / uSize.y);
+
+  vec3 data = textureGrad(uData, t, dx, dy).rgb;
+  float water = data.b > 0.5 ? smoothstep(0.72, 0.95, data.g / data.b) : 0.0;
+
+  vec4 near = land(t, dx, dy, day, dusk);
+  vec3 col = near.a < 0.999 ? skyAt(uv, day, dusk) : vec3(0.0);
+  col = mix(col, near.rgb, near.a);
+
+  if (water > 0.0) {
+    // Mirror: walk up the picture until the reflected ray runs into something.
+    vec2 ripple = vec2(noise(vec2(t.x * 260.0 + uTime * 0.5, t.y * 900.0)), noise(vec2(t.x * 240.0, t.y * 800.0 - uTime * 0.7))) - 0.5;
+    vec3 r = ray(t);
+    float slope = -r.z / length(r.xy);
+    float here = metres(data.r / data.b);
+    vec2 hit = vec2(t.x, 2.0 * uHorizon - t.y);
+    bool found = false;
+    for (int i = 1; i <= 48; i++) {
+      float y = t.y + (2.0 * uHorizon - t.y + 0.35 - t.y) * float(i) / 48.0;
+      vec3 other = textureLod(uData, vec2(t.x, y), 0.0).rgb;
+      if (other.b < 0.5 || other.g / other.b > 0.72) continue;
+      float there = metres(other.r / other.b);
+      vec3 up = ray(vec2(t.x, y));
+      if (there > here && up.z / length(up.xy) >= slope * (there - 2.0 * here) / there) {
+        hit = vec2(t.x, y);
+        found = true;
+        break;
+      }
+    }
+    hit += ripple * vec2(0.006, 0.004);
+    vec3 mirrored = skyAt(vec2(uv.x, hit.y / scale.y), day, dusk);
+    if (found) {
+      vec4 shore = land(hit, dx, dy, day, dusk);
+      mirrored = mix(mirrored, shore.rgb, shore.a);
+    }
+    vec3 deep = mix(vec3(0.01, 0.025, 0.05), vec3(0.03, 0.22, 0.24), day);
+    float fresnel = clamp(0.35 + 0.6 * pow(1.0 - clamp(slope * 2.0, 0.0, 1.0), 4.0), 0.0, 0.92);
+    col = mix(col, mix(deep, mirrored, fresnel) + ripple.x * 0.025 * day, water);
   }
-
-  // Meadow and trees in front.
-  float meadow = 0.17 + 0.035 * sin(p.x * 2.1 + 1.0) + 0.012 * noise(vec2(p.x * 8.0, 0.0));
-  if (uv.y < meadow) {
-    float grass = fbm(vec2(p.x * 60.0, uv.y * 140.0)) * 0.5 + fbm(p * 7.0) * 0.5;
-    col = mix(vec3(0.07, 0.17, 0.05), vec3(0.30, 0.44, 0.13), grass) * light * tint;
-  }
-  float spruce = trees(p, aspect, meadow);
-  col = mix(col, vec3(0.025, 0.07, 0.045) * (0.6 + 0.4 * light) * tint, spruce);
 
   color = vec4(col, 1.0);
 }`;

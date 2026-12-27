@@ -26,18 +26,45 @@ internal sealed class WallpaperContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_pauseItem);
+        menu.Items.Add(ViewMenu());
         var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
         autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
         menu.Items.Add(autostart);
         menu.Items.Add("Settings file", null, (_, _) => Open(Settings.FilePath));
         menu.Items.Add("Log", null, (_, _) => Open(Log.FilePath));
+        menu.Items.Add("Licences", null, (_, _) => Open(Path.Combine(WebAssets.Folder, "notices.txt")));
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
-        _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
+        _tray = new NotifyIcon { Icon = TrayIcon(), Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
+    }
+
+    private static Icon TrayIcon()
+    {
+        using var stream = typeof(WallpaperContext).Assembly.GetManifestResourceStream("app.ico")!;
+        return new Icon(stream, SystemInformation.SmallIconSize);
+    }
+
+    private ToolStripMenuItem ViewMenu()
+    {
+        var menu = new ToolStripMenuItem("View");
+        foreach (var (id, name) in Views.All())
+        {
+            var item = new ToolStripMenuItem(name) { Checked = id == _settings.View };
+            item.Click += (_, _) =>
+            {
+                foreach (ToolStripMenuItem other in menu.DropDownItems) other.Checked = other == item;
+                _settings.View = id;
+                _settings.Save();
+                _failures = 0;
+                _rebuildWanted = true;
+            };
+            menu.DropDownItems.Add(item);
+        }
+        return menu;
     }
 
     private void Tick()
