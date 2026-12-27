@@ -9,8 +9,6 @@ const number = (name, fallback) => {
   const value = Number.parseFloat(query.get(name));
   return Number.isFinite(value) ? value : fallback;
 };
-const latitude = number('lat', 47.5);
-const longitude = number('lon', 11.0);
 // Sent by the host; in a browser ?fps=, ?scale= and ?off=reflections,precipitation,mist,lightning.
 let frameInterval;
 let renderScale;
@@ -28,25 +26,25 @@ setOptions({
 });
 // For trying out other moments in a browser: ?time=2026-06-21T20:00:00Z
 const fixedTime = query.has('time') ? new Date(query.get('time')) : null;
-// Which view; its pictures and camera data are made by scene/build.py.
-const view = (query.get('view') ?? '').replace(/[^a-z0-9-]/g, '') || 'eibsee';
-
-// "auto" or a name from seasons.js; in a browser try ?season=winter.
-const season = query.get('season');
-// "auto", a name from daytime.js or HH:MM; in a browser try ?daytime=sunset.
-const daytime = query.get('daytime');
+// Which view, place, season and time of day: {view, latitude, longitude, season, daytime}. Sent by the host.
+// The pictures and camera data of the views are made by scene/build.py, the season is "auto" or a name from
+// seasons.js, the time "auto", a name from daytime.js or HH:MM.
+let scene = null;
+let sceneAsked = 0;
 
 // The host sends the weather; in a browser try ?weather=rain and the other names in weather.js.
 let weather = PRESETS[query.get('weather')] ?? FAIR;
 let drift = 0;
 
-const report = message => window.chrome?.webview?.postMessage(message);
+const host = window.chrome?.webview;
+const report = message => host?.postMessage(message);
 const canvas = document.getElementById('scene');
 const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' });
 
 let uniforms;
 let camera;
 let pictures;
+let textures = [];
 let paused = false;
 let handle = 0;
 let last = 0;
@@ -74,18 +72,26 @@ function setUp() {
     'uSeason', 'uSnowLine', 'uGround',
     'uReflections', 'uPrecipitation', 'uMist', 'uLightning', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
     .map(name => [name, gl.getUniformLocation(program, name)]));
+  textures = [];
+  [uniforms.uNormal, uniforms.uData, uniforms.uShadow].forEach((uniform, unit) => gl.uniform1i(uniform, unit));
+}
+
+/** Hands the camera and pictures of the view to the shader, in place of the ones before. */
+function showView() {
   gl.uniform1f(uniforms.uTanHalf, Math.tan((camera.fov * Math.PI) / 360));
   gl.uniform1f(uniforms.uHorizon, camera.horizon);
   gl.uniform1f(uniforms.uCameraZ, camera.height);
-  [uniforms.uNormal, uniforms.uData, uniforms.uShadow].forEach((uniform, unit) => {
+  textures.forEach(texture => gl.deleteTexture(texture));
+  textures = pictures.map((picture, unit) => {
+    const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, pictures[unit]);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(uniform, unit);
+    return texture;
   });
 }
 
@@ -95,12 +101,39 @@ async function fetched(file) {
   return response;
 }
 
-async function load() {
-  camera = await (await fetched(`${view}.json`)).json();
+async function load(view) {
+  const name = view.replace(/[^a-z0-9-]/g, '');
+  const viewCamera = await (await fetched(`${name}.json`)).json();
   // The pictures hold data, not colours: the browser must not convert them.
-  pictures = await Promise.all(['normal', 'data', 'shadow'].map(async kind => createImageBitmap(
-    await (await fetched(`${view}-${kind}.webp`)).blob(),
+  const viewPictures = await Promise.all(['normal', 'data', 'shadow'].map(async kind => createImageBitmap(
+    await (await fetched(`${name}-${kind}.webp`)).blob(),
     { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })));
+  return [viewCamera, viewPictures];
+}
+
+/** Shows another scene. The one before stays until the pictures of a new view are there. */
+async function setScene(next) {
+  const turn = ++sceneAsked;
+  try {
+    if (next.view !== scene?.view) {
+      const [viewCamera, viewPictures] = await load(next.view);
+      // Something else was chosen in the meantime.
+      if (turn !== sceneAsked) return viewPictures.forEach(picture => picture.close());
+      pictures?.forEach(picture => picture.close());
+      [camera, pictures] = [viewCamera, viewPictures];
+      if (!uniforms) setUp();
+      showView();
+    }
+    const first = !scene;
+    scene = next;
+    sky = null;
+    // Not the coordinates: the log is something people pass on.
+    report(`scene ${scene.view}, time ${scene.daytime}, season ${scene.season}`);
+    draw(performance.now());
+    if (first) setPaused(paused);
+  } catch (error) {
+    if (turn === sceneAsked) report(`renderer error: ${error.message}`);
+  }
 }
 
 // The sky is squeezed to show more of it than the lens would: 220 degrees across, centred on the view.
@@ -117,6 +150,7 @@ function draw(now) {
   }
   // The sky moves slowly; recompute it once a minute.
   if (!sky || now - skyAt > 60000) {
+    const { latitude, longitude, season, daytime } = scene;
     const date = momentAt(daytime, fixedTime ?? new Date(), latitude, longitude);
     sky = {
       sun: sunPosition(date, latitude, longitude),
@@ -176,7 +210,7 @@ function loop(now) {
 function setPaused(value) {
   paused = value;
   cancelAnimationFrame(handle);
-  if (!paused && uniforms) {
+  if (!paused && scene) {
     frames = 0;
     countedSince = performance.now();
     skyAt = -Infinity;
@@ -184,17 +218,23 @@ function setPaused(value) {
   }
 }
 
-window.chrome?.webview?.addEventListener('message', ({ data }) => {
-  if (data.startsWith('options:')) {
-    setOptions(JSON.parse(data.slice('options:'.length)));
-    report(data);
-  } else if (data.startsWith('weather:')) {
-    weather = fromMessage(JSON.parse(data.slice('weather:'.length)));
+// Messages of the host are a kind, a colon and JSON.
+const receive = {
+  options(options) {
+    setOptions(options);
+    report(`options ${JSON.stringify(options)}`);
+  },
+  weather(message) {
+    weather = fromMessage(message);
     report(`weather cloud=${weather.cloud} fog=${weather.fog} rain=${weather.rain} snow=${weather.snow} ground=${weather.ground}`);
-  } else {
-    return setPaused(data === 'pause');
-  }
-  if (paused && uniforms) draw(performance.now());
+  },
+  scene: setScene,
+  paused: setPaused,
+};
+host?.addEventListener('message', ({ data }) => {
+  const colon = data.indexOf(':');
+  receive[data.slice(0, colon)]?.(JSON.parse(data.slice(colon + 1)));
+  if (paused && scene) draw(performance.now());
 });
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();
@@ -202,18 +242,21 @@ canvas.addEventListener('webglcontextlost', event => {
   report('webgl context lost');
 });
 canvas.addEventListener('webglcontextrestored', () => {
-  if (!pictures) return;
+  if (!scene) return;
   setUp();
+  showView();
   setPaused(paused);
   report('webgl context restored');
 });
-addEventListener('resize', () => { if (paused && uniforms) draw(performance.now()); });
+addEventListener('resize', () => { if (paused && scene) draw(performance.now()); });
 
-try {
-  await load();
-  setUp();
-  draw(performance.now());
-  setPaused(paused);
-} catch (error) {
-  report(`renderer error: ${error.message}`);
+// Without the host, in a browser: ?view=, ?lat=, ?lon=, ?season=winter, ?daytime=sunset.
+if (!host) {
+  setScene({
+    view: query.get('view') ?? 'eibsee',
+    latitude: number('lat', 47.5),
+    longitude: number('lon', 11.0),
+    season: query.get('season'),
+    daytime: query.get('daytime'),
+  });
 }

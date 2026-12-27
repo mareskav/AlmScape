@@ -18,7 +18,9 @@ with the current season and weather, behind the desktop icons.
   view of its own for each monitor.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
   or the display is off.
-- Tray menu: version, pause, view, time of day, season, weather, quality, effects, location, start with Windows, settings file, log, licences, exit.
+- Tray menu (left or right click): view, location, time of day, season, weather, quality, effects, pause,
+  start with Windows, exit, and under **More** the settings file, log and licences. The titles show the
+  current choice, and changes apply at once.
 
 ## Download and run
 
@@ -67,9 +69,12 @@ building the app needs neither Blender nor the data.
 
 ## Settings
 
-`%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Restart the app after editing it.
-Most of it is also in the tray menu and applies at once.
-The location can also be changed in the tray menu under **Location…**, without a restart: search a
+`%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Most of it is also in the tray
+menu. Changes made in the file apply within seconds of saving it, without a restart. Unknown names in it
+fall back to the default and numbers out of range to the nearest limit. A file with a syntax error is not
+used but copied to `settings.broken.json`; the next change in the menu writes a new one.
+
+The location is easier to change in the tray menu under **Location…**: search a
 place by name, take it from Windows with **Use my location** (estimated from Wi-Fi or the network on a
 PC without GPS), or type coordinates.
 
@@ -78,20 +83,20 @@ PC without GPS), or type coordinates.
 | `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
-| `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` | `auto` |
+| `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are in the tray menu) | `auto` |
 | `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
 | `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |
-| `LowerOnBattery` | use `low` while running on battery | `true` |
-| `Fps`, `RenderScale` | frame rate limit and render resolution (0.25–1) with `custom` | 24, 0.75 |
+| `LowerOnBattery` | use `low` while running on battery, **Low while on battery** in the tray menu | `true` |
+| `Fps`, `RenderScale` | frame rate limit (1–60) and render resolution (0.25–1) with `custom` | 24, 0.75 |
 | `Reflections`, `Precipitation`, `Mist`, `Lightning` | effects | `true` |
 | `MonitorViews` | views by monitor device name where they differ from `View` | `{}` |
-| `PauseWhenCovered` | covered fraction of the desktop that pauses rendering | 0.95 |
+| `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 
 A search in **Location…** sends the typed name to `geocoding-api.open-meteo.com` (place data from
 [GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` the app asks `api.open-meteo.com` every 30 minutes for the weather, sending
 the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With
 any other choice, and without a search, it makes no network requests of its own, with one exception: the tray
-menu and tooltip name the location, and for coordinates not picked from the search the app asks
+menu and tooltip name the location, and for coordinates that come without a name the app asks
 `nominatim.openstreetmap.org` once, with coordinates rounded to about a kilometre
 (data © OpenStreetMap contributors). The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),

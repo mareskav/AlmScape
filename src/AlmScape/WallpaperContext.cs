@@ -1,4 +1,5 @@
-using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using static AlmScape.Native;
@@ -8,84 +9,50 @@ namespace AlmScape;
 /// <summary>Tray icon, one window per monitor, and the rules for pausing and re-attaching them.</summary>
 internal sealed class WallpaperContext : ApplicationContext
 {
+    private const int Attempts = 5;
+
     private readonly Settings _settings = Settings.Load();
     private readonly List<(WallpaperForm Form, IntPtr Handle)> _windows = [];
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 500 };
     private readonly NotifyIcon _tray;
-    private readonly ToolStripMenuItem _locationItem = new();
-    private readonly ToolStripMenuItem _pauseItem = new("Pause") { CheckOnClick = true };
+    private readonly TrayMenu _menu;
     private readonly PowerWatcher _power = new();
     private readonly WeatherService _weather;
     private CoreWebView2Environment? _environment;
     private bool _locked;
     private LocationDialog? _locationDialog;
+    private Action? _balloonClicked;
+    private string? _nameAsked;
     private bool _building;
     private bool _rebuildWanted = true;
     private int _failures;
-
-    private static readonly (string Id, string Name)[] TimesOfDay =
-    [
-        ("auto", "By the clock"), ("dawn", "Dawn"), ("morning", "Morning"), ("noon", "Noon"),
-        ("afternoon", "Afternoon"), ("sunset", "Sunset"), ("night", "Night"),
-    ];
-
-    private static readonly (string Id, string Name)[] Seasons =
-    [
-        ("auto", "By date"), ("spring", "Spring"), ("summer", "Summer"), ("autumn", "Autumn"), ("winter", "Winter"),
-    ];
+    private DateTime _retryAt;
+    private DateTime _startedAt;
 
     public WallpaperContext()
     {
         _weather = new WeatherService(_settings);
-        _weather.Changed += SendWeather;
-        var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(_pauseItem);
-        menu.Items.Add(ViewMenu());
-        menu.Items.Add(Choice("Time of day", TimesOfDay, _settings.TimeOfDay, id =>
+        _menu = new TrayMenu(_settings, _weather);
+        _menu.Changed += () =>
         {
-            _settings.TimeOfDay = id;
-            Reload();
-        }));
-        menu.Items.Add(Choice("Season", Seasons, _settings.Season, id =>
-        {
-            _settings.Season = id;
-            Reload();
-        }));
-        menu.Items.Add(Choice("Weather", WeatherService.Modes, _settings.Weather, id =>
-        {
-            _settings.Weather = id;
             _settings.Save();
-            SendWeather();
-        }));
-        menu.Items.Add(Choice("Quality", Quality.Levels, _settings.Quality, id =>
+            SettingsChanged();
+        };
+        _menu.LocationWanted += AskLocation;
+        _menu.ExitWanted += ExitThread;
+        _tray = new NotifyIcon { Icon = AppInfo.Icon(SystemInformation.SmallIconSize), ContextMenuStrip = _menu, Visible = true };
+        _tray.MouseClick += (_, e) =>
         {
-            _settings.Quality = id;
-            _settings.Save();
-        }));
-        var effects = new ToolStripMenuItem("Effects");
-        effects.DropDownItems.AddRange(
-        [
-            Toggle("Water reflections", _settings.Reflections, on => _settings.Reflections = on),
-            Toggle("Rain and snow", _settings.Precipitation, on => _settings.Precipitation = on),
-            Toggle("Mist", _settings.Mist, on => _settings.Mist = on),
-            Toggle("Lightning", _settings.Lightning, on => _settings.Lightning = on),
-        ]);
-        menu.Items.Add(effects);
-        menu.Items.Add(Toggle("Lower quality on battery", _settings.LowerOnBattery, on => _settings.LowerOnBattery = on));
-        _locationItem.Click += (_, _) => AskLocation();
-        menu.Items.Add(_locationItem);
-        var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
-        autostart.Click += (_, _) => autostart.Checked = Autostart.Set(!autostart.Checked);
-        menu.Items.Add(autostart);
-        menu.Items.Add("Settings file", null, (_, _) => Open(Settings.FilePath));
-        menu.Items.Add("Log", null, (_, _) => Open(Log.FilePath));
-        menu.Items.Add("Licences", null, (_, _) => Open(Path.Combine(WebAssets.Folder, "notices.txt")));
-        menu.Items.Add("Exit", null, (_, _) => ExitThread());
-        _tray = new NotifyIcon { Icon = TrayIcon(), Text = $"AlmScape {AppInfo.Version}", ContextMenuStrip = menu, Visible = true };
-        ShowPlace();
+            // The left button too. The method of the right one is private, but it alone closes the menu properly.
+            if (e.Button == MouseButtons.Left)
+                typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(_tray, null);
+        };
+        _tray.BalloonTipClicked += (_, _) => _balloonClicked?.Invoke();
+        ShowState();
         _ = NamePlaceAsync();
+        if (_settings.FirstRun)
+            Tell("The menu of this icon has the views and settings. Click here to set your location.", ToolTipIcon.Info, AskLocation);
+        TellIfBroken();
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
@@ -93,109 +60,52 @@ internal sealed class WallpaperContext : ApplicationContext
         _timer.Start();
     }
 
-    private static Icon TrayIcon()
+    private void Tell(string text, ToolTipIcon icon, Action clicked)
     {
-        using var stream = typeof(WallpaperContext).Assembly.GetManifestResourceStream("app.ico")!;
-        return new Icon(stream, SystemInformation.SmallIconSize);
+        _balloonClicked = clicked;
+        _tray.ShowBalloonTip(5000, "AlmScape", text, icon);
     }
 
-    /// <summary>A submenu with one of its items ticked.</summary>
-    private static ToolStripMenuItem Choice(string title, IEnumerable<(string Id, string Name)> choices,
-        string current, Action<string> chosen)
+    private void TellIfBroken()
     {
-        var menu = new ToolStripMenuItem(title);
-        var items = new List<ToolStripMenuItem>();
-        foreach (var (id, name) in choices)
-        {
-            var item = new ToolStripMenuItem(name) { Checked = id == current };
-            items.Add(item);
-            item.Click += (_, _) =>
-            {
-                foreach (var other in items) other.Checked = other == item;
-                chosen(id);
-            };
-            menu.DropDownItems.Add(item);
-        }
-        return menu;
+        if (_settings.Broken)
+            Tell("The settings file has a mistake in it and is not used. Click here for the log.", ToolTipIcon.Warning,
+                () => TrayMenu.Open(Log.FilePath));
     }
 
-    /// <summary>A ticked or unticked item; the next tick passes the change on.</summary>
-    private ToolStripMenuItem Toggle(string title, bool on, Action<bool> changed)
+    /// <summary>Passes on settings changed in the menu, the location dialog or the file.</summary>
+    private void SettingsChanged()
     {
-        var item = new ToolStripMenuItem(title) { Checked = on, CheckOnClick = true };
-        item.CheckedChanged += (_, _) =>
-        {
-            changed(item.Checked);
-            _settings.Save();
-        };
-        return item;
+        ShowState();
+        _ = NamePlaceAsync();
+        // After giving up, any change is a reason to try again.
+        if (_windows.Count == 0 && !_building) Rebuild();
+        Update();
     }
 
-    /// <summary>The view of all monitors and, with more than one, of each of them.</summary>
-    private ToolStripMenuItem ViewMenu()
+    /// <summary>The tooltip: the place, and whether the wallpaper is paused.</summary>
+    private void ShowState()
     {
-        var menu = new ToolStripMenuItem("View");
-        // Built when opened: monitors come and go.
-        void Fill()
-        {
-            menu.DropDownItems.Clear();
-            var all = Choice("", Views.All(), _settings.MonitorViews.Count == 0 ? _settings.View : "", id =>
-            {
-                _settings.View = id;
-                _settings.MonitorViews.Clear();
-                Reload();
-            });
-            menu.DropDownItems.AddRange(all.DropDownItems.Cast<ToolStripItem>().ToArray());
-            var screens = Screen.AllScreens;
-            if (screens.Length < 2) return;
-            menu.DropDownItems.Add(new ToolStripSeparator());
-            for (var i = 0; i < screens.Length; i++)
-            {
-                var monitor = screens[i].DeviceName;
-                var title = $"Monitor {i + 1} ({screens[i].Bounds.Width} × {screens[i].Bounds.Height})";
-                menu.DropDownItems.Add(Choice(title, Views.All(), _settings.ViewFor(monitor), id =>
-                {
-                    _settings.MonitorViews[monitor] = id;
-                    Reload();
-                }));
-            }
-        }
-        Fill();
-        menu.DropDownOpening += (_, _) => Fill();
-        return menu;
-    }
-
-    /// <summary>Saves a change that the renderer only takes when it loads.</summary>
-    private void Reload()
-    {
-        _settings.Save();
-        _failures = 0;
-        _rebuildWanted = true;
-    }
-
-    /// <summary>The place in the tray menu and tooltip; coordinates while it has no name.</summary>
-    private void ShowPlace()
-    {
-        var place = _settings.Place ?? _settings.Coordinates;
-        _locationItem.Text = $"Location: {place.Replace("&", "&&")}…";
-        var tip = $"AlmScape {AppInfo.Version}\n{place}";
+        var tip = $"AlmScape {AppInfo.Version}{(_menu.Paused ? " (paused)" : "")}\n{_settings.Place ?? _settings.Coordinates}";
         _tray.Text = tip.Length > 127 ? tip[..127] : tip;
     }
 
+    /// <summary>Looks up the name of a location that came without one, once.</summary>
     private async Task NamePlaceAsync()
     {
-        if (_settings.Place is not null) return;
-        var (latitude, longitude) = (_settings.Latitude, _settings.Longitude);
+        var coordinates = _settings.Coordinates;
+        if (_settings.PlaceKnown || _nameAsked == coordinates) return;
+        _nameAsked = coordinates;
         try
         {
-            var name = await Places.NameAsync(latitude, longitude);
+            var name = await Places.NameAsync(_settings.Latitude, _settings.Longitude);
             // The location may have changed while waiting.
-            if (name is null || (latitude, longitude) != (_settings.Latitude, _settings.Longitude)) return;
-            _settings.SetPlace(name);
+            if (coordinates != _settings.Coordinates) return;
+            _settings.SetPlace(name ?? "");
             _settings.Save();
-            ShowPlace();
+            ShowState();
         }
-        // Without a name the coordinates stay; the next start asks again.
+        // Without an answer the coordinates stay; the next start asks again.
         catch (Exception error)
         {
             Log.Write($"place name: {error.Message}");
@@ -209,51 +119,75 @@ internal sealed class WallpaperContext : ApplicationContext
             _locationDialog.Activate();
             return;
         }
-        using var dialog = _locationDialog = new LocationDialog(_settings.Latitude, _settings.Longitude, _settings.Place);
-        var accepted = dialog.ShowDialog() == DialogResult.OK;
-        _locationDialog = null;
-        if (!accepted) return;
-
-        _settings.Latitude = dialog.Latitude;
-        _settings.Longitude = dialog.Longitude;
-        if (dialog.PlaceName is { } name) _settings.SetPlace(name);
-        _weather.LocationChanged();
-        Reload();
-        ShowPlace();
-        _ = NamePlaceAsync();
-    }
-
-    private void SendWeather()
-    {
-        var message = _weather.Message;
-        foreach (var (form, _) in _windows) form.SetWeather(message);
+        var dialog = _locationDialog = new LocationDialog(_settings.Latitude, _settings.Longitude, _settings.Place);
+        dialog.FormClosed += (_, _) => _locationDialog = null;
+        dialog.Accepted += () =>
+        {
+            _settings.Latitude = dialog.Latitude;
+            _settings.Longitude = dialog.Longitude;
+            if (dialog.PlaceName is { } name) _settings.SetPlace(name);
+            _settings.Save();
+            SettingsChanged();
+        };
+        dialog.Show();
+        dialog.Activate();
     }
 
     private void Tick()
     {
+        if (_settings.Refresh())
+        {
+            SettingsChanged();
+            TellIfBroken();
+        }
         if (_building) return;
 
         // Explorer restarts destroy our child windows together with their parent.
-        if (_windows.Any(w => !IsWindow(w.Handle))) _rebuildWanted = true;
+        if (_windows.Any(w => !IsWindow(w.Handle))) Rebuild();
+        else if (_windows.Any(w => w.Form.Failed)) StartFailed("the renderer stopped");
         if (_rebuildWanted)
         {
-            _ = RebuildAsync();
+            if (DateTime.UtcNow >= _retryAt) _ = RebuildAsync();
             return;
         }
+        // Running for a while: earlier failures no longer count.
+        if (_windows.Count > 0 && DateTime.UtcNow - _startedAt > TimeSpan.FromMinutes(1)) _failures = 0;
 
         if (!_locked && !_power.DisplayOff) _weather.Tick();
-        var forced = _pauseItem.Checked || _locked || _power.DisplayOff;
+        Update();
+    }
+
+    /// <summary>Tells each window what to show; those that already do are left alone.</summary>
+    private void Update()
+    {
+        var forced = _menu.Paused || _locked || _power.DisplayOff;
         var covering = forced ? [] : Visibility.CoveringWindows();
-        var options = Options();
+        var options = Quality.Message(_settings);
+        var weather = _weather.Message;
         foreach (var (form, _) in _windows)
         {
-            form.SetOptions(options);
-            form.SetPaused(forced || Visibility.Covered(form.Monitor.WorkingArea, covering) >= _settings.PauseWhenCovered);
+            form.Set("options", options);
+            form.Set("weather", weather);
+            form.Set("scene", JsonSerializer.Serialize(new
+            {
+                view = _settings.ViewFor(form.Monitor.DeviceName),
+                latitude = _settings.Latitude,
+                longitude = _settings.Longitude,
+                daytime = _settings.TimeOfDay,
+                season = _settings.Season,
+            }));
+            var paused = forced || Visibility.Covered(form.Monitor.WorkingArea, covering) >= _settings.PauseWhenCovered;
+            form.Set("paused", paused ? "true" : "false");
         }
     }
 
-    private string Options() =>
-        Quality.Message(_settings, SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline);
+    /// <summary>Makes the windows anew at the next tick.</summary>
+    private void Rebuild()
+    {
+        _failures = 0;
+        _retryAt = default;
+        _rebuildWanted = true;
+    }
 
     private async Task RebuildAsync()
     {
@@ -262,6 +196,8 @@ internal sealed class WallpaperContext : ApplicationContext
         {
             CloseWindows();
             if (FindWindow("Progman", null) == IntPtr.Zero) return; // Explorer is not back yet.
+            // Before the first await: whoever asks from now on gets another round.
+            _rebuildWanted = false;
 
             _environment ??= await CoreWebView2Environment.CreateAsync(null,
                 Path.Combine(Settings.Folder, "webview2"),
@@ -270,34 +206,39 @@ internal sealed class WallpaperContext : ApplicationContext
 
             foreach (var screen in Screen.AllScreens)
             {
-                var form = new WallpaperForm(screen, _settings);
+                var form = new WallpaperForm(screen);
                 var handle = form.Handle;
                 _windows.Add((form, handle));
                 // Never show a window that could cover the icons.
                 if (!DesktopLayer.Attach(handle, screen.Bounds))
                     throw new InvalidOperationException("could not attach behind the desktop icons");
-                form.SetWeather(_weather.Message);
-                form.SetOptions(Options());
+                Update();
                 form.Show();
                 await form.StartAsync(_environment);
             }
-            _rebuildWanted = false;
-            _failures = 0;
+            _startedAt = DateTime.UtcNow;
         }
         catch (Exception error)
         {
-            Log.Write($"start failed: {error.Message}");
-            CloseWindows();
-            if (++_failures >= 5)
-            {
-                _tray.ShowBalloonTip(5000, "AlmScape", "Could not start the wallpaper, see the log.", ToolTipIcon.Error);
-                _rebuildWanted = false;
-            }
+            StartFailed(error.Message);
         }
         finally
         {
             _building = false;
         }
+    }
+
+    /// <summary>Tries again a little later, because at logon Explorer may not be ready, but not for ever.</summary>
+    private void StartFailed(string reason)
+    {
+        Log.Write($"start failed: {reason}");
+        CloseWindows();
+        _environment = null; // Its browser process may be what failed.
+        _failures++;
+        _retryAt = DateTime.UtcNow + TimeSpan.FromSeconds(2 * _failures);
+        _rebuildWanted = _failures < Attempts;
+        if (!_rebuildWanted)
+            Tell("Could not start the wallpaper. Click here for the log.", ToolTipIcon.Error, () => TrayMenu.Open(Log.FilePath));
     }
 
     private void CloseWindows()
@@ -312,26 +253,19 @@ internal sealed class WallpaperContext : ApplicationContext
         if (e.Reason == SessionSwitchReason.SessionUnlock) _locked = false;
     }
 
-    private void OnDisplayChanged(object? sender, EventArgs e)
-    {
-        _failures = 0;
-        _rebuildWanted = true;
-    }
-
-    private static void Open(string path)
-    {
-        if (File.Exists(path)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\""));
-    }
+    private void OnDisplayChanged(object? sender, EventArgs e) => Rebuild();
 
     protected override void ExitThreadCore()
     {
         _timer.Stop();
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        _locationDialog?.Close();
         CloseWindows();
         _power.Dispose();
         _tray.Visible = false;
         _tray.Dispose();
+        _menu.Dispose();
         Log.Write("exit");
         base.ExitThreadCore();
     }

@@ -4,19 +4,25 @@ using System.Text.RegularExpressions;
 
 namespace AlmScape;
 
-/// <summary>Asks for the place whose weather, Sun and Moon the wallpaper shows.</summary>
+/// <summary>
+/// Asks for the place whose weather, Sun and Moon the wallpaper shows.
+/// Not modal, which would switch off the tray menu while it is open.
+/// </summary>
 internal sealed partial class LocationDialog : Form
 {
     private readonly TextBox _search = new() { Width = 320, PlaceholderText = "Town or place" };
     private readonly ListBox _found = new() { Width = 400, Height = 110, IntegralHeight = false };
     private readonly TextBox _input = new() { Width = 400 };
     private readonly Label _place = new() { AutoSize = true, MaximumSize = new Size(400, 0), UseMnemonic = false };
-    private readonly Label _error = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(400, 0) };
+    private readonly Label _error = new() { AutoSize = true, MaximumSize = new Size(400, 0),
+        ForeColor = Application.IsDarkModeEnabled ? Color.Salmon : Color.Firebrick };
 
     public double Latitude { get; private set; }
     public double Longitude { get; private set; }
     /// <summary>The name shown for the accepted coordinates; null when it is not known.</summary>
     public string? PlaceName { get; private set; }
+
+    public event Action? Accepted;
 
     private (string Text, string Name) _picked = ("", "");
 
@@ -31,14 +37,16 @@ internal sealed partial class LocationDialog : Form
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         TopMost = true;
+        Icon = AppInfo.Icon(SystemInformation.SmallIconSize);
 
         _input.Text = string.Create(CultureInfo.InvariantCulture, $"{latitude}, {longitude}");
         if (place is not null) _picked = (_input.Text, place);
         ShowPlace();
         _input.TextChanged += (_, _) => ShowPlace();
         var ok = new Button { Text = "OK", AutoSize = true };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var cancel = new Button { Text = "Cancel", AutoSize = true };
         ok.Click += (_, _) => Accept();
+        cancel.Click += (_, _) => Close();
         CancelButton = cancel;
         var search = new Button { Text = "Search", AutoSize = true };
         search.Click += async (_, _) => await Try(search, SearchAsync);
@@ -54,6 +62,10 @@ internal sealed partial class LocationDialog : Form
             Fill(place.Latitude, place.Longitude);
             Pick(place.Name);
         };
+        _found.DoubleClick += (_, _) =>
+        {
+            if (_found.SelectedItem is not null) Accept();
+        };
         var searching = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
         searching.Controls.AddRange([_search, search]);
 
@@ -67,6 +79,10 @@ internal sealed partial class LocationDialog : Form
         layout.Controls.Add(new Label { AutoSize = true, Text = "GPS latitude, longitude, for example 47.4212, 10.9853" });
         layout.Controls.Add(_input);
         layout.Controls.Add(_error);
+        layout.Controls.Add(new Label
+        {
+            AutoSize = true, ForeColor = SystemColors.GrayText, Text = "Place names: GeoNames, © OpenStreetMap contributors",
+        });
         layout.Controls.Add(buttons);
         Controls.Add(layout);
     }
@@ -78,7 +94,7 @@ internal sealed partial class LocationDialog : Form
     }
 
     private void ShowPlace() =>
-        _place.Text = _input.Text == _picked.Text ? $"Location: {_picked.Name}" : "Location:";
+        _place.Text = _input.Text == _picked.Text ? $"Location: {_picked.Name}" : "Location: at these coordinates";
 
     private void Fill(double latitude, double longitude) =>
         _input.Text = string.Create(CultureInfo.InvariantCulture, $"{Math.Round(latitude, 4)}, {Math.Round(longitude, 4)}");
@@ -91,7 +107,11 @@ internal sealed partial class LocationDialog : Form
         _found.Items.Clear();
         _found.Items.AddRange([.. places]);
         if (places.Count == 0) _error.Text = "Nothing found.";
-        else _found.SelectedIndex = 0;
+        else
+        {
+            _found.SelectedIndex = 0;
+            _found.Focus(); // So that Enter now confirms.
+        }
     }
 
     private async Task LocateAsync()
@@ -162,7 +182,8 @@ internal sealed partial class LocationDialog : Form
         }
         (Latitude, Longitude) = (latitude, longitude);
         PlaceName = _input.Text == _picked.Text ? _picked.Name : null;
-        DialogResult = DialogResult.OK;
+        Accepted?.Invoke();
+        Close();
     }
 
     [GeneratedRegex(@"^\s*([+-]?\d+(?:[.,]\d+)?)(?:\s*[,;]\s*|\s+)([+-]?\d+(?:[.,]\d+)?)\s*$")]

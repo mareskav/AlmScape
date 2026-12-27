@@ -5,7 +5,12 @@ namespace AlmScape;
 /// <summary>The views the renderer has pictures for: one JSON file each, written by scene/build.py.</summary>
 internal static class Views
 {
-    public static IEnumerable<(string Id, string Name)> All()
+    /// <summary>Read once: the files come out of the exe.</summary>
+    public static IReadOnlyList<(string Id, string Name)> All => Found.Value;
+
+    private static readonly Lazy<IReadOnlyList<(string Id, string Name)>> Found = new(Read);
+
+    private static List<(string Id, string Name)> Read()
     {
         var views = new List<(string Id, string Name)>();
         foreach (var file in Directory.EnumerateFiles(WebAssets.Folder, "*.json"))
@@ -21,6 +26,6 @@ internal static class Views
                 Log.Write($"view {Path.GetFileName(file)}: {error.Message}");
             }
         }
-        return views.OrderBy(v => v.Name, StringComparer.Ordinal);
+        return [.. views.OrderBy(v => v.Name, StringComparer.Ordinal)];
     }
 }

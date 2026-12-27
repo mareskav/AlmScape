@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -10,12 +11,13 @@ internal sealed class Settings
     // A neutral default in the Bavarian Alps, not anybody's home.
     public double Latitude { get; set; } = 47.5;
     public double Longitude { get; set; } = 11.0;
-    // The name of the place, and the coordinates it was found for.
-    public string PlaceName { get; set; } = "";
-    public string PlaceFor { get; set; } = "";
+    // The name of the place, empty when it has none, and the coordinates it was looked up for.
+    // The default is named here, so that new installations do not all ask for the same name.
+    public string PlaceName { get; set; } = "Bavarian Alps";
+    public string PlaceFor { get; set; } = "47.5, 11";
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
-    public string TimeOfDay { get; set; } = "auto"; // or a name from the tray menu, or "HH:mm"
+    public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
     public string Season { get; set; } = "auto";
     public string Quality { get; set; } = "balanced";
     public bool LowerOnBattery { get; set; } = true;
@@ -29,12 +31,35 @@ internal sealed class Settings
     public Dictionary<string, string> MonitorViews { get; set; } = [];
     public double PauseWhenCovered { get; set; } = 0.95;
 
+    public static readonly (string Id, string Name)[] TimesOfDay =
+    [
+        ("auto", "Automatic"), ("dawn", "Dawn"), ("morning", "Morning"), ("noon", "Noon"),
+        ("afternoon", "Afternoon"), ("sunset", "Sunset"), ("night", "Night"),
+    ];
+
+    public static readonly (string Id, string Name)[] Seasons =
+    [
+        ("auto", "Automatic"), ("spring", "Spring"), ("summer", "Summer"), ("autumn", "Autumn"), ("winter", "Winter"),
+    ];
+
+    /// <summary>There was no settings file before this start.</summary>
+    [JsonIgnore]
+    public bool FirstRun { get; private init; }
+
+    /// <summary>The settings file could not be understood when it was last read.</summary>
+    [JsonIgnore]
+    public bool Broken { get; private set; }
+
     [JsonIgnore]
     public string Coordinates => string.Create(CultureInfo.InvariantCulture, $"{Latitude}, {Longitude}");
 
     /// <summary>The place name, unless the coordinates have changed since.</summary>
     [JsonIgnore]
-    public string? Place => PlaceFor == Coordinates && PlaceName.Length > 0 ? PlaceName : null;
+    public string? Place => PlaceKnown && PlaceName.Length > 0 ? PlaceName : null;
+
+    /// <summary>The coordinates have been looked up, even if they turned out to have no name.</summary>
+    [JsonIgnore]
+    public bool PlaceKnown => PlaceFor == Coordinates;
 
     public void SetPlace(string name) => (PlaceName, PlaceFor) = (name, Coordinates);
 
@@ -45,32 +70,110 @@ internal sealed class Settings
 
     public static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    /// <summary>A copy of a file with a mistake in it, because the next change from the menu replaces the file.</summary>
+    public static readonly string BrokenPath = Path.Combine(Folder, "settings.broken.json");
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        AllowTrailingCommas = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // Keeps place names readable in the file.
+    };
+
+    // When the file as last read or written here was changed; default before that.
+    private DateTime _seen;
 
     public static Settings Load()
     {
         Directory.CreateDirectory(Folder);
+        var settings = new Settings { FirstRun = !File.Exists(FilePath) };
+        if (settings.FirstRun) settings.Save();
+        else settings.Refresh();
+        return settings;
+    }
+
+    /// <summary>Reads the file again if somebody else has changed it. False when there is nothing new.</summary>
+    public bool Refresh()
+    {
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+            if (!File.Exists(FilePath)) return false;
+            var written = File.GetLastWriteTimeUtc(FilePath);
+            if (written == _seen) return false;
+            // An editor may still be writing it.
+            if (_seen != default && DateTime.UtcNow - written is { Ticks: > 0 } age && age < TimeSpan.FromSeconds(1)) return false;
 
-            var defaults = new Settings();
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(defaults, Json));
-            return defaults;
+            var text = File.ReadAllText(FilePath);
+            try
+            {
+                CopyFrom(JsonSerializer.Deserialize<Settings>(text, Json) ?? new Settings());
+                Broken = false;
+            }
+            catch (JsonException error)
+            {
+                Log.Write($"settings: {error.Message}; not used, copied to {Path.GetFileName(BrokenPath)}");
+                File.WriteAllText(BrokenPath, text);
+                Broken = true;
+            }
+            _seen = written;
+            return true;
         }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
+        // Locked by an editor: the next tick tries again.
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Log.Write($"settings: {error.Message}; using defaults");
-            return new Settings();
+            return false;
         }
     }
+
+    private void CopyFrom(Settings other)
+    {
+        other.Normalise();
+        foreach (var property in typeof(Settings).GetProperties())
+            if (property.GetSetMethod() is not null) property.SetValue(this, property.GetValue(other));
+    }
+
+    /// <summary>Replaces what a hand-edited file can get wrong: nulls, unknown names, numbers out of range.</summary>
+    private void Normalise()
+    {
+        var defaults = new Settings();
+        Latitude = Math.Clamp(Latitude, -90, 90);
+        Longitude = Math.Clamp(Longitude, -180, 180);
+        PlaceName ??= "";
+        PlaceFor ??= "";
+        View = Known(View, Views.All, defaults.View);
+        Weather = Known(Weather, WeatherService.Modes, defaults.Weather);
+        if (!IsClock(TimeOfDay)) TimeOfDay = Known(TimeOfDay, TimesOfDay, defaults.TimeOfDay);
+        Season = Known(Season, Seasons, defaults.Season);
+        Quality = Known(Quality, AlmScape.Quality.Levels, defaults.Quality);
+        Fps = Math.Clamp(Fps, 1, 60);
+        RenderScale = Math.Clamp(RenderScale, 0.25, 1);
+        PauseWhenCovered = Math.Clamp(PauseWhenCovered, 0.05, 1);
+        MonitorViews = (MonitorViews ?? []).Where(pair => Views.All.Any(view => view.Id == pair.Value)).ToDictionary();
+    }
+
+    private static string Known(string? id, IEnumerable<(string Id, string Name)> choices, string fallback)
+    {
+        if (choices.Any(choice => choice.Id == id)) return id!;
+        Log.Write($"settings: \"{id}\" is not known, using \"{fallback}\"");
+        return fallback;
+    }
+
+    /// <summary>A clock time as the renderer takes it, such as 7:05 or 17:30.</summary>
+    public static bool IsClock(string? time) =>
+        TimeOnly.TryParseExact(time, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 
     public void Save()
     {
         try
         {
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+            // Never replace a file that could not be read yet.
+            if (_seen == default && !FirstRun) return;
+            // Through a second file, so that a crash cannot leave half of it.
+            var temporary = FilePath + ".new";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this, Json));
+            File.Move(temporary, FilePath, overwrite: true);
+            _seen = File.GetLastWriteTimeUtc(FilePath);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

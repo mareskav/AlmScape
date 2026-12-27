@@ -20,13 +20,19 @@ internal sealed class WeatherService(Settings settings)
     private static readonly string CachePath = Path.Combine(Settings.Folder, "weather.json");
     private static readonly HttpClient Http = CreateClient();
 
+    // When to ask next, and for which place that holds.
     private DateTime _nextFetch = DateTime.MinValue;
+    private string? _nextFor;
     private Report? _report = LoadCache();
     private bool _fetching;
 
     private sealed record Report(string Query, DateTime FetchedUtc, string Current);
 
-    public event Action? Changed;
+    /// <summary>There is a recent report for the place.</summary>
+    public bool HasReport => _report is { } report && report.Query == Query && Age(report) < TooOld;
+
+    // Without the sign, so that a report from a wrongly set clock does not stay for ever.
+    private static TimeSpan Age(Report report) => (DateTime.UtcNow - report.FetchedUtc).Duration();
 
     /// <summary>About 10 km: enough for the weather, not enough to point at a home.</summary>
     private string Query => string.Create(CultureInfo.InvariantCulture,
@@ -37,40 +43,34 @@ internal sealed class WeatherService(Settings settings)
         get
         {
             var message = new JsonObject { ["mode"] = settings.Weather };
-            if (settings.Weather == "live" && _report is { } report && report.Query == Query
-                && DateTime.UtcNow - report.FetchedUtc < TooOld)
-                message["current"] = JsonNode.Parse(report.Current);
+            if (settings.Weather == "live" && HasReport) message["current"] = JsonNode.Parse(_report!.Current);
             return message.ToJsonString();
         }
     }
-
-    /// <summary>Asks for the new place at the next tick.</summary>
-    public void LocationChanged() => _nextFetch = DateTime.MinValue;
 
     /// <summary>Called often from the UI thread; fetches only when a report is due.</summary>
     public async void Tick()
     {
         if (settings.Weather != "live" || _fetching) return;
-        var now = DateTime.UtcNow;
-        if (now < _nextFetch) return;
-        // A fresh enough report from the last run saves a request.
-        if (_report is { } cached && cached.Query == Query && now - cached.FetchedUtc < Interval
-            && _nextFetch == DateTime.MinValue)
+        var query = Query;
+        if (query != _nextFor)
         {
-            _nextFetch = cached.FetchedUtc + Interval;
-            return;
+            _nextFor = query;
+            // A fresh enough report from the last run saves a request.
+            _nextFetch = _report is { } cached && cached.Query == query && Age(cached) < Interval
+                ? cached.FetchedUtc + Interval
+                : DateTime.MinValue;
         }
+        if (DateTime.UtcNow < _nextFetch) return;
 
         _fetching = true;
         try
         {
-            var query = Query;
             var body = await Http.GetStringAsync($"https://api.open-meteo.com/v1/forecast?{query}"
                 + "&current=weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,snow_depth");
             var current = JsonNode.Parse(body)?["current"] ?? throw new JsonException("no current weather");
             _report = new Report(query, DateTime.UtcNow, current.ToJsonString());
-            // The location may have changed while waiting for the answer.
-            _nextFetch = query == Query ? DateTime.UtcNow + Interval : DateTime.MinValue;
+            _nextFetch = DateTime.UtcNow + Interval;
             Log.Write($"weather: code {current["weather_code"]}, clouds {current["cloud_cover"]} %");
             SaveCache(_report);
         }
@@ -84,8 +84,6 @@ internal sealed class WeatherService(Settings settings)
         {
             _fetching = false;
         }
-        // Also after a failure, so that an outdated report is dropped.
-        Changed?.Invoke();
     }
 
     private static HttpClient CreateClient()

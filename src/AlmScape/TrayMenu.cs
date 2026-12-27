@@ -1,0 +1,174 @@
+using System.Diagnostics;
+
+namespace AlmScape;
+
+/// <summary>The tray menu. It is filled each time it opens, so it always shows the current state.</summary>
+internal sealed class TrayMenu : ContextMenuStrip
+{
+    private readonly Settings _settings;
+    private readonly WeatherService _weather;
+
+    public bool Paused { get; private set; }
+
+    /// <summary>A setting or Paused has changed.</summary>
+    public event Action? Changed;
+    public event Action? LocationWanted;
+    public event Action? ExitWanted;
+
+    public TrayMenu(Settings settings, WeatherService weather)
+    {
+        (_settings, _weather) = (settings, weather);
+        Fill();
+        Opening += (_, _) => Fill();
+    }
+
+    private void Fill()
+    {
+        SuspendLayout();
+        var old = Items.Cast<ToolStripItem>().ToArray();
+        Items.Clear();
+        foreach (var item in old) item.Dispose();
+
+        Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
+        Items.Add(new ToolStripSeparator());
+        // What the picture shows.
+        Items.Add(ViewMenu());
+        Items.Add(Command($"Location: {(_settings.Place ?? _settings.Coordinates).Replace("&", "&&")}…", () => LocationWanted?.Invoke()));
+        Items.Add(TimeMenu());
+        Items.Add(Choice("Season", Settings.Seasons, _settings.Season, id => _settings.Season = id));
+        var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
+        if (_settings.Weather == "live") weather.Text = _weather.HasReport ? "Weather: Live" : "Weather: Live (no report yet)";
+        Items.Add(weather);
+        Items.Add(new ToolStripSeparator());
+        // How it is drawn.
+        Items.Add(QualityMenu());
+        Items.Add(EffectsMenu());
+        Items.Add(new ToolStripSeparator());
+        // The program.
+        Items.Add(Toggle("Pause", Paused, on => Paused = on));
+        var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
+        autostart.Click += (_, _) => Autostart.Set(!autostart.Checked);
+        Items.Add(autostart);
+        var more = new ToolStripMenuItem("More");
+        more.DropDownItems.AddRange(
+        [
+            Command("Edit settings file", () =>
+            {
+                if (!File.Exists(Settings.FilePath)) _settings.Save();
+                Open(Settings.FilePath);
+            }),
+            Command("Log", () => Open(Log.FilePath)),
+            Command("Licences", () => Open(Path.Combine(WebAssets.Folder, "notices.txt"))),
+        ]);
+        Items.Add(more);
+        Items.Add(new ToolStripSeparator());
+        Items.Add(Command("Exit", () => ExitWanted?.Invoke()));
+        ResumeLayout();
+    }
+
+    private static ToolStripMenuItem Command(string title, Action action) => new(title, null, (_, _) => action());
+
+    /// <summary>A submenu with one of its items ticked, and named in the title.</summary>
+    private ToolStripMenuItem Choice(string title, IEnumerable<(string Id, string Name)> choices, string? current, Action<string> chosen)
+    {
+        var menu = new ToolStripMenuItem(title);
+        foreach (var (id, name) in choices)
+        {
+            menu.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) =>
+            {
+                chosen(id);
+                Changed?.Invoke();
+            }) { Checked = id == current });
+            if (id == current) menu.Text = $"{title}: {name}";
+        }
+        return menu;
+    }
+
+    private ToolStripMenuItem Toggle(string title, bool on, Action<bool> changed)
+    {
+        var item = new ToolStripMenuItem(title) { Checked = on, CheckOnClick = true };
+        item.CheckedChanged += (_, _) =>
+        {
+            changed(item.Checked);
+            Changed?.Invoke();
+        };
+        return item;
+    }
+
+    /// <summary>The view of all monitors and, with more than one, of each of them.</summary>
+    private ToolStripMenuItem ViewMenu()
+    {
+        var screens = Screen.AllScreens;
+        var shown = screens.Select(screen => _settings.ViewFor(screen.DeviceName)).Distinct().ToArray();
+        var menu = Choice("View", Views.All, shown.Length == 1 ? shown[0] : null, id =>
+        {
+            _settings.View = id;
+            _settings.MonitorViews.Clear();
+        });
+        if (screens.Length < 2) return menu;
+
+        if (shown.Length > 1) menu.Text = "View: different on each monitor";
+        menu.DropDownItems.Insert(0, new ToolStripMenuItem("All monitors") { Enabled = false });
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        for (var i = 0; i < screens.Length; i++)
+        {
+            var screen = screens[i];
+            var title = $"Monitor {i + 1} ({screen.Bounds.Width} × {screen.Bounds.Height}{(screen.Primary ? ", main" : "")})";
+            menu.DropDownItems.Add(Choice(title, Views.All, _settings.ViewFor(screen.DeviceName),
+                id => _settings.MonitorViews[screen.DeviceName] = id));
+        }
+        return menu;
+    }
+
+    private ToolStripMenuItem TimeMenu()
+    {
+        var menu = Choice("Time of day", Settings.TimesOfDay, _settings.TimeOfDay, id => _settings.TimeOfDay = id);
+        var hours = Enumerable.Range(0, 24).Select(hour => $"{hour:00}:00").Select(time => (time, time));
+        var clock = Choice("Clock time", hours, _settings.TimeOfDay, id => _settings.TimeOfDay = id);
+        if (Settings.IsClock(_settings.TimeOfDay))
+        {
+            clock.Text = $"Clock time: {_settings.TimeOfDay}";
+            clock.Checked = true;
+            menu.Text = $"Time of day: {_settings.TimeOfDay}";
+        }
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add(clock);
+        return menu;
+    }
+
+    private ToolStripMenuItem QualityMenu()
+    {
+        var menu = Choice("Quality", Quality.Levels, _settings.Quality, id => _settings.Quality = id);
+        if (_settings.LowerOnBattery && Quality.OnBattery) menu.Text = "Quality: Low (on battery)";
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add(Toggle("Low while on battery", _settings.LowerOnBattery, on => _settings.LowerOnBattery = on));
+        return menu;
+    }
+
+    private ToolStripMenuItem EffectsMenu()
+    {
+        var menu = new ToolStripMenuItem("Effects");
+        // Stays open, to switch several at once.
+        menu.DropDown.Closing += (_, e) => e.Cancel = e.CloseReason == ToolStripDropDownCloseReason.ItemClicked;
+        menu.DropDownItems.AddRange(
+        [
+            Toggle("Water reflections", _settings.Reflections, on => _settings.Reflections = on),
+            Toggle("Rain and snow", _settings.Precipitation, on => _settings.Precipitation = on),
+            Toggle("Mist", _settings.Mist, on => _settings.Mist = on),
+            Toggle("Lightning", _settings.Lightning, on => _settings.Lightning = on),
+        ]);
+        return menu;
+    }
+
+    public static void Open(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) using (Process.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\""))) { }
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            Log.Write($"notepad: {error.Message}");
+        }
+    }
+}

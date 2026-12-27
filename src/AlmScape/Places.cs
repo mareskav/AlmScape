@@ -9,7 +9,7 @@ internal sealed record Place(string Name, double Latitude, double Longitude)
     public override string ToString() => Name;
 }
 
-/// <summary>Finds coordinates, by a name or for this computer. or the name of coordinates.</summary>
+/// <summary>Finds coordinates, by a name or for this computer, or the name of coordinates.</summary>
 internal static class Places
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
