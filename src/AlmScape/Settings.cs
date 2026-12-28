@@ -22,6 +22,7 @@ internal sealed class Settings
     public string Weather { get; set; } = "live";
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
     public string Season { get; set; } = "auto";
+    public string ForecastCard { get; set; } = "off";  // or the corner of Corners it stands in
     public string Quality { get; set; } = "balanced";
     public bool LowerOnBattery { get; set; } = true;
     public int Fps { get; set; } = 24;              // with Quality "custom"
@@ -41,6 +42,12 @@ internal sealed class Settings
     [
         ("auto", "Automatic"), ("dawn", "Dawn"), ("morning", "Morning"), ("noon", "Noon"),
         ("afternoon", "Afternoon"), ("sunset", "Sunset"), ("night", "Night"),
+    ];
+
+    public static readonly (string Id, string Name)[] Corners =
+    [
+        ("off", "Off"), ("top-left", "Top left"), ("top-right", "Top right"),
+        ("bottom-left", "Bottom left"), ("bottom-right", "Bottom right"),
     ];
 
     public static readonly (string Id, string Name)[] Seasons =
@@ -151,6 +158,7 @@ internal sealed class Settings
         Weather = Known(Weather, WeatherService.Modes, defaults.Weather);
         if (!IsClock(TimeOfDay)) TimeOfDay = Known(TimeOfDay, TimesOfDay, defaults.TimeOfDay);
         Season = Known(Season, Seasons, defaults.Season);
+        ForecastCard = Known(ForecastCard, Corners, defaults.ForecastCard);
         Quality = Known(Quality, AlmScape.Quality.Levels, defaults.Quality);
         Fps = Math.Clamp(Fps, 1, 60);
         RenderScale = Math.Clamp(RenderScale, 0.25, 1);

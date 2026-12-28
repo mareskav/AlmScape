@@ -6,10 +6,34 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
     canvas { display: block; width: 100%; height: 100%; }
+    #card {
+      position: fixed; width: 25em; padding: 1.2em 1.4em; border-radius: 1.2em; cursor: default; user-select: none;
+      font: 1.45vh/1.35 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #fff;
+      /* No blur: it would be computed again with every frame of the picture. */
+      background: rgb(14 22 36 / 52%); border: 1px solid rgb(255 255 255 / 14%);
+      box-shadow: 0 .6em 2em rgb(0 0 0 / 28%); font-variant-numeric: tabular-nums;
+    }
+    #card[hidden] { display: none; }
+    #card .place { font-size: 1.15em; font-weight: 600; }
+    #card .now { display: flex; align-items: center; gap: .8em; margin: .4em 0 .9em; }
+    #card .now .icon { font-size: 3.2em; }
+    #card .now .temperature { font-size: 3.6em; font-weight: 300; }
+    #card .about { display: flex; flex-direction: column; margin-left: auto; text-align: right; opacity: .92; }
+    #card .hours { display: flex; justify-content: space-between; text-align: center; padding: .8em 0;
+      border-block: 1px solid rgb(255 255 255 / 14%); }
+    #card .hours div { display: flex; flex-direction: column; min-width: 4.5em; }
+    #card .hours .icon { font-size: 1.7em; }
+    #card .days { margin-top: .6em; }
+    #card .days div { display: grid; grid-template-columns: 4em 2.5em 1fr 3em 3em; align-items: center; text-align: right; }
+    #card .days .day { text-align: left; }
+    #card .days .icon { font-size: 1.35em; text-align: center; }
+    #card .rain { color: #9fd0ff; font-size: .9em; min-height: 1.35em; }
+    #card .low { opacity: .65; }
   </style>
 </head>
 <body>
   <canvas id="scene"></canvas>
+  <div id="card" hidden></div>
   <script type="module" src="main.js"></script>
 </body>
 </html>
