@@ -4,6 +4,7 @@ import { seasonAt } from './seasons.js';
 import {
   ACROSS, fragment, HIGH, lakeFragment, lakeVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
+import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
 import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
 
@@ -210,6 +211,7 @@ async function load(view) {
   const name = view.replace(/[^a-z0-9-]/g, '');
   const viewCamera = await (await fetched(`${name}.json`)).json();
   const viewPictures = await Promise.all(['normal', 'data', 'shadow', 'relief'].map(kind => picture(`${name}-${kind}.webp`)));
+  viewCamera.skyline = skylineOf(viewPictures[1]);
   return [viewCamera, viewPictures];
 }
 
@@ -245,8 +247,13 @@ async function setScene(next) {
   }
 }
 
-const onScreen = ({ altitude, azimuth }) =>
-  [(((azimuth - camera.heading + 540) % 360) - 180) / ACROSS + 0.5, camera.horizon + altitude / HIGH];
+/** The place of the Sun or the Moon. The stars keep their true altitudes, so among them it does not stand quite right. */
+function onScreen({ altitude, azimuth }) {
+  const x = (((azimuth - camera.heading + 540) % 360) - 180) / ACROSS + 0.5;
+  // As pictureScale() in the shader.
+  const ratio = canvas.width / canvas.height / 1.6;
+  return [x, heightAbove(camera.skyline, 0.5 + (x - 0.5) * Math.min(ratio, 1), altitude, Math.min(1 / ratio, 1), HIGH)];
+}
 
 const columns = matrix => matrix[0].flatMap((_, i) => matrix.map(row => row[i]));
 
