@@ -32,6 +32,7 @@ internal sealed class Settings
     public bool Lightning { get; set; } = true;
     public bool Birds { get; set; } = true;
     public bool MovingTrees { get; set; } = true;
+    public bool SunAndMoonOnEveryView { get; set; }   // wherever they really are
     // Views that differ from View on a monitor, by device name.
     public Dictionary<string, string> MonitorViews { get; set; } = [];
     public double PauseWhenCovered { get; set; } = 0.95;

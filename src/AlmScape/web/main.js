@@ -1,5 +1,5 @@
 import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition } from './astro.js';
-import { momentAt } from './daytime.js';
+import { arcAt, momentAt } from './daytime.js';
 import { seasonAt } from './seasons.js';
 import {
   ACROSS, fragment, HIGH, lakeFragment, lakeVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
@@ -17,16 +17,19 @@ const number = (name, fallback) => {
 let frameInterval;
 let renderScale;
 let effects;
+let everyView;   // the Sun by day and the Moon by night on every view, wherever they really are
 function setOptions(options) {
   frameInterval = 1000 / Math.min(Math.max(options.fps, 1), 60);
   renderScale = Math.min(Math.max(options.scale, 0.25), 1);
   effects = Object.fromEntries(['reflections', 'precipitation', 'mist', 'lightning', 'birds', 'sway']
     .map(name => [name, options[name] === false ? 0 : 1]));
+  everyView = options.everyView === true;
 }
 setOptions({
   fps: number('fps', 24),
   scale: number('scale', 0.75),
   ...Object.fromEntries((query.get('off') ?? '').split(',').map(name => [name, false])),
+  everyView: query.has('everyview'),
 });
 // For trying out other moments in a browser: ?time=2026-06-21T20:00:00Z
 const fixedTime = query.has('time') ? new Date(query.get('time')) : null;
@@ -248,11 +251,22 @@ async function setScene(next) {
 }
 
 /** The place of the Sun or the Moon. The stars keep their true altitudes, so among them it does not stand quite right. */
-function onScreen({ altitude, azimuth }) {
-  const x = (((azimuth - camera.heading + 540) % 360) - 180) / ACROSS + 0.5;
+function onScreen({ altitude, azimuth, x = (((azimuth - camera.heading + 540) % 360) - 180) / ACROSS + 0.5 }) {
   // As pictureScale() in the shader.
   const ratio = canvas.width / canvas.height / 1.6;
   return [x, heightAbove(camera.skyline, 0.5 + (x - 0.5) * Math.min(ratio, 1), altitude, Math.min(1 / ratio, 1), HIGH)];
+}
+
+/**
+ * The Sun and the Moon as they are shown on every view: from left to right across the screen, the Sun by day at its
+ * true height, the Moon by night on an arc of its own. The Sun keeps its azimuth, which lights the land.
+ */
+function staged(sun, moon, arc) {
+  const x = 0.12 + 0.76 * arc.progress;
+  const hidden = { ...moon, altitude: -20 };
+  if (arc.day) return { sun: { ...sun, x }, moon: hidden };
+  const azimuth = camera.heading + (x - 0.5) * ACROSS;
+  return { sun, moon: { x, altitude: 40 * Math.sin(Math.PI * arc.progress), azimuth: (azimuth + 360) % 360 } };
 }
 
 const columns = matrix => matrix[0].flatMap((_, i) => matrix.map(row => row[i]));
@@ -270,12 +284,14 @@ function draw(now) {
     const { latitude, longitude, season } = scene;
     const date = dateOf(scene);
     const stars = starMatrix(date, latitude, longitude);
+    const sun = sunPosition(date, latitude, longitude);
+    const moon = moonPosition(date, latitude, longitude);
+    const arc = everyView ? arcAt(date, latitude, longitude) : null;
     sky = {
       // Column by column, as WebGL wants them.
       stars: columns(stars),
       galactic: columns(galacticMatrix(stars)),
-      sun: sunPosition(date, latitude, longitude),
-      moon: moonPosition(date, latitude, longitude),
+      ...(arc ? staged(sun, moon, arc) : { sun, moon }),
       lit: moonIllumination(date),
       season: seasonAt(date, latitude, season),
     };
@@ -419,6 +435,7 @@ function setPaused(value) {
 const receive = {
   options(options) {
     setOptions(options);
+    sky = null;
     report(`options ${JSON.stringify(options)}`);
   },
   weather(message) {

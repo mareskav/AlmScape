@@ -34,6 +34,8 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
   Blüemlisalp above the Oeschinensee and the Dachstein above the Hallstätter See.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
+  **Effects → Sun and Moon on every view** shows them everywhere instead: each crosses the picture from left to
+  right, the Sun by day and the Moon by night.
 - **Live weather** from [Open-Meteo](https://open-meteo.com/): clouds, fog, rain and snow as heavy as they
   fall, thunderstorms, wind and its gusts. You can also force a kind of weather.
 - **Seasons** follow the date (reversed south of the equator): snow line, meadows, larches. Snow lying at your
@@ -75,6 +77,7 @@ hand switches it off.
 | `LowerOnBattery` | use `low` while running on battery, **Low while on battery** in the tray menu | `true` |
 | `Fps`, `RenderScale` | frame rate limit (1–60) and render resolution (0.25–1) with `custom` | 24, 0.75 |
 | `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `MovingTrees` | effects | `true` |
+| `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every view, wherever they really are | `false` |
 | `MonitorViews` | views by monitor device name where they differ from `View` | `{}` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 
