@@ -57,7 +57,7 @@ const sheets = new Map(); // their sprites by sheet: {layout, textures}, null un
 let standing = null;      // the trees on the screen, see treesOf
 let leaving = null;       // those they take the place of, since a moment
 const CHANGE = 8000;      // ms that takes
-const SHEET_UNIT = 3;     // after the pictures of the view
+const SHEET_UNIT = 4;     // after the pictures of the view
 let paused = false;
 let handle = 0;
 let last = 0;
@@ -86,7 +86,7 @@ function build(vertexSource, fragmentSource) {
     const { name } = gl.getActiveUniform(program, i);
     uniforms[name] = gl.getUniformLocation(program, name);
   }
-  ['uNormal', 'uData', 'uShadow', 'uColor', 'uShape'].forEach((name, unit) => { if (uniforms[name]) gl.uniform1i(uniforms[name], unit); });
+  ['uNormal', 'uData', 'uShadow', 'uRelief', 'uColor', 'uShape'].forEach((name, unit) => { if (uniforms[name]) gl.uniform1i(uniforms[name], unit); });
   return { program, uniforms };
 }
 
@@ -154,7 +154,7 @@ function upload(images, formats, firstUnit) {
 
 function showView() {
   textures.forEach(texture => gl.deleteTexture(texture));
-  textures = upload(pictures, ['RGB', 'RGB', 'RGB'], 0);
+  textures = upload(pictures, ['RGB', 'RGB', 'RGB', 'RGB'], 0);
 }
 
 /** Fetches a sheet of sprites, once. Without it the view shows no trees. */
@@ -198,7 +198,7 @@ const picture = async (file, premultiplyAlpha = 'none') => createImageBitmap(
 async function load(view) {
   const name = view.replace(/[^a-z0-9-]/g, '');
   const viewCamera = await (await fetched(`${name}.json`)).json();
-  const viewPictures = await Promise.all(['normal', 'data', 'shadow'].map(kind => picture(`${name}-${kind}.webp`)));
+  const viewPictures = await Promise.all(['normal', 'data', 'shadow', 'relief'].map(kind => picture(`${name}-${kind}.webp`)));
   return [viewCamera, viewPictures];
 }
 
