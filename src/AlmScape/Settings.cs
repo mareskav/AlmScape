@@ -23,6 +23,10 @@ internal sealed class Settings
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
     public string Season { get; set; } = "auto";
     public string ForecastCard { get; set; } = "off";  // or the corner of Corners it stands in
+    public string Provider { get; set; } = "open-meteo"; // whose weather, of WeatherService.Providers
+    public string OpenWeatherMapKey { get; set; } = "";  // encrypted, see Secret
+    public string CustomAddress { get; set; } = "";      // of a source answering like Open-Meteo
+    public string CustomKey { get; set; } = "";          // encrypted, fills {key} in that address
     public List<string> TmepSensors { get; set; } = []; // addresses of their JSON exports, shown on the forecast card
     public string Quality { get; set; } = "balanced";
     public bool LowerOnBattery { get; set; } = true;
@@ -164,6 +168,10 @@ internal sealed class Settings
         Fps = Math.Clamp(Fps, 1, 60);
         RenderScale = Math.Clamp(RenderScale, 0.25, 1);
         PauseWhenCovered = Math.Clamp(PauseWhenCovered, 0.05, 1);
+        Provider = Known(Provider, WeatherService.Providers, defaults.Provider);
+        OpenWeatherMapKey ??= "";
+        CustomKey ??= "";
+        CustomAddress = TmepDialog.IsAddress(CustomAddress) ? CustomAddress : "";
         TmepSensors = [.. (TmepSensors ?? []).Where(TmepDialog.IsAddress)];
         MonitorViews = (MonitorViews ?? []).Where(pair => Views.All.Any(view => view.Id == pair.Value)).ToDictionary();
     }

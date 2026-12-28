@@ -15,6 +15,7 @@ internal sealed class TrayMenu : ContextMenuStrip
     public event Action? Changed;
     public event Action? LocationWanted;
     public event Action? SensorsWanted;
+    public event Action? SourceWanted;
     public event Action? ExitWanted;
 
     public TrayMenu(Settings settings, WeatherService weather, UpdateService updates)
@@ -42,6 +43,17 @@ internal sealed class TrayMenu : ContextMenuStrip
         var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
         if (_settings.Weather == "live") weather.Text = _weather.HasReport ? "Weather: Live" : "Weather: Live (no report yet)";
         Items.Add(weather);
+        var source = Choice("Weather source", WeatherService.Providers, _settings.Provider, id =>
+        {
+            _settings.Provider = id;
+            // These two need something typed in first.
+            if ((id == "openweathermap" && _settings.OpenWeatherMapKey.Length == 0)
+                || (id == "custom" && _settings.CustomAddress.Length == 0))
+                SourceWanted?.Invoke();
+        });
+        source.DropDownItems.Add(new ToolStripSeparator());
+        source.DropDownItems.Add(Command("Key and own source…", () => SourceWanted?.Invoke()));
+        Items.Add(source);
         Items.Add(Choice("Forecast card", Settings.Corners, _settings.ForecastCard, id => _settings.ForecastCard = id));
         Items.Add(Command("TMEP sensors on the card…", () => SensorsWanted?.Invoke()));
         Items.Add(new ToolStripSeparator());
