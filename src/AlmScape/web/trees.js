@@ -17,7 +17,7 @@ const STANDS = {
   eibsee: {
     sheets: VALLEY,
     stand: [
-      right('broadleaf', 0.72, 0.31, 0.035),
+      right('broadleaf', 0.57, 0.27, 0.035),
       left('spruce-slim', 0.66, 0.235, 0.05),
       right('spruce-slim', 0.56, 0.045, 0.06, true),
       left('spruce', 0.92, 0.075, 0.03),
