@@ -286,13 +286,38 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float larch = autumn * smoothstep(0.45, 0.65, fbm(ground * 0.05 + 31.0)) * smoothstep(0.22, 0.42, material);
   albedo = mix(albedo, vec3(0.42, 0.22, 0.03) * (0.7 + 0.6 * grain), larch);
 
-  // Snow above the snow line of the season, and everywhere when it lies at the reported place.
+  // Snow above the snow line of the season, and everywhere when it lies at the reported place. The pictures
+  // carry small bumps meant for rock; snow evens them out, so it goes by the slope of the wider surroundings.
+  float snow = 0.0, load = 0.0;
+  vec3 broad = n;
   float line = mix(uSnowLine, 0.0, uGround);
-  float snow = smoothstep(line - 300.0, line + 350.0, height + (fbm(ground * 0.02) - 0.5) * 500.0 + (n.z - 0.7) * 900.0) * smoothstep(0.42, 0.66, n.z + (grain - 0.5) * 0.12);
-  // The forest hides it, in winter the crowns are dusted.
-  float dusting = max(winter, uGround) * smoothstep(0.3, 0.8, grain);
-  snow *= mix(1.0, 0.7 * dusting, smoothstep(0.2, 0.4, material));
-  albedo = mix(albedo, vec3(0.90, 0.93, 0.98), snow);
+  if (height > line - 1100.0) {
+    float span = mix(10.0, 5.0, smoothstep(100.0, 1800.0, away));
+    vec3 wide = textureGrad(uNormal, t, dx * span, dy * span).rgb / max(textureGrad(uData, t, dx * span, dy * span).b, 0.02);
+    broad = normalize(mix(n, normalize(wide * 2.0 - 1.0), smoothstep(0.5, 0.9, coverage)));
+    float drifts = fbm(ground * vec2(0.03, 0.07));
+    // Lower down on the shaded north sides than on the sunny ones.
+    load = smoothstep(line - 350.0, line + 350.0, height + (drifts - 0.5) * 700.0 + broad.y * 250.0 + (broad.z - 0.8) * 500.0);
+    // Steep faces shed it, but it stays on their ledges.
+    float hold = broad.z + max(1.1 * (n.z - broad.z), 0.5 * (n.z - broad.z)) + (drifts - 0.5) * 0.16 + (grain - 0.5) * 0.05;
+    snow = load * smoothstep(0.50, 0.68, hold + 0.10 * smoothstep(0.03, 0.15, material));
+    // Thin snow is patches with bare ground between them, not a veil.
+    snow = smoothstep(0.25, 0.75, snow + 0.8 * (grain - 0.5) * (1.0 - snow));
+  }
+  // The forest hides what lies on the ground; its crowns catch some themselves, see below.
+  float woods = smoothstep(0.2, 0.4, material);
+  load *= max(winter, uGround) * woods * (1.0 - smoothstep(0.66, 0.74, material));
+  snow *= 1.0 - woods;
+  float close = 1.0 - smoothstep(150.0, 1400.0, away);
+  if (snow * close > 0.0) {
+    // The wind packs low ridges into it.
+    vec2 q = ground * vec2(0.05, 0.22) + 1.5 * noise(ground * 0.03);
+    float lean = noise(q + vec2(0.0, 0.35)) - noise(q - vec2(0.0, 0.35));
+    broad = normalize(broad + vec3(0.25, -0.5, 0.0) * lean * close * 0.5);
+  }
+  n = normalize(mix(n, broad, (0.65 + 0.2 * close) * snow));
+  vec3 bare = albedo;
+  albedo = mix(albedo, vec3(0.92, 0.94, 0.97), max(snow, load * 0.3));
 
   // Texture of the forest: single tops with a light and a shaded flank and dark gaps, in stands of
   // different greens. A top is about 16 m, seen no smaller than a few pixels.
@@ -304,10 +329,14 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     vec3 tree = crown(t / vec2(size * 0.55 / PICTURE, size * 0.62), uSunAz < uHeading ? -1.0 : 1.0);
     float detail = wooded * smoothstep(pixel * 2.0, pixel * 8.0, tall + pixel * 4.0);
     float stand = 0.67 * noise(ground * vec2(0.02, 0.06) + 7.0) + 0.33 * noise(ground * vec2(0.05, 0.13));
-    vec3 green = albedo * mix(vec3(0.85, 0.98, 1.10), vec3(1.65, 1.42, 0.85), smoothstep(0.3, 0.72, stand));
+    vec3 green = bare * mix(vec3(0.85, 0.98, 1.10), vec3(1.65, 1.42, 0.85), smoothstep(0.3, 0.72, stand));
     green *= (0.72 + 0.6 * tree.x) * (0.8 + 0.5 * tree.z) * (1.0 + 0.5 * tree.y * tree.z) * 1.1;
-    green *= 0.88 + 0.24 * noise(t / (pixel * vec2(2.2, 1.5)));   // needles
-    albedo = mix(albedo, mix(green, albedo * 1.1, snow), detail);
+    float needles = noise(t / (pixel * vec2(2.2, 1.5)));
+    green *= 0.88 + 0.24 * needles;
+    // Snow lies on the upper branches, more on some trees than on others.
+    float laden = load * smoothstep(0.62, 1.15, tree.z + 0.15 * tree.y + 0.35 * (needles - 0.5) + 0.3 * (tree.x - 0.5));
+    green = mix(green, vec3(0.80, 0.84, 0.90) * (0.8 + 0.2 * tree.y), 0.7 * laden);
+    albedo = mix(albedo, mix(green, albedo, snow), detail);
   }
 
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
@@ -317,15 +346,23 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     ? mix(shadows.r, shadows.g, smoothstep(105.0, 180.0, uSunAz))
     : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uSunAz));
   vec3 sunColor = mix(vec3(1.25, 0.60, 0.32), vec3(1.15, 1.08, 0.95), smoothstep(0.0, 25.0, uSunAlt));
-  vec3 light = sunColor * max(dot(n, sunDir), 0.0) * baked * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - 0.9 * overcast());
+  // Light spreads inside snow, which softens the edge between light and shade.
+  float facing = max((dot(n, sunDir) + 0.35 * snow) / (1.0 + 0.35 * snow), 0.0);
+  vec3 light = sunColor * facing * baked * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - 0.9 * overcast());
   vec3 ambient = mix(vec3(0.12, 0.17, 0.31), vec3(0.48, 0.56, 0.72), day);
   ambient = mix(ambient, vec3(0.42, 0.32, 0.38), dusk * 0.6);
   ambient = mix(ambient, vec3(dot(ambient, vec3(0.333))) * 1.15, overcast()) * (1.0 - 0.2 * uRain);
   vec3 fill = normalize(vec3(-sunDir.xy, 0.55));
-  light += ambient * (0.40 + 0.35 * n.z + 0.55 * max(dot(n, fill), 0.0));
+  // Snow in the shade shows the blue of the sky.
+  vec3 bounce = ambient * mix(vec3(1.0), vec3(0.91, 0.97, 1.09), max(snow, 0.5 * load) * (1.0 - overcast()));
+  light += bounce * (0.40 + 0.35 * n.z + 0.55 * max(dot(n, fill), 0.0));
   float moonUp = smoothstep(-2.0, 5.0, uMoonAlt);
   light += vec3(0.16, 0.22, 0.36) * moonUp * uMoonLit * (1.0 - day) * (1.0 - 0.85 * overcast()) * max(dot(n, direction(max(uMoonAlt, 5.0), uMoonAz)), 0.0);
   vec3 lit = albedo * (light + lightning() * 1.2 * (0.4 + 0.6 * n.z));
+  // Single crystals flash in the sun, close by only.
+  float glint = snow * (1.0 - smoothstep(60.0, 500.0, away));
+  if (glint > 0.0) lit += sunColor * glint * facing * baked * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast())
+    * 0.5 * smoothstep(0.994, 1.0, hash(floor(t / (vec2(dx.x, dy.y) * 1.5))));
 
   // Haze with distance, and mist lying low in the mornings.
   float off = abs(mod(uHeading + (t.x - 0.5) * 62.0 - uSunAz + 540.0, 360.0) - 180.0);
@@ -414,16 +451,25 @@ float rainfall(vec2 p) {
   return sum;
 }
 
+// Flakes in five depths, from a few large ones out of focus to many small ones. p is in screen heights.
 float snowfall(vec2 p) {
   float sum = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float s = 14.0 * (1.0 + float(i) * 0.7);
-    vec2 g = p * s;
-    g += vec2(-uTime * uWind * 0.06, uTime * (1.4 - 0.2 * float(i))) + float(i) * 17.3;
-    float h = hash(floor(g) + float(i) * 13.0);
-    vec2 centre = vec2(0.5 + 0.25 * sin(uTime * 0.8 + h * 40.0), 0.3 + 0.4 * hash(floor(g) + 71.0));
-    float flake = step(1.0 - 0.6 * uSnow, h) * smoothstep(0.13, 0.04, length(fract(g) - centre));
-    sum += flake * (1.0 - 0.22 * float(i));
+  for (int i = 0; i < 5; i++) {
+    float f = float(i);
+    float s = 9.0 * pow(1.75, f);
+    // The near ones fall faster across the picture; all of them wander with the gusts.
+    vec2 g = p * s + vec2(-uTime * uWind * 0.05 + 0.4 * sin(uTime * 0.35 + p.y * 3.0 + f * 2.0), uTime * (1.5 + 0.25 * f)) + f * 17.3;
+    vec2 cell = floor(g);
+    float h = hash(cell + f * 13.0);
+    if (h < 1.0 - uSnow * (0.22 + 0.11 * f)) continue;
+    float k = hash(cell + 71.0);
+    float size = (0.05 + 0.08 * k * k) * (1.0 + 0.15 * f);
+    vec2 centre = 0.27 + 0.46 * fract(vec2(k, h) * 97.0) + vec2(0.06 * sin(uTime * (0.6 + 0.6 * k) + h * 400.0), 0.0);
+    vec2 d = g - cell - centre;
+    d.y *= 0.85;
+    // Out of focus they are larger and fainter.
+    float soft = 1.0 - smoothstep(size * mix(0.1, 0.55, min(f / 2.0, 1.0)), size, length(d));
+    sum += soft * min(0.45 + 0.25 * f, 0.95 - 0.13 * max(f - 2.0, 0.0));
   }
   return sum;
 }
