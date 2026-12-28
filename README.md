@@ -12,7 +12,7 @@ with the current season and weather, behind the desktop icons.
   Oeschinensee and the Dachstein above the Hallstätter See.
 - Sun and Moon positions are computed locally for the configured location.
 - The night sky shows the real stars and the Milky Way where they stand at that moment.
-- Current weather for the configured location: clouds, fog, rain, snow, thunderstorm and wind, from
+- Current weather for the configured location: clouds, fog, rain and snow as heavy as they fall, thunderstorm, wind and its gusts, from
   [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
 - Seasons follow the date (reversed south of the equator) or the tray menu: snow line, colours of the
   meadows and larches. Snow lying at the configured location covers the landscape.
