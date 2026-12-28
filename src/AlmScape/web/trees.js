@@ -172,11 +172,14 @@ export function dressTrees({ sheet, stand }, season) {
   return { bends: stand.map(({ sprite }) => STIFF[sprite] ?? 1), colours };
 }
 
-/** How much snow lies on them, 0..1: the rule of the shader for the land, at the height of the camera. */
-export function snowOnTrees({ snowLine }, lying, height) {
+/**
+ * How much snow lies on them, 0..1: the rule of the shader for the land, at the height of the camera. In winter
+ * never little, or the trees stand dark in a white land.
+ */
+export function snowOnTrees({ snowLine, winter = 0 }, lying, height) {
   const line = snowLine * (1 - lying);
   const t = Math.min(Math.max((height - line + 350) / 700, 0), 1);
-  return t * t * (3 - 2 * t);
+  return Math.max(t * t * (3 - 2 * t), 0.65 * winter);
 }
 
 /**

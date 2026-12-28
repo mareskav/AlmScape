@@ -378,8 +378,8 @@ def clumps(paint, points, thick, cell=0.03, clear=0.35):
     x, y, z = points.T
     # In lumps, with gaps where it slid off.
     lumps = value_noise(x + 20 + z * 0.7, y + 20 + z * 1.3, 0.34, 51) * 0.55 + value_noise(x + 40 + z, y + 40 - z * 0.5, 0.8, 52) * 0.45
-    r = thick * np.clip((lumps - 0.36) / 0.30, 0, 1.4)
-    keep = r > 0.02
+    r = thick * 0.78 * np.clip((lumps - 0.24) / 0.28, 0, 1.3)
+    keep = r > 0.015
     points, r = points[keep] + UP * r[keep][:, None] * 0.55, r[keep]
     mesh = bpy.data.meshes.new("clumps")
     mesh.vertices.add(len(points))
@@ -410,7 +410,7 @@ def clumps(paint, points, thick, cell=0.03, clear=0.35):
     # Melted together: without this they are heaps of balls.
     blur = group.nodes.new("GeometryNodeBlurAttribute")
     blur.data_type = "FLOAT_VECTOR"
-    blur.inputs["Iterations"].default_value = 12
+    blur.inputs["Iterations"].default_value = 22
     group.links.new(group.nodes.new("GeometryNodeInputPosition").outputs[0], next(i for i in blur.inputs if i.type == "VECTOR"))
     melted = node("GeometryNodeSetPosition", skin)
     group.links.new(next(o for o in blur.outputs if o.type == "VECTOR"), melted.inputs["Position"])
@@ -741,6 +741,8 @@ def material(part, kind, crown, snowy, picture=None):
     if part == "needle" and snowy:
         # Next to the snow they look darker.
         dark, pale = ([0.6 * c for c in colour] for colour in (dark, pale))
+        # Frosted between the lumps, or the boughs look black with cotton wool on them.
+        dust = 0.6
     m = Material(f"{part}-{kind}")
     normal, position = m.geometry.outputs["Normal"], m.geometry.outputs["Position"]
 

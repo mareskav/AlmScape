@@ -172,7 +172,9 @@ vec3 illumination(vec3 n, float sun, float open, float snow, float day, float du
   vec3 bounce = ambient * mix(vec3(1.0), vec3(0.91, 0.97, 1.09), snow * (1.0 - overcast()));
   light += bounce * open * (0.40 + 0.35 * n.z + 0.45 * max(dot(n, fill), 0.0));
   float moonUp = smoothstep(-2.0, 5.0, uMoonAlt);
-  light += vec3(0.16, 0.22, 0.36) * moonUp * uMoonLit * (1.0 - day) * (1.0 - 0.85 * overcast()) * max(dot(n, direction(max(uMoonAlt, 5.0), uMoonAz)), 0.0);
+  // Partly from the whole sky, or what turns away from the Moon is lost in the dark.
+  light += vec3(0.30, 0.41, 0.66) * moonUp * uMoonLit * (1.0 - day) * (1.0 - 0.85 * overcast())
+    * (0.6 * open + 0.8 * max(dot(n, direction(max(uMoonAlt, 5.0), uMoonAz)), 0.0));
   return light + lightning() * 1.2 * (0.4 + 0.6 * n.z);
 }
 
@@ -496,6 +498,20 @@ bool meets(vec2 at, float away, float slope, float loose) {
 }
 
 // The lake at a point of the pictures: a mirror that the wind ruffles, over water with a colour of its own; ice in winter.
+// How much of a light in the sky the waves throw back along the ray r. source is its place on the screen.
+float glints(vec2 source, float altitude, vec3 r, vec2 scale, float tilt, float waves) {
+  vec2 towards = normalize(ray(vec2(0.5 + (source.x - 0.5) * scale.x, uHorizon)).xy);
+  float a = radians(altitude);
+  vec3 halfway = normalize(vec3(towards * cos(a), sin(a)) - normalize(r));
+  vec2 needed = halfway.xy / halfway.z;
+  float spread = 0.02 + 1.6 * tilt;
+  float share = exp(-dot(needed, needed) / (2.0 * spread * spread));
+  if (share <= 0.002) return 0.0;
+  vec2 cell = floor(gl_FragCoord.xy / max(uSize.y / 1200.0, 1.0) / vec2(2.0, 1.0));
+  float twinkle = pow(0.5 + 0.5 * sin(uTime * 2.2 + hash(cell) * 60.0), 12.0);
+  return share * (0.25 + 2.2 * twinkle * step(0.55, hash(cell + 19.0)) + 1.5 * max(waves, 0.0));
+}
+
 vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   vec3 r = ray(t);
   float flatways = length(r.xy), slope = -r.z / flatways;
@@ -569,20 +585,8 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     own *= illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 1.0, 0.0, day, dusk);
     float fresnel = 0.02 + 0.98 * pow(1.0 - min(down + 0.9 * tilt * (1.0 + 4.0 * waves), 1.0), 5.0);
     col = mix(own, mirrored, fresnel);
-    // The Sun on the waves, below where it stands in the sky.
-    if (sunny > 0.0) {
-      vec2 toSun = normalize(ray(vec2(0.5 + (uSun.x - 0.5) * scale.x, uHorizon)).xy);
-      float a = radians(uSunAlt);
-      vec3 halfway = normalize(vec3(toSun * cos(a), sin(a)) - normalize(r));
-      vec2 needed = halfway.xy / halfway.z;
-      float spread = 0.02 + 1.6 * tilt;
-      float share = exp(-dot(needed, needed) / (2.0 * spread * spread));
-      if (share > 0.002) {
-        vec2 cell = floor(gl_FragCoord.xy / max(uSize.y / 1200.0, 1.0) / vec2(2.0, 1.0));
-        float twinkle = pow(0.5 + 0.5 * sin(uTime * 2.2 + hash(cell) * 60.0), 12.0);
-        col += sunColor() * sunny * share * (0.25 + 2.2 * twinkle * step(0.55, hash(cell + 19.0)) + 1.5 * max(waves, 0.0));
-      }
-    }
+    // The Sun or the Moon on the waves, below where it stands in the sky.
+    if (sunny > 0.0) col += sunColor() * sunny * glints(uSun, uSunAlt, r, scale, tilt, waves);
   }
   if (ice > 0.0) {
     // Snow on it, in drifts along the wind, and between them bare ice, dark and smooth.
@@ -597,6 +601,10 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     // Wet and grey along its edge.
     col = mix(col, frozen * mix(0.6, 1.0, smoothstep(0.5, 1.0, ice)), ice);
   }
+  // The glint of the Moon. A high Moon would not be mirrored towards the camera at all, so it counts as a low one.
+  float moonlit = smoothstep(-2.0, 5.0, uMoonAlt) * uMoonLit * (1.0 - day) * (1.0 - overcast());
+  if (moonlit > 0.0) col += vec3(0.30, 0.38, 0.55) * moonlit * (1.0 - 0.7 * ice)
+    * glints(uMoon, min(uMoonAlt, 9.0), r, scale, tilt, waves);
   return veil(col, t, away, uLake, day, dusk);
 }
 
@@ -844,7 +852,7 @@ void main() {
     albedo = mix(albedo, snowWhite() * 1.25, snow);
   } else {
     // The last snow lies on top; where it is gone the wood and the needles below show.
-    snow = shape.b * smoothstep(1.0 - uTreeSnow, 1.35 - 1.1 * uTreeSnow, 0.25 + 0.75 * max(n.y, 0.0));
+    snow = shape.b * smoothstep(1.0 - 1.4 * uTreeSnow, 1.35 - 1.45 * uTreeSnow, 0.25 + 0.75 * max(n.y, 0.0));
     // In a thaw that is most of them, and last year's grass.
     vec3 bare = bends > 0.0 ? vec3(0.20, 0.25, 0.15) : vec3(0.36, 0.33, 0.15);
     bare = mix(bare, vec3(0.11, 0.14, 0.10), smoothstep(0.4, 0.8, uTreeSnow));
