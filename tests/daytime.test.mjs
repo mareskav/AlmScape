@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sunPosition } from '../src/AlmScape/web/astro.js';
-import { momentAt } from '../src/AlmScape/web/daytime.js';
+import { arcAt, momentAt } from '../src/AlmScape/web/daytime.js';
 
 const now = new Date('2026-12-27T21:00:00Z');
 const sun = (name, latitude = 50, longitude = 13) =>
@@ -23,4 +23,15 @@ test('a clock time is today, automatic is now', () => {
 
 test('a winter morning that never gets high shows noon', () => {
   assert.equal(momentAt('morning', now, 60, 13).getTime(), momentAt('noon', now, 60, 13).getTime());
+});
+
+test('the day runs from sunrise to sunset and the night back', () => {
+  const at = time => arcAt(new Date(`2026-12-29T${time}Z`), 47.5, 11);
+  // The Sun is up there from about 07:05 to 15:30 UTC.
+  assert.equal(at('08:00:00').day, true);
+  assert.ok(at('08:00:00').progress < 0.2);
+  assert.ok(Math.abs(at('11:15:00').progress - 0.5) < 0.03);
+  assert.equal(at('23:15:00').day, false);
+  assert.ok(Math.abs(at('23:15:00').progress - 0.5) < 0.03);
+  assert.equal(arcAt(new Date('2026-12-29T12:00:00Z'), 80, 11), null);
 });

@@ -162,6 +162,8 @@ internal sealed class TrayMenu : ContextMenuStrip
             Toggle("Lightning", _settings.Lightning, on => _settings.Lightning = on),
             Toggle("Birds", _settings.Birds, on => _settings.Birds = on),
             Toggle("Moving trees", _settings.MovingTrees, on => _settings.MovingTrees = on),
+            new ToolStripSeparator(),
+            Toggle("Sun and Moon on every view", _settings.SunAndMoonOnEveryView, on => _settings.SunAndMoonOnEveryView = on),
         ]);
         return menu;
     }
