@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { condition, forecastOf } from '../src/AlmScape/web/card.js';
+import { condition, forecastOf, sensorsOf } from '../src/AlmScape/web/card.js';
 
 const hours = Array.from({ length: 13 }, (_, i) => `2026-12-29T${String(i + 10).padStart(2, '0')}:00`);
 const forecast = {
@@ -34,4 +34,14 @@ test('the card starts at the next hour of the place and the next day', () => {
 test('every weather code has a picture and a name', () => {
   for (const code of [0, 1, 2, 3, 45, 48, 51, 57, 61, 67, 71, 77, 80, 82, 85, 86, 95, 99]) assert.ok(condition(code).name);
   assert.equal(condition(73).name, 'Snow');
+});
+
+test('a pressure in ppm is CO2, and a silent sensor says since when', () => {
+  const now = new Date('2026-12-29T12:00:00').getTime();
+  const [inside, outside] = sensorsOf([
+    { nadpis: 'Room', teplota: 21.46, vlhkost: 40, tlak: 812, tlak_jednotka: 'ppm', cas: '2026-12-29 11:58:00' },
+    { umisteni: 'Garden', teplota: '-2.5', tlak: '1013.4', tlak_jednotka: 'hPa', cas: '2026-12-29 08:05:00' },
+  ], now);
+  assert.deepEqual(inside, { name: 'Room', temperature: '21.5 °C', values: '40 % · CO₂ 812 ppm', silentSince: '' });
+  assert.deepEqual(outside, { name: 'Garden', temperature: '-2.5 °C', values: '1013 hPa', silentSince: '08:05' });
 });
