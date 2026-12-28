@@ -236,7 +236,7 @@ float metres(float encoded) {
 // z: 1 inside the crown, 0 in the gap beside it.
 vec3 crown(vec2 p, float sunSide) {
   vec3 found = vec3(0.3, 0.0, 0.0);
-  float base = -9.0;
+  float base = -1e9;
   for (int i = -1; i <= 1; i++) {
     for (int j = 0; j <= 1; j++) {
       vec2 cell = floor(p) + vec2(i, -j);
