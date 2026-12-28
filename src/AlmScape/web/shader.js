@@ -322,12 +322,14 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   if (r2 < 1.0 && moonUp > 0.0) {
     vec3 n = vec3(md, sqrt(1.0 - r2));
     float phase = acos(clamp(2.0 * uMoonLit - 1.0, -1.0, 1.0));
-    vec2 toSun = normalize(sun - moon + vec2(1e-4, 0.0));
+    // Along the sky and not across the screen: the shorter way to a Sun below the horizon may lead off its other side.
+    vec3 sunward = direction(uSunAlt, uSunAz);
+    vec2 toSun = normalize(vec2(dot(sunward, direction(0.0, uMoonAz + 90.0)), dot(sunward, direction(uMoonAlt + 90.0, uMoonAz))) + vec2(1e-4, 0.0));
     float lit = smoothstep(-0.05, 0.15, dot(n, vec3(toSun * sin(phase), cos(phase))));
     float maria = 0.75 + 0.35 * fbm(md * 2.3 + 4.0);
     vec3 face = vec3(0.92, 0.93, 0.90) * maria;
     float alpha = moonUp * smoothstep(1.0, 0.85, r2) * (1.0 - 0.95 * overcast());
-    sky = mix(sky, mix(sky + face * 0.04, face, lit), alpha * mix(1.0, 0.75, day));
+    sky = mix(sky, mix(sky + face * 0.04 * (1.0 - day), face, lit), alpha * mix(1.0, 0.75, day));
   }
   sky += vec3(0.35, 0.42, 0.55) * moonUp * uMoonLit * (1.0 - day) * 0.18 * exp(-distance(p, moon) * 9.0);
 
