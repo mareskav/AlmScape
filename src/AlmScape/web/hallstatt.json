@@ -1,0 +1,13 @@
+{
+  "name": "Dachstein above the Hallst\u00e4tter See",
+  "heading": 197.0,
+  "fov": 48.0,
+  "horizon": 0.42,
+  "height": 1059,
+  "water": [
+    0.03,
+    0.2,
+    0.27,
+    0.2
+  ]
+}

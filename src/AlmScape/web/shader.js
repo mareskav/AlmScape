@@ -54,6 +54,7 @@ uniform sampler2D uNormal;
 uniform sampler2D uData;
 uniform sampler2D uShadow;
 uniform float uTanHalf;   // tangent of half the horizontal field of view
+uniform vec4 uWater;      // colour of the lake by day and how much it mirrors at least
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
 uniform float uCameraZ;   // metres above sea level
 
@@ -563,8 +564,8 @@ void main() {
       vec4 shore = land(hit, dx, dy, day, dusk);
       mirrored = mix(mirrored, shore.rgb, shore.a);
     }
-    vec3 deep = mix(vec3(0.01, 0.025, 0.05), mix(vec3(0.02, 0.17, 0.19), vec3(0.07, 0.11, 0.13), overcast()), day);
-    float fresnel = clamp(0.35 + 0.6 * pow(1.0 - clamp(slope * 2.0, 0.0, 1.0), 4.0), 0.0, 0.92);
+    vec3 deep = mix(vec3(0.01, 0.025, 0.05), mix(uWater.rgb, vec3(0.07, 0.11, 0.13), overcast()), day);
+    float fresnel = clamp(uWater.a + 0.6 * pow(1.0 - clamp(slope * 2.0, 0.0, 1.0), 4.0), 0.0, 0.92);
     col = mix(col, mix(deep, mirrored, fresnel) + ripple.x * 0.025 * day, water);
   }
 

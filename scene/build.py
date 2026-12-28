@@ -35,9 +35,19 @@ SCENES = {
     "montblanc": ("Mont Blanc from Lac Blanc", 45.9820, 6.8920, 190.0, 280.0),
     "jungfrau": ("Eiger, Mönch and Jungfrau from the Männlichen", 46.6130, 7.9410, 148.0, 350.0),
     "watzmann": ("Watzmann from Ramsau", 47.6220, 12.9000, 165.0, 150.0),
+    "oeschinensee": ("Blüemlisalp above the Oeschinensee", 46.4985, 7.6990, 101.0, 320.0),
+    "hallstatt": ("Dachstein above the Hallstätter See", 47.6000, 13.6700, 197.0, 350.0),
 }
-FOV = 62.0           # horizontal, degrees
-SHIFT_Y = 0.085      # moves the horizon down in the picture without tilting verticals
+# Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
+# and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
+LENS = (62.0, 0.364)
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42)}
+# Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
+ROCKY = 36.0
+ROCKIER = {"hallstatt": 43.0}
+# Lakes seen from high above show more of their own colour, here by day, and mirror less: the fourth number is the
+# least share of the mirror image. The Oeschinensee is turquoise from glacier meal.
+WATER = {"oeschinensee": (0.04, 0.44, 0.46, 0.15), "hallstatt": (0.03, 0.20, 0.27, 0.2)}
 STEP = 25.0          # grid spacing in metres
 REACH = 18_000.0     # how far the terrain goes
 
@@ -72,8 +82,10 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE
+    global CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
+    FOV, HORIZON = LENSES.get(name, LENS)
+    ROCK_FROM = ROCKIER.get(name, ROCKY)
     M_PER_LON = M_PER_LAT * math.cos(math.radians(CAMERA_LAT))
     edge = REACH / math.cos(math.radians(FOV / 2))
     points = [(0.0, 0.0)] + [(edge * math.sin(a), edge * math.cos(a))
@@ -127,7 +139,7 @@ def classify(x, y, z):
     gy, gx = np.gradient(z, STEP)
     slope = np.degrees(np.arctan(np.hypot(gx, gy)))
     wobble = value_noise(x, y, 180, 1) * 0.65 + value_noise(x, y, 45, 2) * 0.35
-    rock = np.maximum(smooth(36, 46, slope + (wobble - 0.5) * 14), smooth(1950, 2200, z + (wobble - 0.5) * 300))
+    rock = np.maximum(smooth(ROCK_FROM, ROCK_FROM + 10, slope + (wobble - 0.5) * 14), smooth(1950, 2200, z + (wobble - 0.5) * 300))
     treeline = smooth(1850, 1650, z + (wobble - 0.5) * 350)
     clearing = value_noise(x, y, 420, 3) * 0.7 + value_noise(x, y, 110, 4) * 0.3
     valley = smooth(1150, 900, z) * smooth(16, 7, slope)        # flat valley floor: fields
@@ -491,7 +503,7 @@ def camera_object(z):
     data = bpy.data.cameras.new("camera")
     data.sensor_fit = "HORIZONTAL"
     data.angle = math.radians(FOV)
-    data.shift_y = SHIFT_Y
+    data.shift_y = (0.5 - HORIZON) * HEIGHT / WIDTH
     data.clip_end = 60_000
     camera = bpy.data.objects.new("camera", data)
     camera.location = (0, 0, ground + CAMERA_ABOVE_GROUND)
@@ -592,7 +604,8 @@ def build(name):
     else:
         (OUT / f"{name}.json").write_text(json.dumps({
             "name": SCENES[name][0], "heading": HEADING, "fov": FOV,
-            "horizon": 0.5 - SHIFT_Y * WIDTH / HEIGHT, "height": round(camera.location.z),
+            "horizon": HORIZON, "height": round(camera.location.z),
+            **({"water": WATER[name]} if name in WATER else {}),
         }, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 

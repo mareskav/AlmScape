@@ -8,7 +8,8 @@ with the current season and weather, behind the desktop icons.
 ## What it does
 
 - Views: the Zugspitze from the Eibsee, the Matterhorn from the Riffelsee, Mont Blanc from Lac Blanc,
-  Eiger, Mönch and Jungfrau from the Männlichen and the Watzmann.
+  Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the Blüemlisalp above the turquoise
+  Oeschinensee and the Dachstein above the Hallstätter See.
 - Sun and Moon positions are computed locally for the configured location.
 - The night sky shows the real stars and the Milky Way where they stand at that moment.
 - Current weather for the configured location: clouds, fog, rain, snow, thunderstorm and wind, from
