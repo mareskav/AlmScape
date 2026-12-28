@@ -10,7 +10,7 @@ internal sealed class SourceDialog : Form
 
     public SourceDialog(Settings settings)
     {
-        Text = "AlmScape weather sources";
+        Text = T("AlmScape weather sources");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -26,7 +26,7 @@ internal sealed class SourceDialog : Form
         var key = KeyBox(settings.CustomKey);
 
         var ok = new Button { Text = "OK", AutoSize = true };
-        var cancel = new Button { Text = "Cancel", AutoSize = true };
+        var cancel = new Button { Text = T("Cancel"), AutoSize = true };
         ok.Click += (_, _) =>
         {
             settings.OpenWeatherMapKey = Secret.Hide(openWeather.Text.Trim());
@@ -57,7 +57,7 @@ internal sealed class SourceDialog : Form
     private static TextBox KeyBox(string hidden) =>
         new() { Width = 520, UseSystemPasswordChar = true, Text = Secret.Reveal(hidden) };
 
-    private static Label Line(string text) => new() { AutoSize = true, Text = text };
+    private static Label Line(string text) => new() { AutoSize = true, Text = T(text) };
 
-    private static Label Note(string text) => new() { AutoSize = true, Text = text, ForeColor = SystemColors.GrayText };
+    private static Label Note(string text) => new() { AutoSize = true, Text = T(text), ForeColor = SystemColors.GrayText };
 }

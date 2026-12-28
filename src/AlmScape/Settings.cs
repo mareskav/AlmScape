@@ -9,6 +9,7 @@ namespace AlmScape;
 internal sealed class Settings
 {
     // A neutral default in the Bavarian Alps, not anybody's home.
+    public string Language { get; set; } = "auto";   // of Texts.Languages
     public double Latitude { get; set; } = 47.5;
     public double Longitude { get; set; } = 11.0;
     // The name of the place, empty when it has none, and the coordinates it was looked up for.
@@ -155,6 +156,7 @@ internal sealed class Settings
     private void Normalise()
     {
         var defaults = new Settings();
+        Language = Known(Language, Texts.Languages, defaults.Language);
         Latitude = Math.Clamp(Latitude, -90, 90);
         Longitude = Math.Clamp(Longitude, -180, 180);
         PlaceName ??= "";

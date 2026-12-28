@@ -10,10 +10,10 @@ namespace AlmScape;
 /// </summary>
 internal sealed partial class LocationDialog : Form
 {
-    private readonly TextBox _search = new() { Width = 320, PlaceholderText = "Town or place" };
+    private readonly TextBox _search = new() { Width = 320, PlaceholderText = T("Town or place") };
     private readonly ListBox _found = new() { Width = 400, Height = 110, IntegralHeight = false };
     private readonly TextBox _input = new() { Width = 400 };
-    private readonly CheckBox _follow = new() { AutoSize = true, Text = "Keep following this computer's location" };
+    private readonly CheckBox _follow = new() { AutoSize = true, Text = T("Keep following this computer's location") };
     private readonly Label _place = new() { AutoSize = true, MaximumSize = new Size(400, 0), UseMnemonic = false };
     private readonly Label _error = new() { AutoSize = true, MaximumSize = new Size(400, 0),
         ForeColor = Application.IsDarkModeEnabled ? Color.Salmon : Color.Firebrick };
@@ -33,7 +33,7 @@ internal sealed partial class LocationDialog : Form
     {
         _settings = settings;
         var (latitude, longitude, place) = (settings.Latitude, settings.Longitude, settings.Place);
-        Text = "AlmScape location";
+        Text = T("AlmScape location");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -55,13 +55,13 @@ internal sealed partial class LocationDialog : Form
             ShowPlace();
         };
         var ok = new Button { Text = "OK", AutoSize = true };
-        var cancel = new Button { Text = "Cancel", AutoSize = true };
+        var cancel = new Button { Text = T("Cancel"), AutoSize = true };
         ok.Click += (_, _) => Accept();
         cancel.Click += (_, _) => Close();
         CancelButton = cancel;
-        var search = new Button { Text = "Search", AutoSize = true };
+        var search = new Button { Text = T("Search"), AutoSize = true };
         search.Click += async (_, _) => await Try(search, SearchAsync);
-        var here = new Button { Text = "Use my location", AutoSize = true };
+        var here = new Button { Text = T("Use my location"), AutoSize = true };
         here.Click += async (_, _) => await Try(here, LocateAsync);
         // Enter searches while typing a name, and confirms elsewhere.
         AcceptButton = ok;
@@ -94,12 +94,12 @@ internal sealed partial class LocationDialog : Form
         layout.Controls.Add(here);
         layout.Controls.Add(_follow);
         layout.Controls.Add(_place);
-        layout.Controls.Add(new Label { AutoSize = true, Text = "GPS latitude, longitude, for example 47.4212, 10.9853" });
+        layout.Controls.Add(new Label { AutoSize = true, Text = T("GPS latitude, longitude, for example 47.4212, 10.9853") });
         layout.Controls.Add(_input);
         layout.Controls.Add(_error);
         layout.Controls.Add(new Label
         {
-            AutoSize = true, ForeColor = SystemColors.GrayText, Text = "Place names: GeoNames, © OpenStreetMap contributors",
+            AutoSize = true, ForeColor = SystemColors.GrayText, Text = T("Place names: GeoNames, © OpenStreetMap contributors"),
         });
         layout.Controls.Add(buttons);
         Controls.Add(layout);
@@ -112,7 +112,7 @@ internal sealed partial class LocationDialog : Form
     }
 
     private void ShowPlace() =>
-        _place.Text = _input.Text == _picked.Text ? $"Location: {_picked.Name}" : "Location: at these coordinates";
+        _place.Text = _input.Text == _picked.Text ? T("Location: {0}", T(_picked.Name)) : T("Location: at these coordinates");
 
     private void Fill(double latitude, double longitude) =>
         _input.Text = string.Create(CultureInfo.InvariantCulture, $"{Math.Round(latitude, 4)}, {Math.Round(longitude, 4)}");
@@ -124,7 +124,7 @@ internal sealed partial class LocationDialog : Form
         if (IsDisposed) return;
         _found.Items.Clear();
         _found.Items.AddRange([.. places]);
-        if (places.Count == 0) _error.Text = "Nothing found.";
+        if (places.Count == 0) _error.Text = T("Nothing found.");
         else
         {
             _found.SelectedIndex = 0;
@@ -156,7 +156,7 @@ internal sealed partial class LocationDialog : Form
             return;
         }
         _follow.Checked = false;
-        _error.Text = "Windows does not allow it. Turn on location access for desktop apps, then try again.";
+        _error.Text = T("Windows does not allow it. Turn on location access for desktop apps, then try again.");
         Process.Start(new ProcessStartInfo("ms-settings:privacy-location") { UseShellExecute = true });
     }
 
@@ -172,7 +172,7 @@ internal sealed partial class LocationDialog : Form
         catch (Exception error)
         {
             Log.Write($"location: {error.Message}");
-            if (!IsDisposed) _error.Text = "That did not work, see the log.";
+            if (!IsDisposed) _error.Text = T("That did not work, see the log.");
         }
         finally
         {
@@ -198,7 +198,7 @@ internal sealed partial class LocationDialog : Form
     {
         if (!TryParse(_input.Text, out var latitude, out var longitude))
         {
-            _error.Text = "Enter two numbers: latitude -90 to 90, longitude -180 to 180.";
+            _error.Text = T("Enter two numbers: latitude -90 to 90, longitude -180 to 180.");
             return;
         }
         (Latitude, Longitude) = (latitude, longitude);

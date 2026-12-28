@@ -26,6 +26,12 @@ UninstallDisplayName=AlmScape
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; The language of Windows, without asking.
+ShowLanguageDialog=no
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "cs"; MessagesFile: "compiler:Languages\Czech.isl"
 
 [Files]
 Source: "{#Source}"; DestDir: "{app}"; DestName: "AlmScape.exe"; Flags: ignoreversion
@@ -36,14 +42,14 @@ Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"
 Name: "{autoprograms}\AlmScape"; Filename: "{app}\AlmScape.exe"
 
 [Tasks]
-Name: autostart; Description: "Start AlmScape with Windows"; Flags: unchecked
+Name: autostart; Description: "{cm:AutoStartProgram,AlmScape}"; Flags: unchecked
 
 [Registry]
 ; The same value the tray menu's "Start with Windows" writes.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AlmScape"; ValueData: """{app}\AlmScape.exe"""; Tasks: autostart
 
 [Run]
-Filename: "{app}\AlmScape.exe"; Description: "Start AlmScape"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\AlmScape.exe"; Description: "{cm:LaunchProgram,AlmScape}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 // Removes "Start with Windows" if it starts this copy, whether setup or the tray menu wrote it.

@@ -41,10 +41,11 @@ internal sealed class WallpaperContext : ApplicationContext
 
     public WallpaperContext()
     {
+        Texts.Use(_settings);
         _weather = new WeatherService(_settings);
         _tmep = new TmepService(_settings);
         _updates = new UpdateService(_settings);
-        _updates.Found += () => Tell($"AlmScape {_updates.Newer} is available. Click here to download it.",
+        _updates.Found += () => Tell(T("AlmScape {0} is available. Click here to download it.", _updates.Newer!),
             ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
         _menu = new TrayMenu(_settings, _weather, _updates);
         _menu.Changed += () =>
@@ -67,7 +68,7 @@ internal sealed class WallpaperContext : ApplicationContext
         ShowState();
         _ = NamePlaceAsync();
         if (_settings.FirstRun)
-            Tell("The menu of this icon has the views and settings. Click here to set your location.", ToolTipIcon.Info, AskLocation);
+            Tell(T("The menu of this icon has the views and settings. Click here to set your location."), ToolTipIcon.Info, AskLocation);
         TellIfBroken();
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -85,7 +86,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private void TellIfBroken()
     {
         if (_settings.Broken)
-            Tell("The settings file has a mistake in it and is not used. Click here for the log.", ToolTipIcon.Warning,
+            Tell(T("The settings file has a mistake in it and is not used. Click here for the log."), ToolTipIcon.Warning,
                 () => TrayMenu.Open(Log.FilePath));
     }
 
@@ -102,7 +103,7 @@ internal sealed class WallpaperContext : ApplicationContext
     /// <summary>The tooltip: the place, and whether the wallpaper is paused.</summary>
     private void ShowState()
     {
-        var tip = $"AlmScape {AppInfo.Version}{(_menu.Paused ? " (paused)" : "")}\n{_settings.Place ?? _settings.Coordinates}";
+        var tip = $"AlmScape {AppInfo.Version}{(_menu.Paused ? $" {T("(paused)")}" : "")}\n{T(_settings.Place ?? _settings.Coordinates)}";
         _tray.Text = tip.Length > 127 ? tip[..127] : tip;
     }
 
@@ -284,7 +285,8 @@ internal sealed class WallpaperContext : ApplicationContext
         return new JsonObject
         {
             ["corner"] = monitor.Primary ? _settings.ForecastCard : "off",
-            ["place"] = _settings.Place ?? "",
+            ["place"] = T(_settings.Place ?? ""),
+            ["language"] = Language,
             // What the taskbar takes.
             ["inset"] = new JsonObject
             {
@@ -355,7 +357,7 @@ internal sealed class WallpaperContext : ApplicationContext
         _retryAt = DateTime.UtcNow + TimeSpan.FromSeconds(2 * _failures);
         _rebuildWanted = _failures < Attempts;
         if (!_rebuildWanted)
-            Tell("Could not start the wallpaper. Click here for the log.", ToolTipIcon.Error, () => TrayMenu.Open(Log.FilePath));
+            Tell(T("Could not start the wallpaper. Click here for the log."), ToolTipIcon.Error, () => TrayMenu.Open(Log.FilePath));
     }
 
     private void CloseWindows()

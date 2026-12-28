@@ -11,8 +11,8 @@ internal static class Program
         if (!first)
         {
             // Also what somebody sees who starts a newer exe before leaving the old one.
-            MessageBox.Show("AlmScape is already running. Its icon is in the notification area of the taskbar.\n\n"
-                + "To start another version, choose Exit in the menu of that icon first.",
+            MessageBox.Show(T("AlmScape is already running. Its icon is in the notification area of the taskbar.") + "\n\n"
+                + T("To start another version, choose Exit in the menu of that icon first."),
                 "AlmScape", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
