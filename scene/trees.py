@@ -331,7 +331,8 @@ def broadleaf(height, paint, seed, snowy):
         if pile.max() > 0.006:
             snow.tube(points + UP * (radii * 0.75 + pile * 0.45)[:, None], pile + 0.001, 6)
         if level >= 4 and not snowy:
-            leaves(green, points[1:].repeat(3 if level == 5 else 2, axis=0), 0.075, 0.055)
+            # Some twigs are full, others nearly bare, which lets the sky through between the clumps.
+            leaves(green, points[1:].repeat(rng.choice([0, 1, 3, 6]), axis=0), 0.052, 0.075)
         if level >= 5:
             return
         # Side branches, then the fork at the end.
@@ -662,7 +663,7 @@ def materials(kind, crown, snowy):
     for part, (dark, pale, own, dust) in PARTS.items():
         if part == "needle" and not snowy:
             # Without snow around them they would look black against the Sun.
-            dark, pale = ([2.7 * c for c in colour] for colour in (dark, pale))
+            dark, pale = ([k * c for k, c in zip((4.3, 3.3, 3.2), colour)] for colour in (dark, pale))
         m = Material(f"{part}-{kind}")
         normal, position = m.geometry.outputs["Normal"], m.geometry.outputs["Position"]
         split = m.node("ShaderNodeSeparateXYZ")
@@ -686,6 +687,13 @@ def materials(kind, crown, snowy):
                 around = m.vector("NORMALIZE", m.vector("MULTIPLY", position, (1, 1, 0)))
                 blend = m.vector("ADD", blend, m.vector("MULTIPLY", around, (0.95 - own,) * 3))
                 blend = m.vector("ADD", blend, (0, 0, 0.35 * (1 - own)))
+                if part == "leaf":
+                    # Every clump of leaves has a lit and a shady side.
+                    clumps = m.node("ShaderNodeTexNoise", noise_dimensions="3D")
+                    clumps.inputs["Scale"].default_value = 1.1
+                    m.tree.links.new(position, clumps.inputs["Vector"])
+                    lean = m.vector("SUBTRACT", clumps.outputs["Color"], (0.5, 0.5, 0.5))
+                    blend = m.vector("ADD", blend, m.vector("MULTIPLY", lean, (3.2,) * 3))
             elif part in TONE:
                 blend = m.vector("ADD", blend, (0, 0, 1 - own))
             if not snowy:

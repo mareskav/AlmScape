@@ -2,7 +2,7 @@ Third-party notices
 ===================
 
 The MIT licence of this repository covers the code. The mountain images in
-src/AlmScape/web/*-{normal,data,shadow}.webp, derived from elevation data, and the stars in
+src/AlmScape/web/*-{normal,data,shadow,relief}.webp, derived from elevation data, and the stars in
 src/AlmScape/web/stars.bin carry the terms below.
 
 Copernicus WorldDEM-30 (Copernicus DEM GLO-30)

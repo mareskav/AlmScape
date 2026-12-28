@@ -5,10 +5,11 @@
 Needs the Copernicus DEM GLO-30 tiles of the scenes as scene/data/N47_E010.tif and so on.
 The output is not a picture but what the wallpaper needs to light one itself:
 
-    <scene>-normal.webp  world normal (x east, y north, z up), of trees shortened by how dark they are
+    <scene>-normal.webp  world normal (x east, y north, z up), shorter on trees
     <scene>.json         its name and the camera
-    <scene>-data.webp    R distance (logarithmic), G material, B coverage
+    <scene>-data.webp    R distance (logarithmic), G material, B land: above the horizon the rest is sky, below it lake
     <scene>-shadow.webp  sunlight reaching the point in the morning (R), at noon (G), in the evening (B)
+    <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree, B how well snow stays
 
 With --preview the same images go to scene/out/ at quarter size, together with a lit preview.
 """
@@ -48,14 +49,14 @@ ROCKIER = {"hallstatt": 43.0}
 # Lakes seen from high above show more of their own colour, here by day, and mirror less: the fourth number is the
 # least share of the mirror image. The Oeschinensee is turquoise from glacier meal.
 WATER = {"oeschinensee": (0.04, 0.44, 0.46, 0.15), "hallstatt": (0.03, 0.20, 0.27, 0.2)}
-STEP = 25.0          # grid spacing in metres
+STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
 
 M_PER_LAT = 111_200.0
 FAR = 25_000.0
 
-# Sun azimuth and altitude of the three baked shadow maps.
-SUNS = [(105.0, 16.0), (180.0, 42.0), (255.0, 16.0)]
+# Sun azimuth and altitude of the three baked shadows.
+SUNS = [(105.0, 16.0), (180.0, 52.0), (255.0, 16.0)]
 
 rng = np.random.default_rng(7)
 
@@ -99,23 +100,44 @@ def tile_name(lat, lon):
     return f"N{lat:02d}_E{lon:03d}"
 
 
+def resample(grid, at, axis):
+    """Cubic interpolation along one axis; straight lines between the points would show as facets."""
+    at = np.clip(at, 1, grid.shape[axis] - 3)
+    i = at.astype(int)
+    shape = [1, 1]
+    shape[axis] = -1
+    f = (at - i).reshape(shape)
+    a, b, c, d = (np.take(grid, i + k, axis) for k in (-1, 0, 1, 2))
+    return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+
+
 def height_grid():
     xs = np.arange(X_RANGE[0], X_RANGE[1] + STEP, STEP)
     ys = np.arange(Y_RANGE[0], Y_RANGE[1] + STEP, STEP)
-    x, y = np.meshgrid(xs, ys)
-    lat = CAMERA_LAT + y / M_PER_LAT
-    lon = CAMERA_LON + x / M_PER_LON
-
-    lats = range(int(lat.min()), int(lat.max()) + 1)
-    lons = range(int(lon.min()), int(lon.max()) + 1)
+    lat, lon = CAMERA_LAT + ys / M_PER_LAT, CAMERA_LON + xs / M_PER_LON
+    lats, lons = (range(int(v.min()), int(v.max()) + 1) for v in (lat, lon))
     missing = [tile_name(a, o) for a in lats for o in lons if not (ROOT / "data" / f"{tile_name(a, o)}.tif").exists()]
     if missing:
         raise SystemExit(f"missing elevation tiles in scene/data: {', '.join(missing)}")
     rows = [[load_tile(ROOT / "data" / f"{tile_name(a, o)}.tif") for o in lons] for a in reversed(lats)]
-    dem = np.vstack([np.hstack(row) for row in rows])
+    dem = np.vstack([np.hstack(row) for row in rows]).astype(np.float64)
     per_degree = rows[0][0].shape[0]
-    z = bilinear(dem, (lats[-1] + 1 - lat) * per_degree - 0.5, (lon - lons[0]) * per_degree - 0.5)
-    return xs, ys, x, y, z.astype(np.float64)
+    z = resample(dem, (lats[-1] + 1 - lat) * per_degree - 0.5, 0)
+    z = resample(z, (lon - lons[0]) * per_degree - 0.5, 1)
+    x, y = np.meshgrid(xs, ys)
+    return x, y, z
+
+
+def blur(v, metres):
+    """Gaussian blur, by three box filters."""
+    n = max(round(metres / STEP), 1)
+    for axis in (0, 1):
+        for _ in range(3):
+            pad = [(n + 1, n) if a == axis else (0, 0) for a in (0, 1)]
+            total = np.cumsum(np.pad(v, pad, mode="edge"), axis=axis)
+            size = v.shape[axis]
+            v = (np.take(total, range(2 * n + 1, 2 * n + 1 + size), axis) - np.take(total, range(size), axis)) / (2 * n + 1)
+    return v
 
 
 def value_noise(x, y, scale, seed):
@@ -134,43 +156,112 @@ def smooth(a, b, v):
     return t * t * (3 - 2 * t)
 
 
-def classify(x, y, z):
-    """Rock, forest and water shares of every grid point; the rest is meadow."""
+def fractal(x, y, scale, octaves, seed):
+    """Noise in several sizes down from scale, 0..1."""
+    total = sum(0.55 ** i * value_noise(x + 37 * i, y - 53 * i, scale / 2.1 ** i, seed + i) for i in range(octaves))
+    return total / sum(0.55 ** i for i in range(octaves))
+
+
+def gullies(x, y, gx, gy, size, seed):
+    """Furrows of the given width that run down the slope, -1..1: waves across it around scattered points."""
+    steep = np.hypot(gx, gy) + 1e-6
+    ax, ay = -gy / steep, gx / steep
+    u, v = x / size, y / size
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    tables = np.random.default_rng(seed).random((2, 256, 256))
+    total, weight = 0.0, 1e-6
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            ox, oy = tables[:, (i + di) % 256, (j + dj) % 256]
+            dx, dy = u - i - di - ox, v - j - dj - oy
+            w = np.exp(-2.2 * (dx * dx + dy * dy))
+            total = total + w * np.cos(2 * math.pi * (dx * ax + dy * ay))
+            weight = weight + w
+    return total / weight
+
+
+def erode(x, y, z, water):
+    """The relief that the elevation data is too coarse for: sharp crests, gullies and ledges."""
+    dry = 1 - smooth(0.0, 0.25, blur(water, 60))
+    broad = blur(z, 40)
+    gy, gx = np.gradient(broad, STEP)
+    slope = np.hypot(gx, gy)
+    crag = blur(np.maximum(smooth(0.5, 1.0, slope), 0.75 * smooth(2000, 2500, z) * smooth(0.35, 0.75, slope)), 50)
+    # Right before the camera the big shapes would stand there like tents.
+    crag = crag * (0.15 + 0.85 * smooth(400, 2600, np.hypot(x, y)))
+    # The radar rounds the crests off.
+    z = z + (z - broad) * (0.25 + 1.0 * crag) * dry
+    ridged = 0.0
+    for i, scale in enumerate((310, 140, 66, 31)):
+        ridged = ridged + 0.56 ** i * (1 - np.abs(2 * value_noise(x + 0.6 * y, y - 0.6 * x, scale, 60 + i) - 1)) ** 2
+    z = z + 46 * (ridged - 0.7) * crag * dry
+    for i, size in enumerate((230, 115, 58, 30)):
+        gy, gx = np.gradient(z if i else broad, STEP)
+        steep = np.hypot(gx, gy)
+        furrow = gullies(x, y, gx, gy, size, 70 + i)
+        # Between them stand ribs with a sharp edge.
+        furrow = 0.5 * furrow - np.abs(furrow) + 0.4
+        # Uneven along their way, or the face would look like a curtain.
+        depth = size * (0.02 + 0.10 * crag) * (0.25 + 1.3 * value_noise(x, y, 1.7 * size, 90 + i))
+        z = z + depth * smooth(0.3, 1.0, steep) * furrow * dry
+    # Beds of harder rock make ledges, tilted a bit.
+    for thick, seed in ((52, 80), (21, 81)):
+        bed = (z + 0.10 * x - 0.06 * y + 110 * fractal(x, y, 420, 5, seed)) / thick
+        z = z + 0.09 * thick * np.sin(2 * math.pi * bed) * crag * smooth(0.5, 1.1, slope) * dry
+    return z
+
+
+def lakes(z):
+    """Lakes are perfectly level in the elevation data. A point is water when its whole neighbourhood is, after
+    which the shore is grown back."""
     gy, gx = np.gradient(z, STEP)
+    flat = np.hypot(gx, gy) < 0.004
+    core = blur(flat.astype(np.float64), 24) > 0.985
+    return smooth(0.3, 0.7, blur(((blur(core.astype(np.float64), 30) > 0.02) & flat).astype(np.float64), 10))
+
+
+def classify(x, y, z, broad, water):
+    """Rock and forest shares of every grid point, the rest is meadow; how well snow stays, and how open the sky is."""
+    gy, gx = np.gradient(z, STEP)
+    fine = np.degrees(np.arctan(np.hypot(gx, gy)))
+    gy, gx = np.gradient(broad, STEP)
     slope = np.degrees(np.arctan(np.hypot(gx, gy)))
-    wobble = value_noise(x, y, 180, 1) * 0.65 + value_noise(x, y, 45, 2) * 0.35
-    rock = np.maximum(smooth(ROCK_FROM, ROCK_FROM + 10, slope + (wobble - 0.5) * 14), smooth(1950, 2200, z + (wobble - 0.5) * 300))
-    treeline = smooth(1850, 1650, z + (wobble - 0.5) * 350)
-    clearing = value_noise(x, y, 420, 3) * 0.7 + value_noise(x, y, 110, 4) * 0.3
+    wobble = fractal(x, y, 220, 5, 1)
+    # Grass grows on every ledge that is level enough, and higher up only there.
+    steep = 0.55 * fine + 0.45 * slope + (wobble - 0.5) * 26
+    rock = np.maximum(smooth(ROCK_FROM - 1, ROCK_FROM + 9, steep), smooth(2050, 2500, z + (steep - 24) * 22))
+    treeline = smooth(1880, 1620, z + (fractal(x, y, 330, 5, 21) - 0.5) * 900)
+    # Woods keep to the steeper ground and leave the gentle one to the pastures.
+    clearing = fractal(x, y, 520, 6, 3) + 0.012 * np.clip(slope - 17, -10, 12)
+    clearing = clearing + 0.25 * smooth(1300, 500, np.hypot(x, y))      # the camera looks over a wood
     valley = smooth(1150, 900, z) * smooth(16, 7, slope)        # flat valley floor: fields
-    forest = treeline * (1 - rock) * smooth(0.30, 0.42, clearing) * (1 - valley * smooth(0.62, 0.45, clearing))
-    # Lakes are perfectly level in the elevation data. A point is water when its whole
-    # neighbourhood is, after which the shore is grown back.
-    flat = np.hypot(gx, gy) < 0.002
-    core = flat.copy()
-    for dr in range(-2, 3):
-        for dc in range(-2, 3):
-            core &= np.roll(flat, (dr, dc), (0, 1))
-    water = core.copy()
-    for dr in range(-3, 4):
-        for dc in range(-3, 4):
-            water |= np.roll(core, (dr, dc), (0, 1)) & flat
-    water = water.astype(np.float64)
-    return forest * (1 - water), rock * (1 - water), water
+    forest = treeline * (1 - rock) * smooth(0.37, 0.47, clearing) * (1 - valley * smooth(0.60, 0.48, clearing))
+    # Snow slides off steep faces and gathers in hollows.
+    hollow = np.clip((blur(z, 24) - z) / 5, -1, 1) + 0.6 * np.clip((blur(z, 70) - z) / 18, -1, 1)
+    hold = np.clip(0.5 + (47 - fine) / 42 + 0.22 * hollow + 0.5 * (fractal(x, y, 70, 3, 9) - 0.5), 0, 1)
+    return forest * (1 - smooth(0.02, 0.1, blur(water, 16))), rock, hold, sky_view(x, y, z)
 
 
-def sun_visibility(x, y, z, azimuth, altitude):
-    """1 where the sun is seen, 0 in the shadow of the terrain."""
-    dx, dy = math.sin(math.radians(azimuth)), math.cos(math.radians(azimuth))
-    rise = math.tan(math.radians(altitude))
-    lit = np.ones_like(z)
-    distance = 40.0
-    while distance < 9000:
-        other = bilinear(z, (y + dy * distance - Y_RANGE[0]) / STEP, (x + dx * distance - X_RANGE[0]) / STEP)
-        lit = np.minimum(lit, 1 - smooth(-10, 25, other - (z + rise * distance)))
-        distance *= 1.09
-        distance += 12
-    return lit
+def sky_view(x, y, z):
+    """How much of the sky a point sees past the mountains around it, 0..1; hills nearby are left to the renderer."""
+    every = 4
+    x, y, z = (v[::every, ::every] for v in (x, y, z))
+    hidden = 0.0
+    for k in range(12):
+        dx, dy = math.sin(k * math.pi / 6), math.cos(k * math.pi / 6)
+        rise = np.zeros_like(z)
+        for distance in np.geomspace(90, 5000, 14):
+            other = bilinear(z, (y + dy * distance - Y_RANGE[0]) / STEP / every, (x + dx * distance - X_RANGE[0]) / STEP / every)
+            rise = np.maximum(rise, (other - z) / distance)
+        hidden = hidden + rise * rise / (1 + rise * rise)
+    return 1 - hidden / 12
+
+
+def on_grid(v, like):
+    """Brings what was worked out on a coarser grid back to the full one."""
+    every = 4
+    row, col = np.indices(like.shape) / every
+    return bilinear(v, row, col)
 
 
 def make_image(name, rgb):
@@ -195,95 +286,89 @@ def new_mesh(name, vertices, faces, smooth_faces=True):
 
 
 def terrain(x, y, z):
+    """The ground as a mesh; it has millions of points, too many for lists."""
     ny, nx = z.shape
-    vertices = np.column_stack([x.ravel(), y.ravel(), z.ravel()]).tolist()
-    index = np.arange(nx * ny).reshape(ny, nx)
-    faces = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1).reshape(-1, 4).tolist()
-    obj = bpy.data.objects.new("terrain", new_mesh("terrain", vertices, faces))
+    index = np.arange(nx * ny, dtype=np.int32).reshape(ny, nx)
+    corners = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1).reshape(-1, 4)
+    mesh = bpy.data.meshes.new("terrain")
+    mesh.vertices.add(nx * ny)
+    mesh.vertices.foreach_set("co", np.stack([x, y, z], axis=-1).astype(np.float32).ravel())
+    mesh.loops.add(corners.size)
+    mesh.loops.foreach_set("vertex_index", corners.ravel())
+    mesh.polygons.add(len(corners))
+    mesh.polygons.foreach_set("loop_start", np.arange(0, corners.size, 4, dtype=np.int32))
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(corners), dtype=bool))
+    mesh.update(calc_edges=True)
+    obj = bpy.data.objects.new("terrain", mesh)
     bpy.context.collection.objects.link(obj)
     return obj
 
 
-def with_up(mesh):
-    """Notes for the materials how high in the tree each point is."""
-    up = mesh.attributes.new("up", "FLOAT", "POINT")
-    up.data.foreach_set("value", [min(max(v.co.z, 0.0), 1.0) for v in mesh.vertices])
-    return mesh
-
-
-def conifer(name, tiers, wide, ragged, bare):
-    """A spruce, fir or larch one unit tall: whorls of drooping branches. The lowest part of the trunk is bare."""
-    vertices, faces = [], []
-    sides = 14
-    lean = (random.uniform(-0.02, 0.02), random.uniform(-0.02, 0.02))
-    for tier in range(tiers):
-        t = tier / tiers
-        bottom = bare + (0.97 - bare) * t
-        radius = wide * (1 - t) ** 0.8 * random.uniform(0.85, 1.1) + 0.012
-        top = min(1.0, bottom + 1.9 * (1 - bare) / tiers + 0.02)
-        start = len(vertices)
+def conifer(name, whorls, wide, loose, bare):
+    """A spruce, fir or larch one unit tall: whorls of boughs, each a drooping spine with twigs to both sides.
+    The lowest part of the trunk is bare; loose: how irregular it is."""
+    vertices = [(0.011 * math.cos(a), 0.011 * math.sin(a), 0) for a in (0, 2.1, 4.2)] + [(0, 0, 1.0)]
+    faces = [(0, 1, 3), (1, 2, 3), (2, 0, 3)]
+    for whorl in range(whorls):
+        t = (whorl + random.uniform(0, 0.6)) / whorls
+        foot = bare + (0.985 - bare) * t
+        tier = wide * ((1 - t) ** 0.85 + 0.03) * random.uniform(1 - 0.6 * loose, 1.08)
+        count = 7 if t < 0.8 else 5
         turn = random.uniform(0, 2 * math.pi)
-        for side in range(sides):
-            angle = turn + 2 * math.pi * (side + random.uniform(-0.25, 0.25)) / sides
-            # Every other point lies between two branches.
-            r = radius * (random.uniform(1 - ragged, 1.12) if side % 2 else random.uniform(0.45, 0.7))
-            vertices.append((r * math.cos(angle) + lean[0] * bottom, r * math.sin(angle) + lean[1] * bottom,
-                             bottom - 0.25 * r + random.uniform(-0.01, 0.01)))
-        vertices.append((lean[0] * top, lean[1] * top, top))
-        faces += [(start + s, start + (s + 1) % sides, start + sides) for s in range(sides)]
-    return with_up(new_mesh(name, vertices, faces, smooth_faces=False))
+        for k in range(count):
+            angle = turn + 2 * math.pi * (k + random.uniform(-0.3, 0.3)) / count
+            length = tier * random.uniform(1 - loose, 1.1)
+            out, side = (math.cos(angle), math.sin(angle)), (-math.sin(angle), math.cos(angle))
+            # Young boughs at the top rise, old ones hang.
+            rise = (1.1 * t - 0.45 + random.uniform(-0.15, 0.15)) * length
+            spine = [(length * u, foot + rise * u - 0.18 * length * u * (1 - u)) for u in (0.12, 0.3, 0.48, 0.66, 0.84, 1.0)]
+            for i in range(5):
+                (r0, z0), (r1, z1) = spine[i], spine[i + 1]
+                reach = length * (0.40, 0.46, 0.40, 0.28, 0.15)[i]
+                for way in (-1, 1):
+                    far = reach * way * random.uniform(0.6, 1.15)
+                    ahead = r1 + abs(far) * random.uniform(0.25, 0.6)
+                    start = len(vertices)
+                    vertices += [(r0 * out[0], r0 * out[1], z0), (r1 * out[0], r1 * out[1], z1),
+                                 (ahead * out[0] + far * side[0], ahead * out[1] + far * side[1],
+                                  z1 - abs(far) * random.uniform(0.2, 0.6))]
+                    faces.append((start, start + 1, start + 2))
+    return new_mesh(name, vertices, faces, smooth_faces=False)
 
 
-def broadleaf(name, puffs, twigs=0):
-    """A beech or maple one unit tall: a trunk and a dome of overlapping clumps of leaves.
-
-    With twigs every clump is itself made of that many small ones; near the camera a plain clump looks like a boulder.
-    """
+def broadleaf(name, puffs, leaves=170):
+    """A beech or maple one unit tall: a trunk and a dome of overlapping clumps, each of so many sprays of leaves."""
     vertices = [(0.02 * math.cos(a), 0.02 * math.sin(a), h) for h in (0, 0.4) for a in (0, 2.1, 4.2)]
     faces = [(s, (s + 1) % 3, (s + 1) % 3 + 3, s + 3) for s in range(3)]
-    clumps = []
     for i in range(puffs):
         # The clumps sit on an egg, spread evenly by the golden angle.
         up = (i + 0.5) / puffs
-        around, out = i * 2.39996, 0.27 * math.sin(math.pi * up ** 0.8) ** 0.6
-        size = random.uniform(0.09, 0.15)
-        centre = (out * math.cos(around), out * math.sin(around), 0.24 + 0.64 * up)
-        if not twigs:
-            clumps.append((centre, size))
-        for _ in range(twigs):
-            way = [random.gauss(0, 1) for _ in range(3)]
-            reach = size * random.uniform(0.6, 1.15) / math.hypot(*way)
-            clumps.append(([c + w * reach for c, w in zip(centre, way)], random.uniform(0.014, 0.034)))
-    for centre, size in clumps:
-        start = len(vertices)
-        rings, sides = 4, 7
-        for ring in range(1, rings):
-            polar = math.pi * ring / rings
-            for side in range(sides):
-                angle = 2 * math.pi * (side + 0.5 * (ring % 2)) / sides
-                r = size * random.uniform(0.8, 1.2)
-                vertices.append((centre[0] + r * math.sin(polar) * math.cos(angle),
-                                 centre[1] + r * math.sin(polar) * math.sin(angle), centre[2] + 0.85 * r * math.cos(polar)))
-        vertices += [(centre[0], centre[1], centre[2] + size * 0.85), (centre[0], centre[1], centre[2] - size * 0.85)]
-        top, low = start + (rings - 1) * sides, start + (rings - 1) * sides + 1
-        for s in range(sides):
-            n = (s + 1) % sides
-            faces.append((top, start + s, start + n))
-            faces += [(start + r * sides + s, start + (r + 1) * sides + s, start + (r + 1) * sides + n, start + r * sides + n)
-                      for r in range(rings - 2)]
-            faces.append((low, start + (rings - 2) * sides + n, start + (rings - 2) * sides + s))
-    return with_up(new_mesh(name, vertices, faces, smooth_faces=False))
+        around, out = i * 2.39996 + random.uniform(-0.3, 0.3), 0.27 * math.sin(math.pi * up ** 0.8) ** 0.6 * random.uniform(0.75, 1.1)
+        size = random.uniform(0.08, 0.15)
+        centre = Vector((out * math.cos(around), out * math.sin(around), 0.24 + 0.64 * up))
+        for _ in range(leaves):
+            way = Vector([random.gauss(0, 1) for _ in range(3)]).normalized()
+            middle = centre + way * size * random.uniform(0.55, 1.1)
+            a = way.cross(Vector([random.gauss(0, 1) for _ in range(3)])).normalized()
+            b = (a.cross(way) + way * random.uniform(-0.6, 0.6)) * 0.7
+            spread = random.uniform(0.012, 0.024)
+            start = len(vertices)
+            vertices += [middle - a * spread, middle + b * spread, middle + a * spread, middle - b * spread]
+            faces.append((start, start + 1, start + 2, start + 3))
+    return new_mesh(name, vertices, faces, smooth_faces=False)
 
 
 def in_sight(x, y, z, camera):
     """1 at the grid points whose trees could be seen past the terrain before them, with some margin."""
+    every = 4
+    x, y, z = (v[::every, ::every] for v in (x, y, z))
     eye = camera.location
     best = np.full(z.shape, -1e9)
     away = np.hypot(x, y) + 1e-6
-    for part in 1 - np.geomspace(0.02, 0.985, 70):
-        ground = bilinear(z, (y * part - Y_RANGE[0]) / STEP, (x * part - X_RANGE[0]) / STEP)
+    for part in 1 - np.geomspace(0.01, 0.985, 90):
+        ground = bilinear(z, (y * part - Y_RANGE[0]) / STEP / every, (x * part - X_RANGE[0]) / STEP / every)
         best = np.maximum(best, (ground - eye.z) / (away * part))
-    return ((z + 45 - eye.z) / away > best).astype(np.float64)
+    return ((z + 60 - eye.z) / away > best).astype(np.float64)
 
 
 def scatter(name, mesh, points, tall, wide, tone):
@@ -324,11 +409,10 @@ def forest(x, y, z, share, camera, conifers, leafy):
     """Grows a closed forest where the ground is wooded and the camera can see it."""
     # The mixture: spruces and slimmer firs, larches higher up, beeches and maples lower down.
     kinds = {
-        "spruce": [conifer(f"spruce{i}", n, w, 0.25, 0.05) for i, (n, w) in enumerate(((13, 0.17), (15, 0.15), (11, 0.19), (14, 0.16)))],
-        "fir": [conifer(f"fir{i}", n, w, 0.2, 0.08) for i, (n, w) in enumerate(((16, 0.115), (14, 0.13)))],
-        "larch": [conifer(f"larch{i}", n, w, 0.45, 0.14) for i, (n, w) in enumerate(((10, 0.18), (9, 0.16)))],
+        "spruce": [conifer(f"spruce{i}", n, w, 0.3, 0.04) for i, (n, w) in enumerate(((30, 0.17), (34, 0.15), (27, 0.19), (32, 0.16)))],
+        "fir": [conifer(f"fir{i}", n, w, 0.25, 0.07) for i, (n, w) in enumerate(((34, 0.115), (30, 0.13)))],
+        "larch": [conifer(f"larch{i}", n, w, 0.5, 0.12) for i, (n, w) in enumerate(((22, 0.18), (20, 0.16)))],
         "broadleaf": [broadleaf(f"broadleaf{i}", n) for i, n in enumerate((26, 32, 22))],
-        "near broadleaf": [broadleaf(f"near-broadleaf{i}", n, 70) for i, n in enumerate((20, 26, 17))],
     }
     for kind, meshes in kinds.items():
         for mesh in meshes:
@@ -338,11 +422,10 @@ def forest(x, y, z, share, camera, conifers, leafy):
     forward = np.array([math.sin(heading), math.cos(heading)])
     right = np.array([forward[1], -forward[0]])
     half = math.tan(math.radians(FOV / 2)) * 1.08
-    seen = in_sight(x, y, z, camera)
+    seen = on_grid(in_sight(x, y, z, camera), z)
     chosen = []
     # As close together as crowns are; farther away, where one tree is a few pixels, somewhat fewer and larger.
-    # Near the camera every tree shows, so they get room to be told apart.
-    for near, far, spacing, larger in ((0, 900, 8.0, 1.0), (900, 2500, 5.2, 1.0), (2500, 5000, 6.5, 1.1),
+    for near, far, spacing, larger in ((0, 900, 6.5, 1.0), (900, 2500, 5.2, 1.0), (2500, 5000, 6.5, 1.1),
                                        (5000, 9500, 9.0, 1.3), (9500, 18000, 14.0, 1.6)):
         px, py = np.meshgrid(np.arange(X_RANGE[0], X_RANGE[1], spacing), np.arange(Y_RANGE[0], Y_RANGE[1], spacing))
         ahead = px * forward[0] + py * forward[1]
@@ -361,9 +444,8 @@ def forest(x, y, z, share, camera, conifers, leafy):
         # Small gaps where trees fell.
         closed *= 0.96 - 0.8 * smooth(0.76, 0.86, value_noise(px, py, 30, 13))
         keep = (rng.random(px.shape) < closed) & (bilinear(seen, row, col) > 0)
-        chosen.append(np.column_stack([px, py, bilinear(z, row, col), wooded, np.full(px.shape, larger),
-                                       np.full(px.shape, far <= 900)])[keep])
-    px, py, pz, wooded, larger, close = np.vstack(chosen).T
+        chosen.append(np.column_stack([px, py, bilinear(z, row, col), wooded, np.full(px.shape, larger)])[keep])
+    px, py, pz, wooded, larger = np.vstack(chosen).T
 
     # Stands of similar age, a few giants, and stunted trees on the edges and near the treeline.
     age = 0.65 * value_noise(px, py, 130, 14) + 0.35 * value_noise(px, py, 40, 15)
@@ -373,16 +455,16 @@ def forest(x, y, z, share, camera, conifers, leafy):
     luck = rng.random(px.shape)
     leaves = smooth(1350, 850, pz) * (0.06 + 0.75 * smooth(0.48, 0.66, stand))
     larches = smooth(1150, 1600, pz) * (0.08 + 0.6 * smooth(0.5, 0.68, stand))
-    kind = np.select([luck < leaves, luck < leaves + larches, rng.random(px.shape) < 0.25], [3 + close, 2, 1], 0)
+    kind = np.select([luck < leaves, luck < leaves + larches, rng.random(px.shape) < 0.25], [3, 2, 1], 0)
     for number, (name, meshes) in enumerate(kinds.items()):
         variant = rng.integers(len(meshes), size=px.shape)
         for i, mesh in enumerate(meshes):
             own = (kind == number) & (variant == i)
             if not own.any():
                 continue
-            height = tall[own] * (0.8 if "broadleaf" in name else 1.0)
+            height = tall[own] * (0.8 if name == "broadleaf" else 1.0)
             # Low trees are broader for their height, and those in the open too.
-            wide = height ** 0.75 * (2.1 + 0.5 * close[own]) * rng.uniform(0.85, 1.15, own.sum())
+            wide = height ** 0.75 * 2.2 * rng.uniform(0.85, 1.15, own.sum())
             scatter(f"{name}{i}", mesh, np.column_stack([px, py, pz - 0.6])[own], height, wide,
                     rng.random(own.sum()) * 0.6 + age[own] * 0.4)
         print(f"{name}: {(kind == number).sum()}")
@@ -429,6 +511,12 @@ class Material:
         node = self.node("ShaderNodeAttribute", attribute_name=name, attribute_type=kind)
         return node.outputs["Fac"]
 
+    def noise(self, vector, scale, detail, roughness):
+        node = self.node("ShaderNodeTexNoise", noise_dimensions="3D")
+        for name, value in (("Vector", vector), ("Scale", scale), ("Detail", detail), ("Roughness", roughness)):
+            self.feed(node.inputs[name], value)
+        return node.outputs["Fac"]
+
     def ground(self, image):
         """Samples a ground plane image at the shaded point."""
         shifted = self.vector("SUBTRACT", self.geometry.outputs["Position"], (X_RANGE[0] - STEP / 2, Y_RANGE[0] - STEP / 2, 0))
@@ -449,53 +537,98 @@ class Material:
         self.tree.links.new(combine.outputs[0], self.emission.inputs["Color"])
 
 
-def materials(kind, rock_image, shadow_image):
-    """The materials of one of the three passes: of the terrain, the conifers and the trees that lose their leaves."""
+def cracks(m, position):
+    """0 along the joints of the rock, up to 1 between them; they are stretched along the fall of the face."""
+    ridge = m.noise(m.vector("MULTIPLY", position, (1, 1, 0.45)), 1 / 38, 6, 0.6)
+    return m.math("MINIMUM", m.math("MULTIPLY", m.math("ABSOLUTE", m.math("SUBTRACT", ridge, 0.5)), 7), 1)
+
+
+def materials(kind, classes, lie):
+    """The materials of one of the four passes: of the terrain, the conifers and the trees that lose their leaves."""
     ground, conifers, leafy = (Material(f"{name}-{kind}") for name in ("ground", "conifers", "leafy"))
     for m, is_tree in ((ground, False), (conifers, True), (leafy, True)):
+        position = m.geometry.outputs["Position"]
+        if not is_tree:
+            rock, wood, water = list(m.ground(classes))[:3]
         if kind == "normal":
             normal = m.geometry.outputs["Normal"]
             if not is_tree:
-                # Detail finer than the elevation data: gullies and ledges, strongest on rock.
-                position = m.vector("MULTIPLY", m.geometry.outputs["Position"], (1, 1, 0.45))
-                noise = m.node("ShaderNodeTexNoise", noise_dimensions="3D")
-                noise.inputs["Scale"].default_value = 1 / 110
-                noise.inputs["Detail"].default_value = 7
-                noise.inputs["Roughness"].default_value = 0.62
-                m.tree.links.new(position, noise.inputs["Vector"])
+                # What is finer than the grid.
                 bump = m.node("ShaderNodeBump")
-                bump.inputs["Distance"].default_value = 55
-                m.feed(bump.inputs["Strength"], m.math("ADD", 0.15, m.math("MULTIPLY", m.ground(rock_image)[0], 0.75)))
-                m.tree.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+                bump.inputs["Distance"].default_value = 30
+                m.feed(bump.inputs["Strength"], m.math("MULTIPLY", m.math("SUBTRACT", 1, water), m.math("ADD", 0.05, m.math("MULTIPLY", rock, 0.95))))
+                m.feed(bump.inputs["Height"], m.math("ADD", m.noise(position, 1 / 30, 7, 0.72), m.math("MULTIPLY", cracks(m, position), 0.55)))
                 normal = bump.outputs["Normal"]
             else:
-                # The normal of a tree is shorter the darker it is there: low between its neighbours, and by its own tone.
-                # It is never as long as that of the ground, so that a shore, half meadow and half water, is no tree.
-                tone = m.math("ADD", m.math("MULTIPLY", m.attribute("up", "GEOMETRY"), 0.65),
-                              m.math("MULTIPLY", m.attribute("tone", "INSTANCER"), 0.35))
-                length = m.math("ADD", 0.3, m.math("MULTIPLY", tone, 0.5))
-                same = m.node("ShaderNodeCombineXYZ")
-                for socket in same.inputs:
-                    m.feed(socket, length)
-                normal = m.vector("MULTIPLY", normal, same.outputs[0])
+                # Mostly the one of the whole crown, as light spreads among the leaves. It is shorter than that of
+                # the ground, which tells them apart.
+                around = m.vector("MULTIPLY", m.node("ShaderNodeTexCoord").outputs["Object"], (4, 4, 0.5))
+                turned = m.node("ShaderNodeVectorTransform", vector_type="NORMAL", convert_from="OBJECT", convert_to="WORLD")
+                m.feed(turned.inputs[0], around)
+                normal = m.vector("ADD", m.vector("MULTIPLY", normal, (0.45, 0.45, 0.45)), m.vector("NORMALIZE", turned.outputs[0]))
+                normal = m.vector("MULTIPLY", m.vector("NORMALIZE", m.vector("ADD", normal, (0, 0, 0.15))), (0.6, 0.6, 0.6))
             m.emit(m.vector("ADD", m.vector("MULTIPLY", normal, (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
         elif kind == "data":
             camera = m.node("ShaderNodeCameraData")
             depth = m.math("DIVIDE", m.math("LOGARITHM", m.math("MAXIMUM", m.math("DIVIDE", camera.outputs["View Distance"], 10), 1), math.e),
                            math.log(FAR / 10))
-            # Material: 0 rock, 0.2 meadow, 0.4 forest floor, 0.58 conifer, 0.64 tree that loses its leaves, 1 water.
+            # Material: 0 rock, 0.2 meadow, 0.4 forest floor, 0.58 conifer, 0.64 tree that loses its leaves.
             if is_tree:
-                material = 0.58 if m is conifers else 0.64
+                m.emit(depth, 0.58 if m is conifers else 0.64, 1.0)
             else:
-                channels = m.ground(rock_image)
-                rock, wood, water = channels[0], channels[1], channels[2]
-                open_ground = m.math("MULTIPLY", m.math("SUBTRACT", 1, m.math("ADD", rock, water)), 0.2)
-                material = m.math("ADD", m.math("ADD", open_ground, m.math("MULTIPLY", wood, 0.2)), water)
-            m.emit(depth, material, 1.0)
+                land = m.math("SUBTRACT", 1, water)
+                material = m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", 1, rock), 0.2), m.math("MULTIPLY", wood, 0.2))
+                m.emit(depth, m.math("MULTIPLY", material, land), land)
+        elif kind == "relief":
+            near = m.node("ShaderNodeAmbientOcclusion", samples=6)
+            near.inputs["Distance"].default_value = 18 if is_tree else 60
+            if is_tree:
+                tone = m.math("ADD", m.math("MULTIPLY", m.attribute("tone", "INSTANCER"), 0.7), 0.15)
+                m.emit(near.outputs["AO"], tone, 1.0)
+            else:
+                hold, sky = list(m.ground(lie))[:2]
+                # Rock lies in beds, which weather to different greys; grass is only patchy.
+                beds = m.noise(m.vector("MULTIPLY", position, (0.12, 0.12, 1.6)), 1 / 45, 5, 0.6)
+                grain = m.noise(position, 1 / 70, 9, 0.68)
+                share = m.math("MULTIPLY", rock, 0.35)
+                tone = m.math("ADD", m.math("MULTIPLY", beds, share), m.math("MULTIPLY", grain, m.math("SUBTRACT", 1, share)))
+                # Noise stays close to a half, so spread it out.
+                tone = m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", tone, 0.5), 2.6), 0.5)
+                split = m.math("SUBTRACT", 1, cracks(m, position))
+                tone = m.math("SUBTRACT", tone, m.math("MULTIPLY", m.math("MULTIPLY", split, split), m.math("MULTIPLY", rock, 0.35)))
+                hold = m.math("ADD", hold, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(position, 1 / 16, 5, 0.65), 0.5), 0.7))
+                m.emit(m.math("MULTIPLY", near.outputs["AO"], sky), tone, hold)
         else:
-            channels = m.ground(shadow_image)
-            m.emit(channels[0], channels[1], channels[2])
+            # Each of the three Suns has its own colour and a surface that faces it, so that only shadows are left.
+            surface = None
+            for channel, sun in enumerate(SUNS):
+                facing = m.node("ShaderNodeBsdfDiffuse")
+                facing.inputs["Color"].default_value = [float(c == channel) for c in range(3)] + [1]
+                facing.inputs["Normal"].default_value = toward(sun)
+                if surface:
+                    both = m.node("ShaderNodeAddShader")
+                    m.tree.links.new(surface, both.inputs[0])
+                    m.tree.links.new(facing.outputs[0], both.inputs[1])
+                    facing = both
+                surface = facing.outputs[0]
+            m.tree.links.new(surface, m.output.inputs["Surface"])
     return ground.material, conifers.material, leafy.material
+
+
+def toward(sun):
+    azimuth, altitude = map(math.radians, sun)
+    return Vector((math.sin(azimuth) * math.cos(altitude), math.cos(azimuth) * math.cos(altitude), math.sin(altitude)))
+
+
+def suns():
+    for channel, sun in enumerate(SUNS):
+        light = bpy.data.lights.new(f"sun{channel}", "SUN")
+        light.energy = math.pi
+        light.angle = math.radians(1.2)
+        light.color = [float(c == channel) for c in range(3)]
+        obj = bpy.data.objects.new(light.name, light)
+        obj.rotation_euler = toward(sun).to_track_quat("Z", "Y").to_euler()
+        bpy.context.collection.objects.link(obj)
 
 
 def camera_object(z):
@@ -517,7 +650,6 @@ def camera_object(z):
 def render_settings():
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 8 if PREVIEW else 24
     scene.cycles.use_denoising = False
     scene.cycles.use_adaptive_sampling = False
     scene.cycles.max_bounces = 0
@@ -545,17 +677,20 @@ def read_render(path):
 
 def preview(name, paths):
     """Lights the passes roughly like the wallpaper does, to judge the composition."""
-    normal, data, shadow = (read_render(paths[k]) for k in ("normal", "data", "shadow"))
-    coverage = data[:, :, 2]
+    normal, data, shadow, relief = (read_render(paths[k]) for k in ("normal", "data", "shadow", "relief"))
+    below = np.arange(data.shape[0])[:, None] < HORIZON * data.shape[0]
+    coverage = np.where(below, 1.0, data[:, :, 2])
+    water = np.where(below, 1 - data[:, :, 2], 0.0)
     safe = np.maximum(coverage, 1e-3)[:, :, None]
-    normal, data, shadow = normal / safe * 2 - 1, data / safe, shadow / safe
+    normal, data, shadow, relief = normal / safe * 2 - 1, data / safe, shadow / safe, relief / safe
+    data[:, :, 1] = data[:, :, 1] * (1 - water) + water
     depth, material = data[:, :, 0], data[:, :, 1]
     colours = np.array([[0.42, 0.42, 0.45], [0.24, 0.38, 0.12], [0.07, 0.14, 0.07], [0.05, 0.12, 0.07], [0.05, 0.3, 0.35]])
     albedo = np.stack([np.interp(material, [0, 0.2, 0.4, 0.6, 1], colours[:, i]) for i in range(3)], axis=-1)
     azimuth, altitude = map(math.radians, (135, 30))
     sun = np.array([math.sin(azimuth) * math.cos(altitude), math.cos(azimuth) * math.cos(altitude), math.sin(altitude)])
     direct = np.clip(normal @ sun, 0, 1) * (shadow[:, :, 0] + shadow[:, :, 1]) / 2
-    lit = albedo * (0.45 + 1.1 * direct)[:, :, None]
+    lit = albedo * ((0.45 * relief[:, :, 0] + 1.1 * direct) * (0.6 + 0.8 * relief[:, :, 1]))[:, :, None]
     distance = 10 * np.exp(depth * math.log(FAR / 10))
     haze = (1 - np.exp(-distance / 22000))[:, :, None]
     lit = lit * (1 - haze) + np.array([0.62, 0.75, 0.90]) * haze
@@ -572,13 +707,16 @@ def build(name):
     place(name)
     random.seed(7)
     OUT.mkdir(parents=True, exist_ok=True)
-    xs, ys, x, y, z = height_grid()
-    forest_share, rock, water = classify(x, y, z)
-    shadows = np.stack([sun_visibility(x, y, z, *sun) for sun in SUNS], axis=-1)
-    rock_image = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
-    shadow_image = make_image("shadows", shadows)
+    x, y, z = height_grid()
+    water = lakes(z)
+    broad = blur(z, 25)
+    z = erode(x, y, z, water)
+    forest_share, rock, hold, sky = classify(x, y, z, broad, water)
+    classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
+    lie = make_image("lie", np.stack([hold, on_grid(sky, z), water], axis=-1))
 
-    passes = {kind: materials(kind, rock_image, shadow_image) for kind in ("normal", "data", "shadow")}
+    passes = {kind: materials(kind, classes, lie) for kind in ("normal", "data", "shadow", "relief")}
+    suns()
     camera = camera_object(z)
     ground = terrain(x, y, z)
     ground.data.materials.append(passes["data"][0])
@@ -597,7 +735,10 @@ def build(name):
         paths[kind] = OUT / f"{name}-{kind}.{'png' if PREVIEW else 'webp'}"
         bpy.context.scene.render.filepath = str(paths[kind])
         # Distance and material must stay exact (100 is lossless); the others may be a little off.
-        bpy.context.scene.render.image_settings.quality = 100 if kind == "data" else 92
+        bpy.context.scene.render.image_settings.quality = {"data": 100, "normal": 80}.get(kind, 72)
+        # Every sample tries only one of the three Suns.
+        # Fewer different values along the edges make the lossless picture much smaller.
+        bpy.context.scene.cycles.samples = 8 if PREVIEW else {"shadow": 72, "data": 12}.get(kind, 32)
         bpy.ops.render.render(write_still=True)
     if PREVIEW:
         preview(name, paths)

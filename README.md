@@ -75,6 +75,10 @@ node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs t
 `scene/data/N47_E010.tif` and so on; it lists the tiles it is missing. The results are committed, so
 building the app needs neither Blender nor the data.
 
+The elevation data has a point every 30 m, so the script adds what is finer: gullies, ledges and cracks in the
+rock and every single tree of the forests, all from rules. The summits, valleys and lakes are the real ones, the
+detail on them is made up. A view takes from 4 to 10 minutes to render.
+
 ```powershell
 & "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" --background --factory-startup --python scene/build.py -- --preview eibsee
 ```
