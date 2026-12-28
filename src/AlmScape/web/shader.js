@@ -5,7 +5,12 @@ void main() {
   gl_Position = vec4(p, 0.0, 1.0);
 }`;
 
-export const fragment = `#version 300 es
+// The sky is squeezed to show more of it than the lens would: 220 degrees across, centred on the view.
+export const ACROSS = 220;            // degrees over the width of the screen
+export const HIGH = 65 / 0.55;        // degrees over the height of the screen
+
+// What the scenery and the stars share.
+const common = `#version 300 es
 precision highp float;
 
 uniform vec2 uSize;
@@ -18,6 +23,9 @@ uniform float uSunAz;
 uniform float uMoonAlt;
 uniform float uMoonAz;
 uniform float uMoonLit;   // 0..1
+uniform float uStars;     // 1 when there is a catalogue of real stars
+uniform mat3 uStarMatrix; // equatorial J2000 to east, north, up
+uniform mat3 uGalactic;   // east, north, up to galactic
 
 // Weather, see weather.js. Amounts are 0..1.
 uniform float uCloud;
@@ -48,7 +56,6 @@ uniform sampler2D uShadow;
 uniform float uTanHalf;   // tangent of half the horizontal field of view
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
 uniform float uCameraZ;   // metres above sea level
-out vec4 color;
 
 const float PICTURE = 1.6;    // width / height of the pictures
 const float FAR = 25000.0;
@@ -79,14 +86,40 @@ float fbm(vec2 p) {
   return v;
 }
 
-vec3 direction(float altitude, float azimuth) {
-  float a = radians(altitude), z = radians(azimuth);
-  return vec3(sin(z) * cos(a), cos(z) * cos(a), sin(a));   // east, north, up
-}
-
 // How much the sky is closed.
 float overcast() {
   return smoothstep(0.55, 0.95, uCloud);
+}
+
+// Drifting clouds, more and lower the more of the sky they cover. x: coverage, y: shape; q is the place in the noise.
+vec2 clouds(vec2 uv, out vec2 q) {
+  float lift = 0.55 / (0.22 + max(uv.y - uHorizon, 0.0));
+  q = vec2((uv.x - 0.5) * uSize.x / uSize.y * (0.7 + 0.4 * lift) - uDrift, lift * 5.5);
+  q += 0.35 * fbm(q * 1.7 + 9.0);
+  float shape = fbm(q);
+  float from = mix(0.72, 0.24, uCloud);
+  float cloud = smoothstep(from, from + 0.3, shape);
+  return vec2(cloud * smoothstep(mix(0.45, 0.2, uCloud), 0.7, uv.y) * smoothstep(0.0, 0.15, uCloud), shape);
+}
+
+// The faintest stars the eye makes out against twilight and moonlight, as a magnitude.
+float faintest() {
+  return min(6.8, -0.62 * uSunAlt - 2.2) - 2.0 * uMoonLit * smoothstep(-2.0, 15.0, uMoonAlt);
+}
+
+// The pictures cover the screen, anchored at the bottom: wide screens lose sky, narrow ones the sides.
+vec2 pictureScale() {
+  float ratio = uSize.x / uSize.y / PICTURE;
+  return ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0);
+}
+`;
+
+export const fragment = `${common}
+out vec4 color;
+
+vec3 direction(float altitude, float azimuth) {
+  float a = radians(altitude), z = radians(azimuth);
+  return vec3(sin(z) * cos(a), cos(z) * cos(a), sin(a));   // east, north, up
 }
 
 vec3 greyColor(float day) {
@@ -107,6 +140,23 @@ vec3 horizonColor(float day, float dusk) {
   return mix(horizon, greyColor(day) * 1.1, max(overcast(), uFog));
 }
 
+// The band of the Milky Way where it really is; its clouds and dark lanes are made up.
+float milkyWay(vec2 uv) {
+  float altitude = (uv.y - uHorizon) * float(${HIGH});
+  vec3 g = uGalactic * direction(altitude, uHeading + (uv.x - 0.5) * float(${ACROSS}));
+  float longitude = atan(g.y, g.x);
+  float centre = 0.5 + 0.5 * cos(longitude);
+  // Longitude jumps at the far side, where the noise fades out.
+  float clumps = mix(0.5, fbm(vec2(longitude * 7.0, g.z * 16.0) + 40.0), smoothstep(0.0, 0.1, centre));
+  float width = 0.10 + 0.10 * pow(centre, 8.0);
+  float cygnus = (longitude - 1.3) / 0.35;
+  float band = exp(-g.z * g.z / (width * width)) * (0.25 + 0.75 * centre * centre + 0.35 * exp(-cygnus * cygnus));
+  // The dark lane from Cygnus to the centre.
+  float lane = (g.z - 0.02 - 0.12 * (clumps - 0.5)) / 0.035;
+  band *= 1.0 - 0.6 * exp(-lane * lane) * smoothstep(0.35, 0.7, centre);
+  return band * (0.35 + 1.5 * clumps * clumps) * smoothstep(0.0, 25.0, altitude);
+}
+
 vec3 skyAt(vec2 uv, float day, float dusk) {
   float aspect = uSize.x / uSize.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
@@ -114,16 +164,22 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   vec3 zenith = mix(vec3(0.020, 0.038, 0.095), vec3(0.16, 0.39, 0.74), day);
   vec3 sky = mix(horizonColor(day, dusk), zenith, pow(clamp((uv.y - 0.3) / 0.7, 0.0, 1.0), 0.6));
 
-  // Stars.
-  vec2 grid = p * 150.0;
-  vec2 cell = floor(grid);
-  float magnitude = pow(hash(cell + 11.0), 7.0);
-  vec2 at = 0.25 + 0.5 * vec2(hash(cell + 23.0), hash(cell + 37.0));
-  float pixel = 150.0 / uSize.y;
-  float star = step(0.88, hash(cell)) * (0.22 + 1.2 * magnitude) * exp(-pow(length(fract(grid) - at) / (pixel * (0.75 + 0.7 * magnitude)), 2.0));
-  float twinkle = 0.65 + 0.35 * sin(uTime * 2.0 + hash(floor(grid) + 5.0) * 40.0);
-  sky += star * twinkle * smoothstep(-4.0, -12.0, uSunAlt) * smoothstep(0.25, 0.55, uv.y)
-    * (1.0 - smoothstep(0.2, 0.8, uCloud));
+  if (uStars > 0.0) {
+    // The stars themselves are drawn afterwards, see starVertex.
+    float dark = smoothstep(4.2, 6.6, faintest());
+    if (dark > 0.0) sky += vec3(0.082, 0.088, 0.110) * dark * milkyWay(uv);
+  } else if (uSunAlt < -4.0) {
+    // Without the catalogue: stars at random.
+    vec2 grid = p * 150.0;
+    vec2 cell = floor(grid);
+    float magnitude = pow(hash(cell + 11.0), 7.0);
+    vec2 at = 0.25 + 0.5 * vec2(hash(cell + 23.0), hash(cell + 37.0));
+    float pixel = 150.0 / uSize.y;
+    float star = step(0.88, hash(cell)) * (0.22 + 1.2 * magnitude) * exp(-pow(length(fract(grid) - at) / (pixel * (0.75 + 0.7 * magnitude)), 2.0));
+    float twinkle = 0.65 + 0.35 * sin(uTime * 2.0 + hash(floor(grid) + 5.0) * 40.0);
+    sky += star * twinkle * smoothstep(-4.0, -12.0, uSunAlt) * smoothstep(0.25, 0.55, uv.y)
+      * (1.0 - smoothstep(0.2, 0.8, uCloud));
+  }
 
   // Sun and its glow.
   vec2 sun = vec2(uSun.x * aspect, uSun.y);
@@ -149,15 +205,11 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   }
   sky += vec3(0.35, 0.42, 0.55) * moonUp * uMoonLit * (1.0 - day) * 0.18 * exp(-distance(p, moon) * 9.0);
 
-  // Drifting clouds, more and lower the more of the sky they cover, then a closed grey layer.
-  float lift = 0.55 / (0.22 + max(uv.y - uHorizon, 0.0));
-  vec2 q = vec2((uv.x - 0.5) * aspect * (0.7 + 0.4 * lift) - uDrift, lift * 5.5);
-  q += 0.35 * fbm(q * 1.7 + 9.0);
-  float shape = fbm(q);
+  // Clouds, then a closed grey layer.
+  vec2 q;
+  vec2 found = clouds(uv, q);
+  float cloud = found.x, shape = found.y;
   float thick = fbm(q + vec2(normalize(sun - p + 1e-4).x, -normalize(sun - p + 1e-4).y) * 0.16);
-  float from = mix(0.72, 0.24, uCloud);
-  float cloud = smoothstep(from, from + 0.3, shape);
-  cloud *= smoothstep(mix(0.45, 0.2, uCloud), 0.7, uv.y) * smoothstep(0.0, 0.15, uCloud);
   vec3 cloudColor = mix(vec3(0.07, 0.085, 0.13), vec3(0.97, 0.97, 0.99), day);
   cloudColor = mix(cloudColor, vec3(1.0, 0.60, 0.42), dusk * 0.7);
   float shade = clamp(0.5 + (shape - thick) * 5.0, 0.0, 1.0);
@@ -169,12 +221,6 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   sky = mix(sky, greyColor(day) * (0.75 + 0.5 * shape), overcast() * 0.95);
   sky = mix(sky, horizonColor(day, dusk), uFog * (1.0 - 0.5 * smoothstep(0.4, 1.0, uv.y)));
   return sky + lightning() * vec3(0.45, 0.50, 0.65) * (0.3 + shape);
-}
-
-// The pictures cover the screen, anchored at the bottom: wide screens lose sky, narrow ones the sides.
-vec2 pictureScale() {
-  float ratio = uSize.x / uSize.y / PICTURE;
-  return ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0);
 }
 
 // The view ray through a point of the pictures: x right, y ahead, z up.
@@ -453,4 +499,82 @@ void main() {
   col = min(col, 0.70) + 0.30 * (1.0 - exp(-over / 0.42));
   col += (hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 91.0) - 1.0) / 255.0;
   color = vec4(col, 1.0);
+}`;
+
+// The stars of the catalogue as points added to the finished picture, so that they cost next to nothing.
+// Instance 0 is the sky, instance 1 its mirror image in the water.
+export const starVertex = `${common}
+layout(location = 0) in vec3 star;    // equatorial J2000
+layout(location = 1) in vec2 look;    // magnitude and B-V colour, see scene/stars.py
+out vec3 light;
+out vec2 at;                          // of the point on the pictures
+flat out float radius;                // of the point and of the core of the star, in pixels
+flat out float core;
+flat out float glare;
+flat out float mirrored;
+
+void main() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // nowhere, unless the star turns out to be visible
+  gl_PointSize = 1.0;
+  vec3 d = uStarMatrix * star;
+  if (d.z < 0.0) return;
+  vec2 uv = vec2((mod(degrees(atan(d.x, d.y)) - uHeading + 540.0, 360.0) - 180.0) / float(${ACROSS}) + 0.5,
+    uHorizon + degrees(asin(min(d.z, 1.0))) / float(${HIGH}));
+  if (abs(uv.x - 0.5) > 0.5 || uv.y > 1.0) return;
+
+  // The longer way through the air near the horizon takes light and makes the stars flicker.
+  float air = 1.0 / (d.z + 0.025 * exp(-11.0 * d.z));
+  float magnitude = look.x / 30.0 - 2.0 + 0.2 * (air - 1.0);
+  float seen = smoothstep(-0.3, 1.2, faintest() - magnitude);
+  vec2 q;
+  seen *= (1.0 - clouds(uv, q).x * mix(0.8, 0.95, uCloud)) * (1.0 - overcast())
+    * (1.0 - uFog * (1.0 - 0.5 * smoothstep(0.4, 1.0, uv.y))) * (1.0 - max(max(uRain, uSnow), uStorm));
+  if (seen < 0.01) return;
+
+  vec2 scale = pictureScale();
+  at = vec2(0.5 + (uv.x - 0.5) * scale.x, uv.y * scale.y);
+  if (textureLod(uData, at, 0.0).b > 0.95) return;
+  vec2 fromMoon = (uv - uMoon) * vec2(uSize.x / uSize.y, 1.0);
+  if (uMoonAlt > -2.0 && length(fromMoon) < 0.019) return;
+
+  mirrored = float(gl_InstanceID);
+  if (gl_InstanceID == 1) at.y = 2.0 * uHorizon - at.y;
+  gl_Position = vec4((vec2(uv.x, at.y / scale.y)) * 2.0 - 1.0, 0.0, 1.0);
+
+  float phase = hash(vec2(gl_VertexID, 5.0)) * 40.0;
+  float flicker = min(0.05 + 0.05 * air, 0.4) * (0.6 * sin(uTime * 6.1 + phase) + 0.4 * sin(uTime * 9.7 + phase * 1.7));
+  // A screen cannot show the range of the real brightnesses, so it is compressed and bright stars grow.
+  float strength = 1.3 * pow(10.0, -0.17 * (magnitude - 1.0));
+  float bv = look.y / 100.0 - 0.4;
+  vec3 tint = bv < 0.4 ? mix(vec3(0.66, 0.78, 1.0), vec3(1.0, 0.98, 0.95), (bv + 0.3) / 0.7)
+    : mix(vec3(1.0, 0.98, 0.95), vec3(1.0, 0.68, 0.40), min((bv - 0.4) / 1.3, 1.0));
+  light = tint * strength * seen * (1.0 + flicker) * mix(1.0, 0.45, mirrored);
+  core = max(uSize.y / 900.0, 0.8) * (0.72 + 0.20 * max(2.5 - magnitude, 0.0));
+  glare = 0.10 * smoothstep(2.5, 0.0, magnitude);
+  radius = ceil(core * (glare > 0.0 ? 8.0 : 3.5));
+  gl_PointSize = 2.0 * radius;
+}`;
+
+export const starFragment = `${common}
+in vec3 light;
+in vec2 at;
+flat in float radius;
+flat in float core;
+flat in float glare;
+flat in float mirrored;
+out vec4 color;
+
+void main() {
+  vec2 p = (gl_PointCoord - 0.5) * 2.0 * radius;
+  vec2 t = at + vec2(p.x, -p.y) / uSize * pictureScale();
+  vec3 data = textureLod(uData, t, 0.0).rgb;
+  float free = 1.0 - data.b;
+  if (mirrored > 0.0) {
+    free = data.b > 0.5 ? smoothstep(0.72, 0.95, data.g / data.b) : 0.0;
+    p.x += 2.0 * (noise(vec2(t.x * 260.0 + uTime * 0.5, t.y * 900.0)) - 0.5) * core;
+    p.y *= 0.5;   // ripples draw reflections out
+  }
+  float r = length(p) / core;
+  float shape = exp(-0.5 * r * r) + glare * max(exp(-r * 0.7) - 0.004, 0.0);
+  color = vec4(light * shape * free, 0.0);
 }`;

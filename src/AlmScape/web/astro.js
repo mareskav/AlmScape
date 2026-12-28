@@ -36,6 +36,40 @@ function horizontal({ ra, dec }, d, latitude, longitude) {
   return { altitude: altitude / RAD, azimuth: (azimuth / RAD + 540) % 360 };
 }
 
+const product = (a, b) => a.map(row => b[0].map((_, column) => row.reduce((sum, value, i) => sum + value * b[i][column], 0)));
+
+// Rows of matrices for unit vectors to the stars, equatorial J2000: x to the equinox, z to the pole.
+
+/** Turns J2000 coordinates to those of the date, about half a degree for our time (IAU 1976, linear part). */
+export function precession(d) {
+  const [zeta, z, theta] = [2306.2181, 2306.2181, 2004.3109].map(rate => (rate * d / 36525 / 3600) * RAD);
+  const turn = angle => [[Math.cos(angle), -Math.sin(angle), 0], [Math.sin(angle), Math.cos(angle), 0], [0, 0, 1]];
+  const tilt = [[Math.cos(theta), 0, -Math.sin(theta)], [0, 1, 0], [Math.sin(theta), 0, Math.cos(theta)]];
+  return product(turn(z), product(tilt, turn(zeta)));
+}
+
+/** From equatorial coordinates of the date to east, north and up. */
+export function horizon(d, latitude, longitude) {
+  const sidereal = (280.46061837 + 360.98564736629 * d + longitude) * RAD;
+  const [s, c, sinPhi, cosPhi] = [Math.sin(sidereal), Math.cos(sidereal), Math.sin(latitude * RAD), Math.cos(latitude * RAD)];
+  return [[-s, c, 0], [-sinPhi * c, -sinPhi * s, cosPhi], [cosPhi * c, cosPhi * s, sinPhi]];
+}
+
+export function starMatrix(date, latitude, longitude) {
+  const d = daysSinceJ2000(date);
+  return product(horizon(d, latitude, longitude), precession(d));
+}
+
+// J2000 to galactic coordinates: x to the centre of the Milky Way, z to its north pole.
+const GALACTIC = [
+  [-0.0548755604, -0.8734370902, -0.4838350155],
+  [0.4941094279, -0.4448296300, 0.7469822445],
+  [-0.8676661490, -0.1980763734, 0.4559837762],
+];
+
+/** From east, north and up to galactic coordinates. The inverse of a rotation is its transpose. */
+export const galacticMatrix = stars => product(GALACTIC, stars[0].map((_, i) => stars.map(row => row[i])));
+
 export function sunPosition(date, latitude, longitude) {
   const d = daysSinceJ2000(date);
   return horizontal(equatorial(sunEcliptic(d), 0, d), d, latitude, longitude);
