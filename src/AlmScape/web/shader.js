@@ -186,6 +186,28 @@ float metres(float encoded) {
   return 10.0 * exp(encoded * log(FAR / 10.0));
 }
 
+// Spruce tops in a jittered grid, one cell each. x: the tone of the tree, y: light on its flank -1..1,
+// z: 1 inside the crown, 0 in the gap beside it.
+vec3 crown(vec2 p, float sunSide) {
+  vec3 found = vec3(0.3, 0.0, 0.0);
+  float base = -9.0;
+  for (int i = -1; i <= 1; i++) {
+    for (int j = 0; j <= 1; j++) {
+      vec2 cell = floor(p) + vec2(i, -j);
+      vec2 d = p - cell - vec2(0.2 + 0.6 * hash(cell + 3.0), 0.5 * hash(cell + 7.0));
+      // A cone with ragged tiers of branches. Outside its box the hashes for shading are not needed.
+      if (d.y <= 0.0 || abs(d.x) >= 0.62 || -(cell.y) <= base) continue;
+      float half_ = 0.62 * clamp(1.0 - d.y / 1.7, 0.0, 1.0) * (0.75 + 0.25 * fract(-d.y * 3.0));
+      // The lower tree stands in front.
+      if (abs(d.x) < half_) {
+        base = -cell.y;
+        found = vec3(hash(cell + 13.0), clamp(d.x / half_ * sunSide, -1.0, 1.0), 1.0 - 0.45 * smoothstep(0.9, 0.0, d.y));
+      }
+    }
+  }
+  return found;
+}
+
 // The lit land at a point of the pictures; coverage goes to alpha.
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
@@ -225,6 +247,22 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float dusting = max(winter, uGround) * smoothstep(0.3, 0.8, grain);
   snow *= mix(1.0, 0.7 * dusting, smoothstep(0.2, 0.4, material));
   albedo = mix(albedo, vec3(0.90, 0.93, 0.98), snow);
+
+  // Texture of the forest: single tops with a light and a shaded flank and dark gaps, in stands of
+  // different greens. A top is about 16 m, seen no smaller than a few pixels.
+  float wooded = smoothstep(0.24, 0.4, material) * (1.0 - smoothstep(0.66, 0.74, material));
+  if (wooded > 0.0) {
+    float tall = 16.0 / away / (2.0 * uTanHalf / PICTURE);     // height of a tree in the picture
+    float pixel = dy.y;
+    float size = max(tall, pixel * 9.0);
+    vec3 tree = crown(t / vec2(size * 0.55 / PICTURE, size * 0.62), uSunAz < uHeading ? -1.0 : 1.0);
+    float detail = wooded * smoothstep(pixel * 2.0, pixel * 8.0, tall + pixel * 4.0);
+    float stand = 0.67 * noise(ground * vec2(0.02, 0.06) + 7.0) + 0.33 * noise(ground * vec2(0.05, 0.13));
+    vec3 green = albedo * mix(vec3(0.85, 0.98, 1.10), vec3(1.65, 1.42, 0.85), smoothstep(0.3, 0.72, stand));
+    green *= (0.72 + 0.6 * tree.x) * (0.8 + 0.5 * tree.z) * (1.0 + 0.5 * tree.y * tree.z) * 1.1;
+    green *= 0.88 + 0.24 * noise(t / (pixel * vec2(2.2, 1.5)));   // needles
+    albedo = mix(albedo, mix(green, albedo * 1.1, snow), detail);
+  }
 
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
 
