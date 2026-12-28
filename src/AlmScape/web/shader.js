@@ -432,11 +432,13 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     // Lower down on the shaded north sides than on the sunny ones.
     load = smoothstep(line - 450.0, line + 450.0, height + (wide - 0.5) * 300.0 + n.y * 200.0);
     float need = mix(1.25, 0.36, sqrt(load));
-    snow = smoothstep(need - 0.07, need + 0.07, relief.b + 0.16 * (tone - 0.5) + 0.05 * (grain - 0.5) + 0.05 * smoothstep(0.03, 0.15, floor_));
+    // Much of it lies on the grass long before it holds on rock.
+    snow = smoothstep(need - 0.07, need + 0.07, relief.b + 0.16 * (tone - 0.5) + 0.05 * (grain - 0.5) + (0.05 + 0.20 * load) * smoothstep(0.03, 0.15, floor_));
     // The pictures carry small bumps of rock, which snow evens out.
     if (snow > 0.0) {
       float wider = 5.0 + 32.0 * close;
       vec3 even = textureGrad(uNormal, t, dx * wider, dy * wider).rgb * 2.0 - 1.0;
+      even.z += 1.5 * (1.0 - length(even));   // where they cancel out, what is left points anywhere
       float buried = snow * smoothstep(0.6, 1.0, data.b) * (1.0 - grown);
       n = normalize(mix(n, normalize(even), mix(0.6, 0.93, close) * buried));
       shadows = mix(shadows, textureGrad(uShadow, t, dx * 6.0, dy * 6.0).rgb, 0.65 * buried * close);

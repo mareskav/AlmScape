@@ -38,6 +38,20 @@ src/AlmScape/web/snow.webp is made by scene/snow.py from "Snow 02" by Poly Haven
 (https://polyhaven.com/a/snow_02), which is in the public domain under CC0 1.0
 (https://creativecommons.org/publicdomain/zero/1.0/).
 
+Trees and rocks
+---------------
+
+The pictures src/AlmScape/web/trees-*.webp are made by scene/trees.py from these models and textures by Poly Haven,
+which are in the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/):
+
+- https://polyhaven.com/a/fir_tree_01
+- https://polyhaven.com/a/fir_sapling_medium
+- https://polyhaven.com/a/pine_sapling_medium
+- https://polyhaven.com/a/boulder_01
+- https://polyhaven.com/a/rock_moss_set_01
+- https://polyhaven.com/a/aerial_grass_rock
+- https://polyhaven.com/a/pine_bark
+
 Weather data
 ------------
 

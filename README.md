@@ -98,8 +98,12 @@ where it wants them. The result is committed, so only changing it needs them.
 
 ## The trees
 
-`scene/trees.py` grows the trees in the foreground from rules, without any models or textures, and
-renders them with Blender to four sheets of sprites, `trees-<sheet>-*.webp`: `green` and `winter` for the
+`scene/trees.py` makes the trees and rocks in the foreground from scans by
+[Poly Haven](https://polyhaven.com) (CC0) and grows from rules what there is no scan of: broadleaf trees, the bare
+larch, dwarf pines, shrubs and grass. The scans are not in the repository; `scene/cc0.py` lists them and says where
+it wants them. The result is committed, so only changing it needs them.
+
+The script renders four sheets of sprites with Blender, `trees-<sheet>-*.webp`: `green` and `winter` for the
 valleys, `alpine-green` and `alpine-winter` for the views from high up, where only stone pines, larches and
 low shrubs grow between the rocks. Leaves, grass and flowers are grey on the green sheets; the shader gives
 them the colours of spring, summer or autumn. What stands where in which view and those colours are in
@@ -166,6 +170,6 @@ The code is MIT, see [LICENSE](LICENSE). The mountains are rendered from elevati
 produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 The stars come from the HYG database by David Nash (astronexus),
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), the grain of the snow from
-[Poly Haven](https://polyhaven.com/a/snow_02), CC0. See
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), the grain of the snow and the
+models of trees and rocks from [Poly Haven](https://polyhaven.com), CC0. See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -2,9 +2,9 @@
 
     blender --background --factory-startup --python scene/trees.py -- [--preview] [sheet ...]
 
-Everything is grown here by rules; no models or textures are used. The sheets are in SHEETS: for the valleys and
-for the views near or above the tree line, each snowed in and green. Seasons and views share them (web/trees.js
-says what stands where):
+The conifers, the rocks, the bark and the soil are scans from Poly Haven (cc0.py says which and where they go);
+the rest is grown here by rules. The sheets are in SHEETS: for the valleys and for the views near or above the tree
+line, each snowed in and green. Seasons and views share them (web/trees.js says what stands where):
 
     trees-<sheet>-color.webp  colour with the shade between the boughs, and coverage in the alpha channel
     trees-<sheet>-shape.webp  half the size: normal to the right (R) and up (G), 0..1, and lying snow (B)
@@ -25,6 +25,7 @@ import numpy as np
 from mathutils import Euler, Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cc0  # noqa: E402
 from build import Material, new_mesh, value_noise  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
@@ -101,82 +102,11 @@ def show(mesh, matrix=None):
     bpy.context.collection.objects.link(obj)
 
 
-# --- Spruces -----------------------------------------------------------------------------------------------
+# --- Larch -------------------------------------------------------------------------------------------------
 
-def needles(soup, points, density, length):
-    """Needles all around a twig, pointing to its tip."""
-    steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
-    count = max(int(steps.sum() * density), 3)
-    at = np.sort(rng.random(count)) * (len(points) - 1)
-    i = np.minimum(at.astype(int), len(points) - 2)
-    base = points[i] + (points[i + 1] - points[i]) * (at - i)[:, None]
-    along = unit(points[i + 1] - points[i])
-    side = unit(np.cross(along, UP))
-    over = np.cross(side, along)
-    angle = rng.random(count)[:, None] * 2 * math.pi
-    out = unit(along * rng.uniform(0.5, 1.1, (count, 1)) + side * np.cos(angle) + over * np.sin(angle) * 0.8)
-    wide = unit(np.cross(out, rng.normal(size=(count, 3)))) * 0.0045
-    tip = base + out * length * rng.uniform(0.7, 1.2, (count, 1))
-    soup.add(np.stack([base - wide, base + wide, tip], axis=1), np.arange(count * 3).reshape(-1, 3))
-
-
-def bough(length, snowy=True):
-    """A branch along x with its fan of twigs. Returns bark, needles and the snow lying on the fan."""
-    bark, green = Soup(), Soup()
-    laden = []       # x, y, z, radius of the snow
-    s = np.linspace(0, 1, 14)
-    droop = rng.uniform(0.10, 0.20) * (1 if snowy else 0.6)
-    # Down under the load, with the tip turning up again.
-    axis = np.stack([s * length, 0.04 * length * np.sin(s * 5 + rng.uniform(0, 6)) * s,
-                     length * (-droop * np.sin(s * 2.4) + 0.05 * s ** 4)], axis=1)
-    bark.tube(axis, 0.008 + 0.022 * length / 3 * (1 - s), 5)
-    needles(green, axis[3:], 330, 0.055)
-    lie = rng.random() * 100
-
-    def load(points, radius):
-        points = np.asarray(points)
-        t = np.linspace(0, len(points) - 1, max(int(np.linalg.norm(points[-1] - points[0]) / 0.018), 3))
-        i = np.minimum(t.astype(int), len(points) - 2)
-        p = points[i] + (points[i + 1] - points[i]) * (t - i)[:, None]
-        lumps = value_noise(p[:, 0] + lie, p[:, 1] + 50 + lie, 0.16, 5)
-        r = radius * (0.35 + 1.15 * lumps) * np.clip((len(points) - 1 - t) / 0.7, 0.35, 1)
-        laden.append(np.column_stack([p, r])[r > 0.016])
-
-    load(axis[2:], 0.10)
-    spacing = 0.075
-    for k in range(int(length * 0.88 / spacing)):
-        t = 0.10 + k * spacing / length
-        i = min(int(t * 13), 12)
-        root = axis[i] + (axis[i + 1] - axis[i]) * (t * 13 - i)
-        reach = length * 0.40 * min(1, t / 0.30 + 0.25) * (1 - t) ** 0.75 * rng.uniform(0.65, 1.2) + 0.06
-        side = 1 if k % 2 else -1
-        turn = math.radians(rng.uniform(42, 62) - 14 * t)
-        u = np.linspace(0, 1, 6)
-        hang = rng.uniform(0.15, 0.45)
-        # Twigs bend forward and hang down.
-        heading = turn - 0.45 * u
-        twig = root + np.stack([u * reach * np.cos(heading), side * u * reach * np.sin(heading), -hang * reach * u ** 1.6], axis=1)
-        bark.tube(twig, 0.005 * (1.3 - u), 3)
-        needles(green, twig, 380, 0.05)
-        if rng.random() < 0.9:
-            load(twig, 0.072)
-        for m in range(int(reach / 0.11)):
-            v = 0.2 + 0.75 * m * 0.11 / reach
-            j = min(int(v * 5), 4)
-            start = twig[j] + (twig[j + 1] - twig[j]) * (v * 5 - j)
-            small = (0.10 + 0.32 * reach * (1 - v)) * rng.uniform(0.6, 1.2)
-            bend = turn - 0.3 + (0.75 if m % 2 else -0.75)
-            w = np.linspace(0, 1, 4)
-            twiglet = start + np.stack([w * small * math.cos(bend), side * w * small * math.sin(bend), -0.55 * small * w ** 1.5], axis=1)
-            needles(green, twiglet, 380, 0.045)
-            if rng.random() < 0.75:
-                load(twiglet, 0.048)
-    return bark, green, blanket(np.vstack(laden)) if snowy else Soup()
-
-
-def larch_bough(length, snowy):
-    """Thinner than that of a spruce, with loose hanging twigs; bare under snow, else with tufts of soft needles."""
-    bark, green = Soup(), Soup()
+def larch_bough(length):
+    """A bare branch along x with loose hanging twigs. Returns bark and the snow lying on it."""
+    bark = Soup()
     laden = []
     s = np.linspace(0, 1, 12)
     axis = np.stack([s * length, 0.06 * length * np.sin(s * 6 + rng.uniform(0, 6)) * s, length * (-0.16 * np.sin(s * 2.6) + 0.16 * s ** 3)], axis=1)
@@ -194,16 +124,13 @@ def larch_bough(length, snowy):
         twigs.append(twig)
     for twig in twigs:
         long = np.linalg.norm(np.diff(twig, axis=0), axis=1).sum()
-        at = np.linspace(0.1, 1, max(int(long / (0.03 if snowy else 0.032)), 2)) * (len(twig) - 1.001)
+        at = np.linspace(0.1, 1, max(int(long / 0.03), 2)) * (len(twig) - 1.001)
         i = at.astype(int)
         points = twig[i] + (twig[i + 1] - twig[i]) * (at - i)[:, None]
-        if snowy:
-            lumps = value_noise(points[:, 0] * 1.0 + 7, points[:, 1] + 30, 0.12, 5)
-            r = (0.030 if twig is axis else 0.019) * (0.4 + 1.2 * lumps)
-            laden.append(np.column_stack([points, r])[r > 0.017])
-        else:
-            tufts(green, points, np.tile(unit(twig[-1] - twig[0]), (len(points), 1)), 20, 0.066, 1.6, 0.0065)
-    return bark, green, blanket(np.vstack(laden), 0.009) if snowy else Soup()
+        lumps = value_noise(points[:, 0] + 7, points[:, 1] + 30, 0.12, 5)
+        r = (0.030 if twig is axis else 0.019) * (0.4 + 1.2 * lumps)
+        laden.append(np.column_stack([points, r])[r > 0.017])
+    return bark, blanket(np.vstack(laden), 0.009)
 
 
 def tufts(soup, points, ways, count, length, open_, wide):
@@ -250,41 +177,36 @@ def blanket(points, cell=0.014, steep=None):
     return soup
 
 
-def boughs(paint, grow, leaf="needle"):
+def boughs(paint):
     """A stock of branches of several lengths, each planted many times."""
     stock = []
     for length in (0.35, 0.6, 1.0, 1.5, 2.1, 2.8):
         for variant in range(4):
-            bark, green, snow = grow(length)
-            stock.append((length, [part.mesh(f"bough{length}-{variant}-{kind}", paint[kind], kind in ("bark", "snow"))
-                                   for part, kind in ((bark, "bark"), (green, leaf), (snow, "snow")) if part.count]))
+            bark, snow = larch_bough(length)
+            stock.append((length, [part.mesh(f"bough{length}-{variant}-{kind}", paint[kind])
+                                   for part, kind in ((bark, "bark"), (snow, "snow")) if part.count]))
     return stock
 
 
-def conifer(height, radius, paint, stock, leaf="needle", snowy=True, bare=0.05, loose=0):
-    """Whorls of boughs up a trunk: rising at the top, hanging under their load further down.
-    loose: how irregular they are, and how far apart."""
+def larch(height, radius, paint):
+    """In winter: irregular whorls of boughs up a trunk, rising at the top and hanging further down."""
+    stock = boughs(paint)
     trunk, snow = Soup(), Soup()
     s = np.linspace(0, 1, 30)
     bend = np.stack([0.05 * np.sin(s * 4), 0.04 * np.sin(s * 5 + 1), s * height], axis=1)
     trunk.tube(bend, 0.012 * height * (1 - s) ** 0.9 + 0.008, 10)
     show(trunk.mesh("trunk", paint["bark"]))
-    green = Soup()
-    needles(green, bend[27:], 500, 0.06)
-    if leaf:
-        show(green.mesh("leader", paint[leaf], False))
     snow.tube(bend[27:] + [0.012, 0, 0.02], [0.045, 0.05, 0.022], 8)
-    if snowy:
-        show(snow.mesh("cap", paint["snow"]))
+    show(snow.mesh("cap", paint["snow"]))
 
-    z = height * bare
+    z = height * 0.12
     turn = 0.0
     while z < height * 0.985:
         t = z / height
         reach = radius * (1 - t) ** 0.82 * min(1, 0.72 + t * 2.5) + 0.007 * height
-        count = (6 if t > 0.85 else 7) - round(2 * loose)
+        count = 4 if t > 0.85 else 5
         # Every whorl is a little different, which gives the outline its steps.
-        tier = random.uniform(0.80 - 0.2 * loose, 1.14)
+        tier = random.uniform(0.60, 1.14)
         for k in range(count):
             turn_here = turn + 2 * math.pi * (k + random.uniform(-0.25, 0.25)) / count
             length = reach * tier * random.uniform(0.78, 1.12)
@@ -297,7 +219,7 @@ def conifer(height, radius, paint, stock, leaf="needle", snowy=True, bare=0.05, 
             for mesh in parts:
                 show(mesh, matrix)
         turn += 2.4
-        z += (0.09 + 0.19 * reach) * (1 + 0.2 * loose)
+        z += 0.108 + 0.228 * reach
 
 
 # --- Broadleaf tree ----------------------------------------------------------------------------------------
@@ -383,6 +305,120 @@ def leaves(soup, points, size, scatter):
     soup.add(corners, np.arange(n * 4).reshape(-1, 4))
 
 
+# --- Scanned models ----------------------------------------------------------------------------------------
+
+def scanned(paint, asset, copies, height, leaf, snowy, wide=1.0, cut=0.0, point=0.0, thick=0.044):
+    """A tree from copies (name, turn in degrees, size) of scanned ones that stand in each other, which makes them
+    denser. cut: how much of the bare foot is below the ground; point: how much the top is narrowed to a tip;
+    thick: the radius of the snow."""
+    held = []
+    for (name, turn, size), obj in zip(copies, cc0.load(asset, [f"{name}_LOD0" for name, _, _ in copies])):
+        mesh = obj.data
+        p = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+        mesh.vertices.foreach_get("co", p)
+        p = p.reshape(-1, 3)
+        top = p[:, 2].max()
+        scale = height * size / (top * (1 - cut))
+        z = (p[:, 2] - cut * top) * scale
+        across = scale * wide * (1 - point * np.clip((z / height - 0.5) / 0.5, 0, 1) ** 1.3)
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        p = np.stack([(p[:, 0] * c - p[:, 1] * s) * across, (p[:, 0] * s + p[:, 1] * c) * across, z], axis=1)
+        mesh.vertices.foreach_set("co", p.astype(np.float32).ravel())
+        mesh.update()
+        needles = None
+        for i, old in enumerate(mesh.materials):
+            if not old:
+                continue
+            look = cc0.picture(old)
+            if "twig" in old.name:
+                needles = i, look.alpha
+            mesh.materials[i] = paint.skin(leaf if "twig" in old.name else "bark", look)
+        show(mesh)
+        if snowy:
+            held.append(sprinkle(mesh, *needles))
+    if snowy:
+        clumps(paint, np.vstack(held), thick)
+
+
+def sprinkle(mesh, slot, alpha, density=900):
+    """Random points on the needles of the twig cards, by the solid part of their picture; density: per m2."""
+    def read(of, name, kind, width):
+        v = np.empty(len(of) * width, dtype=kind)
+        of.foreach_get(name, v)
+        return v.reshape(-1, width) if width > 1 else v
+
+    mesh.calc_loop_triangles()
+    wanted = read(mesh.loop_triangles, "material_index", np.int32, 1) == slot
+    corners = read(mesh.loop_triangles, "loops", np.int32, 3)[wanted]
+    at = read(mesh.vertices, "co", np.float32, 3)[read(mesh.loop_triangles, "vertices", np.int32, 3)[wanted]]
+    area = np.linalg.norm(np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0]), axis=1) / 2
+    rng = np.random.default_rng(77)
+    pick = np.repeat(np.arange(len(at)), rng.poisson(area * density))
+    u, v = rng.random((2, len(pick)))
+    outside = u + v > 1
+    u[outside], v[outside] = 1 - u[outside], 1 - v[outside]
+    share = np.stack([1 - u - v, u, v], axis=1)[:, :, None]
+    uv = read(mesh.attributes["UVMap"].data, "vector", np.float32, 3)[:, :2]
+    uv = (uv[corners[pick]] * share).sum(1)
+    solid = np.empty(alpha.size[0] * alpha.size[1] * 4, dtype=np.float32)
+    alpha.pixels.foreach_get(solid)
+    solid = solid.reshape(alpha.size[1], alpha.size[0], 4)[:, :, 0]
+    texel = (np.mod(uv, 1) * alpha.size[:]).astype(int)
+    return (at[pick] * share).sum(1)[solid[texel[:, 1], texel[:, 0]] > 0.35]
+
+
+def clumps(paint, points, thick, cell=0.03, clear=0.35):
+    """Snow on the points that nothing covers closely from above, in rounded clumps."""
+    column = np.floor(points[:, :2] / cell).astype(np.int64) + 5000
+    column = column[:, 0] * 10000 + column[:, 1]
+    order = np.lexsort((points[:, 2], column))
+    points, column = points[order], column[order]
+    covered = np.append((column[1:] == column[:-1]) & (np.diff(points[:, 2]) < clear), False)
+    points = points[~covered & (points[:, 2] > -0.3)]
+    x, y, z = points.T
+    # In lumps, with gaps where it slid off.
+    lumps = value_noise(x + 20 + z * 0.7, y + 20 + z * 1.3, 0.34, 51) * 0.55 + value_noise(x + 40 + z, y + 40 - z * 0.5, 0.8, 52) * 0.45
+    r = thick * np.clip((lumps - 0.36) / 0.30, 0, 1.4)
+    keep = r > 0.02
+    points, r = points[keep] + UP * r[keep][:, None] * 0.55, r[keep]
+    mesh = bpy.data.meshes.new("clumps")
+    mesh.vertices.add(len(points))
+    mesh.vertices.foreach_set("co", points.astype(np.float32).ravel())
+    mesh.attributes.new("size", "FLOAT", "POINT").data.foreach_set("value", r.astype(np.float32))
+    show(mesh)
+    # One skin around all of them.
+    group = bpy.data.node_groups.new("skin", "GeometryNodeTree")
+    for way in ("INPUT", "OUTPUT"):
+        group.interface.new_socket("Geometry", in_out=way, socket_type="NodeSocketGeometry")
+
+    def node(kind, before=None, **values):
+        made = group.nodes.new(kind)
+        for name, value in values.items():
+            made.inputs[name.replace("_", " ")].default_value = value
+        if before:
+            group.links.new(before.outputs[0], made.inputs[0])
+        return made
+
+    size = group.nodes.new("GeometryNodeInputNamedAttribute")
+    size.data_type = "FLOAT"
+    size.inputs["Name"].default_value = "size"
+    dots = node("GeometryNodeMeshToPoints", node("NodeGroupInput"))
+    group.links.new(size.outputs["Attribute"], dots.inputs["Radius"])
+    volume = node("GeometryNodePointsToVolume", dots, Resolution_Mode="Size", Voxel_Size=0.013)
+    group.links.new(size.outputs["Attribute"], volume.inputs["Radius"])
+    skin = node("GeometryNodeVolumeToMesh", volume, Threshold=0.1)
+    # Melted together: without this they are heaps of balls.
+    blur = group.nodes.new("GeometryNodeBlurAttribute")
+    blur.data_type = "FLOAT_VECTOR"
+    blur.inputs["Iterations"].default_value = 12
+    group.links.new(group.nodes.new("GeometryNodeInputPosition").outputs[0], next(i for i in blur.inputs if i.type == "VECTOR"))
+    melted = node("GeometryNodeSetPosition", skin)
+    group.links.new(next(o for o in blur.outputs if o.type == "VECTOR"), melted.inputs["Position"])
+    smooth = node("GeometryNodeSetShadeSmooth", melted)
+    node("NodeGroupOutput", node("GeometryNodeSetMaterial", smooth, Material=paint["snow"]))
+    bpy.data.objects[mesh.name].modifiers.new("skin", "NODES").node_group = group
+
+
 # --- Near the tree line ------------------------------------------------------------------------------------
 
 def spray(path, bark, points, ways, thick):
@@ -428,30 +464,6 @@ def pine(paths, paint, snowy, thick, length):
     show(green.mesh("needles", paint["pine"], False))
 
 
-def stone_pine(paint, snowy):
-    """An old tree of the upper edge of the forest: a stout bent trunk, a rounded crown, gaps left by storms."""
-    height, spread_ = 6.9, 2.2
-    s = np.linspace(0, 1, 30)
-    trunk = np.stack([0.42 * np.sin(s * 3.4) * s - 0.12, 0.2 * np.sin(s * 5), s * height * 0.95], axis=1)
-    soup = Soup()
-    soup.tube(trunk, 0.19 * (1 - s) ** 0.8 + 0.02 + 0.12 * np.exp(-s * 25), 12)
-    show(soup.mesh("trunk", paint["bark"]))
-    paths = []
-    for k in range(88):
-        t = 0.15 + 0.85 * (k / 87) ** 0.9
-        if rng.random() < 0.10:
-            continue
-        i = min(int(t * 29), 29)
-        reach = spread_ * min(1, 0.55 + (t - 0.15) * 2.2) * (1 - 0.80 * t ** 2.6) * rng.uniform(0.62, 1.12)
-        angle = k * 2.4 + rng.uniform(-0.4, 0.4)
-        u = np.linspace(0, 1, 9)
-        rise = rng.uniform(-0.12, 0.10) + 0.5 * t
-        paths.append(trunk[i] + np.stack([u * reach * math.cos(angle), u * reach * math.sin(angle),
-                                          reach * (rise * u + 0.35 * u ** 2.2)], axis=1))
-    paths.append(np.stack([np.full(9, trunk[-1, 0]), np.full(9, trunk[-1, 1]), np.linspace(0.90, 0.99, 9) * height], axis=1))
-    pine(paths, paint, snowy, 0.045, 0.15)
-
-
 def dwarf_pine(paint, snowy):
     """Pressed down by the snow of many winters: stems that creep outwards and turn up."""
     paths = []
@@ -486,41 +498,67 @@ def shrub(paint, snowy):
     show(blanket(np.array(held)).mesh("snow", paint["snow"]) if snowy else green.mesh("leaves", paint["leaf"], False))
 
 
-def rock(paint, middle, size, snowy):
-    """A block with broken faces, sunk into the ground a bit."""
-    a, b = np.meshgrid(np.linspace(0, 2 * math.pi, 97), np.linspace(0, math.pi, 49), indexing="ij")
-    way = np.stack([np.cos(a) * np.sin(b), np.sin(a) * np.sin(b), np.cos(b)], axis=-1)
-    planes = unit(rng.normal(size=(17, 3)) * [1, 1, 0.9])
-    far = rng.uniform(0.62, 1.0, 17)
-    # Smallest distance to a face, with the edges worn off.
-    r = (np.maximum(way @ planes.T, 0.05) / far) ** 26
-    r = np.minimum(r.sum(-1) ** (-1 / 26), 1.12)
-    r = r * (1 + 0.10 * (value_noise(way[..., 0] * 3 + 9, way[..., 2] * 3 + way[..., 1] * 2 + 9, 0.5, 31) - 0.5)
-             + 0.09 * (value_noise(way[..., 0] * 9 + 40, way[..., 2] * 9 + way[..., 1] * 7 + 40, 0.5, 32) - 0.5))
-    turn = rng.uniform(0, 6.28)
-    x, y = r * way[..., 0] * size[0], r * way[..., 1] * size[1]
-    p = np.stack([x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn), r * way[..., 2] * size[2]], axis=-1) + middle
-    index = np.arange(p[..., 0].size).reshape(p.shape[:2])
-    quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1)
-    stone = Soup()
-    stone.add(p, quads.reshape(-1, 4))
-    show(stone.mesh("rock", paint["rock"]))
-    if snowy:
-        # It stays where the face is level enough, thickest in the middle.
-        du, dv = np.gradient(p, axis=0), np.gradient(p, axis=1)
-        up = np.abs(unit(np.cross(du, dv))[..., 2]) * (way[..., 2] > 0)
-        lies = np.clip((up - 0.45) / 0.3, 0, 1) * np.clip(way[..., 2] * 3, 0, 1)
-        for _ in range(9):
-            lies = (lies + np.roll(lies, 1, 0) + np.roll(lies, -1, 0) + np.pad(lies, ((0, 0), (1, 0)), "edge")[:, :-1] + np.pad(lies, ((0, 0), (0, 1)), "edge")[:, 1:]) / 5
-        cap = Soup()
-        cap.add(p + UP * ((lies - 0.12) * 0.34 * min(size))[..., None], quads[(lies[:-1, :-1] > 0.1) & (lies[1:, 1:] > 0.1)])
-        show(cap.mesh("cap", paint["snow"]))
+ROCKS = [("rock_moss_set_01", f"rock0{k}") for k in range(1, 7)] + [("boulder_01", "LOD0")]
+
+
+def quarry(paint, snowy):
+    """The scanned rocks, each in a box from -1 to 1 with its real proportions beside it, and the snow on them."""
+    if "quarry" in paint:
+        return paint["quarry"]
+    stock = paint["quarry"] = []
+    for asset, name in ROCKS:
+        mesh = cc0.load(asset, [name])[0].data
+        p = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+        mesh.vertices.foreach_get("co", p)
+        p = p.reshape(-1, 3)
+        half = (p.max(0) - p.min(0)) / 2
+        p = (p - p.min(0)) / half - 1
+        way = np.empty(p.size, dtype=np.float32)
+        mesh.vertices.foreach_get("normal", way)
+        mesh.vertices.foreach_set("co", p.ravel())
+        mesh.update()
+        mesh.materials[0] = paint.skin("rock", cc0.picture(mesh.materials[0]))
+        parts = [mesh]
+        if snowy:
+            # It stays where the face is level enough, thickest in the middle.
+            edges = np.empty(len(mesh.edges) * 2, dtype=np.int32)
+            mesh.edges.foreach_get("vertices", edges)
+            one, other = edges.reshape(-1, 2).T
+            ends = np.bincount(edges, minlength=len(p))
+            lies = np.clip((way.reshape(-1, 3)[:, 2] - 0.55) / 0.3, 0, 1) * np.clip(p[:, 2] * 3, 0, 1)
+            for _ in range(25):
+                lies = (lies + np.bincount(one, lies[other], len(p)) + np.bincount(other, lies[one], len(p))) / (1 + ends)
+            mesh.calc_loop_triangles()
+            faces = np.empty(len(mesh.loop_triangles) * 3, dtype=np.int32)
+            mesh.loop_triangles.foreach_get("vertices", faces)
+            faces = faces.reshape(-1, 3)
+            cap = Soup()
+            cap.add(p + UP * ((lies - 0.2) * 0.17)[:, None], faces[(lies[faces] > 0.15).all(1)])
+            parts.append(cap.mesh("cap", paint["snow"]))
+        stock.append((half, parts))
+    return stock
+
+
+def rock(paint, middle, size, snowy, which=None, stretch=1.0):
+    """A scanned rock of about that half size around the middle; which: by its place in ROCKS. stretch: how much
+    taller it gets than it is in nature."""
+    stock = quarry(paint, snowy)
+    half, parts = stock[random.randrange(len(stock)) if which is None else which]
+    wide = (size[0] + size[1]) / (half[0] + half[1])
+    tall = half[2] * wide * min(max(size[2] / (half[2] * wide), 0.8), 1.5) * stretch
+    high = size[2] * stretch
+    # Its foot has to be in the ground.
+    z = min(middle[2] + high - tall, middle[2] - 0.6 * high + tall)
+    matrix = (Matrix.Translation((middle[0], middle[1], z)) @ Matrix.Rotation(random.uniform(0, 6.28), 4, "Z")
+              @ Matrix.Diagonal((half[0] * wide, half[1] * wide, tall, 1)))
+    for mesh in parts:
+        show(mesh, matrix)
 
 
 def boulders(paint, snowy):
-    for x, y, a, b, c in ((-1.05, 0.3, 0.72, 0.6, 0.62), (0.35, 0.5, 0.70, 0.6, 0.85), (1.35, 0.1, 0.55, 0.5, 0.48),
-                          (-0.15, -0.5, 0.42, 0.4, 0.33), (1.95, -0.2, 0.26, 0.26, 0.2), (-1.95, -0.2, 0.30, 0.28, 0.22)):
-        rock(paint, (x, y, c * 0.30), (a, b, c), snowy)
+    for which, (x, y, a, b, c) in enumerate(((-1.05, 0.3, 0.72, 0.6, 0.62), (0.35, 0.5, 0.70, 0.6, 0.85), (1.35, 0.1, 0.55, 0.5, 0.48),
+                          (-0.15, -0.5, 0.42, 0.4, 0.33), (1.95, -0.2, 0.26, 0.26, 0.2), (-1.95, -0.2, 0.30, 0.28, 0.22))):
+        rock(paint, (x, y, c * 0.30), (a, b, c), snowy, which)
 
 
 # --- The ground they stand on ------------------------------------------------------------------------------
@@ -551,7 +589,7 @@ def snowbank(paint, stony):
     snow.add(np.stack([x, y, z], axis=-1), faces)
     show(snow.mesh("bank", paint["snow"]))
     if stony:
-        rocks(paint, z, 26, True)
+        rocks(paint, z, 18, True)
     for _ in range(26):
         cx = random.choice((-1, 1)) * random.uniform(3.5, 12.6)
         cy = random.uniform(0.5, 3.8)
@@ -566,10 +604,11 @@ def snowbank(paint, stony):
 
 
 def rocks(paint, z, count, snowy):
+    """Loose ones. The ground is as wide as the screen but low, which would press them flat like planks."""
     for _ in range(count):
         x, y = random.uniform(-12.6, 12.6), random.uniform(0.2, 4.4)
         size = random.uniform(0.14, 0.5) * (0.5 + 0.5 * abs(x) / 12.6)
-        rock(paint, (x, y, height_at(z, np.float64(x), np.float64(y)) + size * 0.1), (size * 1.3, size, size * random.uniform(0.6, 0.9)), snowy)
+        rock(paint, (x, y, height_at(z, np.float64(x), np.float64(y)) + size * 0.1), (size * 1.1, size, size * random.uniform(0.6, 0.9)), snowy, stretch=2.3)
 
 
 def meadow(paint, stony):
@@ -577,7 +616,7 @@ def meadow(paint, stony):
     x, y, z, faces = rise()
     soil, grass, flowers, mats = Soup(), Soup(), Soup(), Soup()
     soil.add(np.stack([x, y, z], axis=-1), faces)
-    show(soil.mesh("soil", paint["soil"]))
+    show(soil.mesh("soil", paint.skin("soil", cc0.texture("aerial_grass_rock", (0.45, 0.45, 0.45)))))
     n = 260000
     px, py = rng.uniform(-13.2, 13.2, n), rng.uniform(-2.5, 5.5, n)
     lush = value_noise(px + 30, py * 1.5 + 30, 0.9, 41) * 0.6 + value_noise(px + 50, py * 1.5 + 50, 0.22, 42) * 0.4
@@ -590,6 +629,15 @@ def meadow(paint, stony):
     tip = foot + lean * tall[:, None]
     wide = np.column_stack([np.full(len(px), 0.009), rng.normal(0, 0.006, len(px)), np.zeros(len(px))])
     grass.add(np.stack([foot - wide, foot + wide, tip], axis=1), np.arange(len(px) * 3).reshape(-1, 3))
+    # Stalks that stand above the rest.
+    high = np.flatnonzero((value_noise(px + 20, py * 1.5 + 70, 0.7, 44) > 0.5) & (rng.random(len(px)) < 0.03))
+    stalk = foot[high] + lean[high] * [0.5, 0.5, 1] * (tall[high] * rng.uniform(1.2, 1.9, len(high)))[:, None]
+    thin = wide[high] * 0.45
+    grass.add(np.stack([foot[high] - thin, foot[high] + thin, stalk + thin * 0.6, stalk - thin * 0.6], axis=1), np.arange(len(high) * 4).reshape(-1, 4))
+    ears = Soup()
+    along = UP * 0.05 + lean[high] * [0.03, 0.03, 0]
+    ears.add(np.stack([stalk - along * 0.6, stalk + thin * 3, stalk + along, stalk - thin * 3], axis=1), np.arange(len(high) * 4).reshape(-1, 4))
+    show(ears.mesh("ears", paint["straw"], False))
     show(grass.mesh("grass", paint["grass"], False))
     # Flowers come in groups.
     where = np.flatnonzero((value_noise(px + 80, py + 80, 1.1, 43) > 0.60) & (rng.random(len(px)) < (0.025 if stony else 0.05)))
@@ -603,30 +651,41 @@ def meadow(paint, stony):
             up = 0.26 * np.exp(-((mx - cx) ** 2 + (my - cy) ** 2) / wide_ ** 2) * rng.uniform(0.3, 1.1, count)
             leaves(mats, np.column_stack([mx, my, height_at(z, mx, my) + up]), 0.05, 0.01)
         show(mats.mesh("mats", paint["leaf"], False))
-        rocks(paint, z, 60, False)
+        rocks(paint, z, 45, False)
 
 
 # --- Sheets ------------------------------------------------------------------------------------------------
+
+# Model, copies, height and form.
+FIRS = {
+    "spruce": ("fir_tree_01", [("a", 0, 1.0), ("b", 70, 0.80)], 14.3, {"wide": 0.92, "cut": 0.30, "point": 0.62}),
+    "spruce-slim": ("fir_tree_01", [("a", 160, 1.0)], 14.3, {"wide": 0.70, "cut": 0.30, "point": 0.62}),
+    "young": ("fir_sapling_medium", [("a", 0, 1.0), ("c", 110, 0.82)], 4.35, {"cut": 0.08, "wide": 0.95, "point": 0.3}),
+    "sapling": ("fir_sapling_medium", [("b", 40, 1.0), ("c", 190, 0.8)], 3.55, {"cut": 0.10, "wide": 0.9, "point": 0.3}),
+}
+
 
 def valley(name, paint, snowy):
     if name == "ground":
         return snowbank(paint, False) if snowy else meadow(paint, False)
     if name == "broadleaf":
         return broadleaf(9.4, paint, 11, snowy)
-    stock = boughs(paint, lambda length: bough(length, snowy))
-    height, radius = {"spruce": (14.3, 3.0), "spruce-slim": (14.3, 2.1), "young": (4.35, 1.65), "sapling": (3.55, 1.15)}[name]
-    conifer(height, radius, paint, stock, snowy=snowy)
+    asset, copies, height, shape = FIRS[name]
+    scanned(paint, asset, copies, height, "needle", snowy, **shape)
 
 
 def alpine(name, paint, snowy):
     if name == "ground":
         return snowbank(paint, True) if snowy else meadow(paint, True)
     if name == "larch":
-        stock = boughs(paint, lambda length: larch_bough(length, snowy), "leaf")
-        return conifer(8.1, 1.95, paint, stock, None if snowy else "leaf", snowy, 0.12, 1)
+        if not snowy:
+            return scanned(paint, "fir_sapling_medium", [("b", 200, 1.0), ("c", 20, 0.8)], 8.1, "leaf", False, wide=0.85, cut=0.05, point=0.3)
+        return larch(8.1, 1.95, paint)
+    if name == "stone-pine":
+        return scanned(paint, "pine_sapling_medium", [("a", 0, 1.0), ("b", 130, 0.78)], 6.9, "pine", snowy, wide=1.25, cut=0.06, thick=0.034)
     if name == "boulder":
         return rock(paint, (0, 0, 0.42), (1.0, 0.85, 0.95), snowy)
-    {"stone-pine": stone_pine, "dwarf-pine": dwarf_pine, "shrub": shrub, "boulders": boulders}[name](paint, snowy)
+    {"dwarf-pine": dwarf_pine, "shrub": shrub, "boulders": boulders}[name](paint, snowy)
 
 
 # Name: size, sprites, what grows them, whether there is snow.
@@ -641,11 +700,11 @@ UNCROWNED = ("ground", "boulder", "boulders")
 # What the parts look like: two colours to vary between, how much the normal of the part itself counts against
 # the one of the whole crown, and how the snow dusts it.
 PARTS = {
-    "bark": ((0.17, 0.135, 0.11), (0.27, 0.23, 0.20), 0.75, 0.25),
-    "needle": ((0.036, 0.105, 0.062), (0.095, 0.195, 0.095), 0.30, 0.22),
+    "bark": ((0.12, 0.098, 0.080), (0.20, 0.170, 0.145), 0.75, 0.25),
+    "needle": ((0.080, 0.090, 0.055), (0.175, 0.190, 0.115), 0.30, 0.22),
     "snow": ((0.95, 0.96, 0.96), (0.99, 0.99, 0.98), 0.80, 0.0),
     "straw": ((0.42, 0.32, 0.18), (0.58, 0.46, 0.27), 0.5, 0.0),
-    "pine": ((0.105, 0.225, 0.125), (0.270, 0.440, 0.220), 0.35, 0.15),
+    "pine": ((0.080, 0.115, 0.068), (0.190, 0.240, 0.135), 0.35, 0.15),
     "rock": ((0.20, 0.20, 0.205), (0.42, 0.41, 0.40), 1.0, 0.25),
     "soil": ((0.10, 0.085, 0.05), (0.17, 0.15, 0.09), 1.0, 0.0),
     "leaf": ((0.34,) * 3, (0.62,) * 3, 0.45, 0.0),
@@ -657,80 +716,139 @@ PARTS = {
 TONE = {"leaf": 1.0, "grass": 0.72, "flower": None}
 
 
-def materials(kind, crown, snowy):
-    """The material of every part in one of the two passes. crown: whether the parts stand around a trunk."""
-    found = {}
-    for part, (dark, pale, own, dust) in PARTS.items():
-        if part == "needle" and not snowy:
-            # Without snow around them they would look black against the Sun.
-            dark, pale = ([k * c for k, c in zip((4.3, 3.3, 3.2), colour)] for colour in (dark, pale))
-        m = Material(f"{part}-{kind}")
-        normal, position = m.geometry.outputs["Normal"], m.geometry.outputs["Position"]
-        split = m.node("ShaderNodeSeparateXYZ")
-        m.tree.links.new(normal, split.inputs[0])
-        noise = m.node("ShaderNodeTexNoise", noise_dimensions="3D")
-        noise.inputs["Scale"].default_value = 5
-        noise.inputs["Detail"].default_value = 4
-        m.tree.links.new(position, noise.inputs["Vector"])
-        speck = noise.outputs["Fac"]
-        each = m.node("ShaderNodeObjectInfo").outputs["Random"]
-        if part in TONE:
-            each = m.geometry.outputs["Random Per Island"]
-        # Snow dust on whatever looks up.
-        facing = m.math("MULTIPLY", m.math("ABSOLUTE" if part == "needle" else "MAXIMUM", split.outputs[2]), dust)
+class Paint(dict):
+    """The materials of one of the two passes, made when they are asked for. crown: whether the parts stand
+    around a trunk."""
+
+    def __init__(self, *how):
+        super().__init__()
+        self.how = how
+
+    def __missing__(self, part):
+        self[part] = material(part, *self.how)
+        return self[part]
+
+    def skin(self, part, picture):
+        """Like the part, but with the colours of a picture."""
+        key = part, picture.name
+        if key not in self:
+            self[key] = material(part, *self.how, picture)
+        return self[key]
+
+
+def material(part, kind, crown, snowy, picture=None):
+    dark, pale, own, dust = PARTS[part]
+    if part == "needle" and snowy:
+        # Next to the snow they look darker.
+        dark, pale = ([0.6 * c for c in colour] for colour in (dark, pale))
+    m = Material(f"{part}-{kind}")
+    normal, position = m.geometry.outputs["Normal"], m.geometry.outputs["Position"]
+
+    if part == "bark" and not picture:
+        picture = cc0.texture("pine_bark", (1.3, 1.3, 0.65))
+
+    def image(which):
+        node = m.node("ShaderNodeTexImage", image=which)
+        uv = m.node("ShaderNodeAttribute", attribute_name="UVMap").outputs["Vector"]
+        if picture.loose:
+            node.projection, node.projection_blend, uv = "BOX", 0.3, position
+        m.tree.links.new(m.vector("MULTIPLY", uv, picture.repeat), node.inputs["Vector"])
+        return node.outputs["Color"]
+
+    if picture and picture.relief and part == "rock":
+        relief = m.node("ShaderNodeNormalMap", uv_map="UVMap")
+        relief.inputs["Strength"].default_value = 1.4
+        m.tree.links.new(image(picture.relief), relief.inputs["Color"])
+        normal = relief.outputs["Normal"]
+    elif picture and picture.loose:
+        relief = m.node("ShaderNodeBump")
+        relief.inputs["Distance"].default_value = 0.06
+        m.tree.links.new(image(picture.colour), relief.inputs["Height"])
+        normal = relief.outputs["Normal"]
+    split = m.node("ShaderNodeSeparateXYZ")
+    m.tree.links.new(normal, split.inputs[0])
+    noise = m.node("ShaderNodeTexNoise", noise_dimensions="3D")
+    noise.inputs["Scale"].default_value = 5
+    noise.inputs["Detail"].default_value = 4
+    m.tree.links.new(position, noise.inputs["Vector"])
+    speck = noise.outputs["Fac"]
+    each = m.geometry.outputs["Random Per Island"] if part in TONE else m.node("ShaderNodeObjectInfo").outputs["Random"]
+    # Snow dust on whatever looks up.
+    facing = m.math("MULTIPLY", m.math("ABSOLUTE" if part in ("needle", "pine") else "MAXIMUM", split.outputs[2]), dust if snowy else 0.0)
+    white = 1.0 if part == "snow" else m.math("MULTIPLY", facing, m.math("GREATER_THAN", speck, 0.47))
+    if kind == "shape":
+        blend = m.vector("MULTIPLY", normal, (own,) * 3)
+        if crown:
+            around = m.vector("NORMALIZE", m.vector("MULTIPLY", position, (1, 1, 0)))
+            blend = m.vector("ADD", blend, m.vector("MULTIPLY", around, (0.95 - own,) * 3))
+            blend = m.vector("ADD", blend, (0, 0, 0.35 * (1 - own)))
+            if part in ("leaf", "needle", "pine"):
+                # Every clump of leaves has a lit and a shady side.
+                clumps = m.node("ShaderNodeTexNoise", noise_dimensions="3D")
+                clumps.inputs["Scale"].default_value = 1.1 if part == "leaf" else 1.8
+                m.tree.links.new(position, clumps.inputs["Vector"])
+                lean = m.vector("SUBTRACT", clumps.outputs["Color"], (0.5, 0.5, 0.5))
+                blend = m.vector("ADD", blend, m.vector("MULTIPLY", lean, (3.2 if part == "leaf" else 2.0,) * 3))
+        elif part in TONE:
+            blend = m.vector("ADD", blend, (0, 0, 1 - own))
         if not snowy:
-            dust = facing = 0.0
-        white = 1.0 if part == "snow" else m.math("MULTIPLY", facing, m.math("GREATER_THAN", speck, 0.47))
-        if kind == "shape":
-            blend = m.vector("MULTIPLY", normal, (own,) * 3)
-            if crown:
-                around = m.vector("NORMALIZE", m.vector("MULTIPLY", position, (1, 1, 0)))
-                blend = m.vector("ADD", blend, m.vector("MULTIPLY", around, (0.95 - own,) * 3))
-                blend = m.vector("ADD", blend, (0, 0, 0.35 * (1 - own)))
-                if part == "leaf":
-                    # Every clump of leaves has a lit and a shady side.
-                    clumps = m.node("ShaderNodeTexNoise", noise_dimensions="3D")
-                    clumps.inputs["Scale"].default_value = 1.1
-                    m.tree.links.new(position, clumps.inputs["Vector"])
-                    lean = m.vector("SUBTRACT", clumps.outputs["Color"], (0.5, 0.5, 0.5))
-                    blend = m.vector("ADD", blend, m.vector("MULTIPLY", lean, (3.2,) * 3))
-            elif part in TONE:
-                blend = m.vector("ADD", blend, (0, 0, 1 - own))
-            if not snowy:
-                white = 0.0
-            if part in TONE:
-                tone = 1.0
-                if TONE[part]:
-                    lumps = m.math("MULTIPLY", m.math("SUBTRACT", speck, 0.3), 1.2)
-                    tone = m.math("MULTIPLY", m.math("ADD", lumps, m.math("MULTIPLY", each, 0.55)), TONE[part])
-                    tone = m.math("MINIMUM", m.math("MAXIMUM", tone, 0.0), 1.0)
-                white = m.math("ADD", 0.25, m.math("MULTIPLY", tone, 0.75))
-            out = m.node("ShaderNodeSeparateXYZ")
-            m.tree.links.new(m.vector("NORMALIZE", blend), out.inputs[0])
-            m.emit(m.math("ADD", m.math("MULTIPLY", out.outputs[0], 0.5), 0.5),
-                   m.math("ADD", m.math("MULTIPLY", out.outputs[2], 0.5), 0.5), white)
+            white = 0.0
+        if part in TONE:
+            tone = 1.0
+            if TONE[part]:
+                if part == "grass":
+                    # Greener and drier patches.
+                    patches = m.node("ShaderNodeTexNoise", noise_dimensions="3D")
+                    patches.inputs["Scale"].default_value = 0.9
+                    m.tree.links.new(position, patches.inputs["Vector"])
+                    speck = m.math("ADD", m.math("MULTIPLY", speck, 0.5), m.math("SUBTRACT", m.math("MULTIPLY", patches.outputs["Fac"], 1.6), 0.55))
+                lumps = m.math("MULTIPLY", m.math("SUBTRACT", speck, 0.3), 1.2)
+                tone = m.math("MULTIPLY", m.math("ADD", lumps, m.math("MULTIPLY", each, 0.55)), TONE[part])
+                tone = m.math("MINIMUM", m.math("MAXIMUM", tone, 0.0), 1.0)
+            white = m.math("ADD", 0.25, m.math("MULTIPLY", tone, 0.75))
+        out = m.node("ShaderNodeSeparateXYZ")
+        m.tree.links.new(m.vector("NORMALIZE", blend), out.inputs[0])
+        m.emit(m.math("ADD", m.math("MULTIPLY", out.outputs[0], 0.5), 0.5),
+               m.math("ADD", m.math("MULTIPLY", out.outputs[2], 0.5), 0.5), white)
+    else:
+        if picture:
+            # As bright and tinted as the part should be; the picture brings the detail.
+            wanted = (np.array(dark) + pale) / 2
+            tint = m.vector("MULTIPLY", image(picture.colour), tuple(wanted / picture.mean()))
+            keep = {"rock": 0.25, "leaf": 0.0}.get(part, 1.0)
+            if keep < 1:
+                # The scans are brown and mossy, the rock here is grey; leaves get their colours later.
+                grey = m.node("ShaderNodeRGBToBW")
+                m.tree.links.new(tint, grey.inputs[0])
+                tint = m.vector("ADD", m.vector("MULTIPLY", tint, (keep,) * 3), m.vector("MULTIPLY", grey.outputs[0], (1 - keep,) * 3))
+            tint = m.vector("MULTIPLY", tint, m.vector("ADD", m.vector("MULTIPLY", noise.outputs["Fac"], (0.7,) * 3), (0.65,) * 3))
         else:
-            tint = m.node("ShaderNodeMix", data_type="RGBA")
-            m.feed(tint.inputs["Factor"], m.math("ADD", m.math("MULTIPLY", each, 0.5), m.math("MULTIPLY", speck, 0.5)))
-            tint.inputs["A"].default_value, tint.inputs["B"].default_value = (*dark, 1), (*pale, 1)
-            snowy = m.node("ShaderNodeMix", data_type="RGBA")
-            m.feed(snowy.inputs["Factor"], white)
-            m.tree.links.new(tint.outputs["Result"], snowy.inputs["A"])
-            snowy.inputs["B"].default_value = (0.88, 0.91, 0.95, 1)
-            if part == "snow":
-                snowy.inputs["Factor"].default_value = 0
-            # The shade between the boughs, near and wide.
-            shade = 1.0
-            for distance, strength in ((0.25, 0.30), (1.6, 0.45)) if part == "snow" else ((0.25, 0.45), (1.6, 0.65)):
-                hidden = m.node("ShaderNodeAmbientOcclusion", samples=4)
-                hidden.inputs["Distance"].default_value = distance
-                shade = m.math("MULTIPLY", shade, m.math("ADD", 1 - strength, m.math("MULTIPLY", hidden.outputs["AO"], strength)))
-            scaled = m.node("ShaderNodeVectorMath", operation="SCALE")
-            m.tree.links.new(snowy.outputs["Result"], scaled.inputs[0])
-            m.feed(scaled.inputs["Scale"], shade)
-            m.emit(scaled.outputs[0])
-        found[part] = m.material
-    return found
+            mix = m.node("ShaderNodeMix", data_type="RGBA")
+            m.feed(mix.inputs["Factor"], m.math("ADD", m.math("MULTIPLY", each, 0.5), m.math("MULTIPLY", speck, 0.5)))
+            mix.inputs["A"].default_value, mix.inputs["B"].default_value = (*dark, 1), (*pale, 1)
+            tint = next(o for o in mix.outputs if o.type == "RGBA")
+        dusted = m.node("ShaderNodeMix", data_type="RGBA")
+        m.feed(dusted.inputs["Factor"], 0.0 if part == "snow" else white)
+        a, b = (next(i for i in dusted.inputs if i.type == "RGBA" and i.name == name) for name in "AB")
+        m.tree.links.new(tint, a)
+        b.default_value = (0.88, 0.91, 0.95, 1)
+        # The shade between the boughs, near and wide.
+        shade = 1.0
+        for distance, strength in ((0.25, 0.30), (1.6, 0.45)) if part == "snow" else ((0.25, 0.45), (1.6, 0.65)):
+            hidden = m.node("ShaderNodeAmbientOcclusion", samples=4)
+            hidden.inputs["Distance"].default_value = distance
+            shade = m.math("MULTIPLY", shade, m.math("ADD", 1 - strength, m.math("MULTIPLY", hidden.outputs["AO"], strength)))
+        scaled = m.node("ShaderNodeVectorMath", operation="SCALE")
+        m.tree.links.new(next(o for o in dusted.outputs if o.type == "RGBA"), scaled.inputs[0])
+        m.feed(scaled.inputs["Scale"], shade)
+        m.emit(scaled.outputs[0])
+    if picture and picture.alpha:
+        cut = m.node("ShaderNodeMixShader")
+        m.feed(cut.inputs[0], m.math("GREATER_THAN", image(picture.alpha), 0.35))
+        m.tree.links.new(m.node("ShaderNodeBsdfTransparent").outputs[0], cut.inputs[1])
+        m.tree.links.new(m.emission.outputs[0], cut.inputs[2])
+        m.tree.links.new(cut.outputs[0], m.output.inputs["Surface"])
+    return m.material
 
 
 # --- Rendering ---------------------------------------------------------------------------------------------
@@ -744,6 +862,7 @@ def render(name, kind, cell):
     scene.cycles.use_denoising = False
     scene.cycles.use_adaptive_sampling = False
     scene.cycles.max_bounces = 0
+    scene.cycles.transparent_max_bounces = 64
     scene.cycles.filter_width = 1.1
     scene.render.resolution_x, scene.render.resolution_y = round(w * SCALE), round(h * SCALE)
     scene.render.film_transparent = True
@@ -814,7 +933,7 @@ def build(sheet_name):
             bpy.ops.wm.read_factory_settings(use_empty=True)
             random.seed(name)
             rng = np.random.default_rng(len(name))
-            grow(name, materials(kind, name not in UNCROWNED, snowy), snowy)
+            grow(name, Paint(kind, name not in UNCROWNED, snowy), snowy)
             sprite = render(name, kind, cell)
             left, bottom = round(cell[0] * SCALE), max(h - round(cell[1] * SCALE) - sprite.shape[0], 0)
             sheet[bottom:bottom + sprite.shape[0], left:left + sprite.shape[1]] = sprite
@@ -839,5 +958,6 @@ def build(sheet_name):
 
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
+    cc0.check()
     for name in [a for a in ARGS if not a.startswith("--")] or SHEETS:
         build(name)
