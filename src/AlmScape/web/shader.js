@@ -682,11 +682,12 @@ void main() {
   phase = hash(vec2(gl_InstanceID, 77.0)) * 40.0;
   bends = uBends[gl_InstanceID];
   colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
-  swaying = bends * uSway * (0.15 + min(abs(uWind), 45.0) / 45.0);
+  swaying = bends * uSway * (0.35 + min(abs(uWind), 40.0) / 32.0);
   vec2 p = place.xy + at * place.zw;
-  // The wind leans on them, and they swing around that.
-  float bend = 0.45 * sign(uWind) + 0.5 * sin(uTime * 0.9 + phase) + 0.2 * sin(uTime * 2.1 + phase * 1.7);
-  p.x += swaying * bend * 0.020 * at.y * at.y * place.w * uSize.y / uSize.x;
+  // The wind leans on them, and they swing around that; gusts run over them, so they swing now more, now less.
+  float gust = 1.0 + 0.5 * sin(uTime * 0.37 - place.x * 5.0);
+  float bend = 0.45 * sign(uWind) + gust * (0.6 * sin(uTime * 1.1 + phase) + 0.25 * sin(uTime * 2.4 + phase * 1.7));
+  p.x += swaying * bend * 0.035 * at.y * at.y * place.w * uSize.y / uSize.x;
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
@@ -708,7 +709,7 @@ void main() {
   // The boughs nod, the more the farther out they are.
   float reach = abs(at.x - 0.5) * 2.0;
   float beat = noise(vec2(at.y * 13.0, phase + (at.x < 0.5 ? 3.0 : 9.0))) * 12.0;
-  vec2 from = at + vec2(0.25, 1.0) * swaying * reach * 0.006 * sin(uTime * 2.3 + beat);
+  vec2 from = at + vec2(0.25, 1.0) * swaying * reach * 0.010 * sin(uTime * 2.7 + beat);
   vec2 t = cell.xy + clamp(from, 0.0, 1.0) * cell.zw;
   vec4 seen = texture(uColor, t, -0.6);
   if (seen.a < 0.01) discard;
