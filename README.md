@@ -61,10 +61,10 @@ The files are not code-signed, so Windows SmartScreen may warn on the first run.
 dotnet run --project src/AlmScape -c Release
 ```
 
-Tests of the astronomy, weather and season code (Node.js):
+Tests of the astronomy, weather, season and tree code (Node.js):
 
 ```powershell
-node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/stars.test.mjs
+node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/stars.test.mjs tests/trees.test.mjs
 ```
 
 ## The mountain pictures
@@ -80,6 +80,19 @@ building the app needs neither Blender nor the data.
 
 `--preview` writes a small lit picture to `scene/out/`; without it the real layers go to
 `src/AlmScape/web/`. Without a view name all of them are rendered.
+
+## The trees
+
+`scene/trees.py` grows the trees in the foreground from rules, without any models or textures, and
+renders them with Blender to one sheet of sprites per season, `trees-<season>-*.webp`. What stands where in
+which view and season is in `src/AlmScape/web/trees.js`. So far that is the Eibsee in winter; other views and
+seasons have no trees in the foreground.
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" --background --factory-startup --python scene/trees.py -- --preview winter
+```
+
+`--preview` writes a smaller sheet and a lit picture of it to `scene/out/`.
 
 ## The stars
 
