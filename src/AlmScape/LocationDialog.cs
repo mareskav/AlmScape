@@ -13,6 +13,7 @@ internal sealed partial class LocationDialog : Form
     private readonly TextBox _search = new() { Width = 320, PlaceholderText = "Town or place" };
     private readonly ListBox _found = new() { Width = 400, Height = 110, IntegralHeight = false };
     private readonly TextBox _input = new() { Width = 400 };
+    private readonly CheckBox _follow = new() { AutoSize = true, Text = "Keep following this computer's location" };
     private readonly Label _place = new() { AutoSize = true, MaximumSize = new Size(400, 0), UseMnemonic = false };
     private readonly Label _error = new() { AutoSize = true, MaximumSize = new Size(400, 0),
         ForeColor = Application.IsDarkModeEnabled ? Color.Salmon : Color.Firebrick };
@@ -21,6 +22,7 @@ internal sealed partial class LocationDialog : Form
     public double Longitude { get; private set; }
     /// <summary>The name shown for the accepted coordinates; null when it is not known.</summary>
     public string? PlaceName { get; private set; }
+    public bool Follow => _follow.Checked;
 
     public event Action? Accepted;
 
@@ -45,7 +47,13 @@ internal sealed partial class LocationDialog : Form
         _input.Text = string.Create(CultureInfo.InvariantCulture, $"{latitude}, {longitude}");
         if (place is not null) _picked = (_input.Text, place);
         ShowPlace();
-        _input.TextChanged += (_, _) => ShowPlace();
+        _follow.Checked = settings.FollowLocation;
+        _input.TextChanged += (_, _) =>
+        {
+            // Typing a place means staying with it. Text set by the program leaves Modified false.
+            if (_input.Modified) _follow.Checked = false;
+            ShowPlace();
+        };
         var ok = new Button { Text = "OK", AutoSize = true };
         var cancel = new Button { Text = "Cancel", AutoSize = true };
         ok.Click += (_, _) => Accept();
@@ -62,12 +70,18 @@ internal sealed partial class LocationDialog : Form
         _found.SelectedIndexChanged += (_, _) =>
         {
             if (_found.SelectedItem is not Place place) return;
+            _follow.Checked = false;
             Fill(place.Latitude, place.Longitude);
             Pick(place.Name);
         };
         _found.DoubleClick += (_, _) =>
         {
             if (_found.SelectedItem is not null) Accept();
+        };
+        // Ticked by hand: find the position at once, which also tells when Windows does not allow it.
+        _follow.Click += async (_, _) =>
+        {
+            if (_follow.Checked) await Try(here, LocateAsync);
         };
         var searching = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
         searching.Controls.AddRange([_search, search]);
@@ -78,6 +92,7 @@ internal sealed partial class LocationDialog : Form
         layout.Controls.Add(searching);
         layout.Controls.Add(_found);
         layout.Controls.Add(here);
+        layout.Controls.Add(_follow);
         layout.Controls.Add(_place);
         layout.Controls.Add(new Label { AutoSize = true, Text = "GPS latitude, longitude, for example 47.4212, 10.9853" });
         layout.Controls.Add(_input);
@@ -140,6 +155,7 @@ internal sealed partial class LocationDialog : Form
             }
             return;
         }
+        _follow.Checked = false;
         _error.Text = "Windows does not allow it. Turn on location access for desktop apps, then try again.";
         Process.Start(new ProcessStartInfo("ms-settings:privacy-location") { UseShellExecute = true });
     }

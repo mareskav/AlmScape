@@ -10,6 +10,9 @@ namespace AlmScape;
 internal sealed class WallpaperContext : ApplicationContext
 {
     private const int Attempts = 5;
+    // Following the computer: how often to ask where it is, and how far it must have moved, in metres.
+    private static readonly TimeSpan LocateEvery = TimeSpan.FromMinutes(10);
+    private const double Moved = 3000;
 
     private readonly Settings _settings = Settings.Load();
     private readonly List<(WallpaperForm Form, IntPtr Handle)> _windows = [];
@@ -24,6 +27,8 @@ internal sealed class WallpaperContext : ApplicationContext
     private LocationDialog? _locationDialog;
     private Action? _balloonClicked;
     private string? _nameAsked;
+    private bool _locating;
+    private DateTime _locateAt;
     private bool _building;
     private bool _rebuildWanted = true;
     private int _failures;
@@ -129,12 +134,46 @@ internal sealed class WallpaperContext : ApplicationContext
         {
             _settings.Latitude = dialog.Latitude;
             _settings.Longitude = dialog.Longitude;
+            _settings.FollowLocation = dialog.Follow;
+            _locateAt = default;
             if (dialog.PlaceName is { } name) _settings.SetPlace(name);
             _settings.Save();
             SettingsChanged();
         };
         dialog.Show();
         dialog.Activate();
+    }
+
+    /// <summary>Moves the location along with the computer.</summary>
+    private async Task FollowAsync()
+    {
+        _locating = true;
+        _locateAt = DateTime.UtcNow + LocateEvery;
+        var coordinates = _settings.Coordinates;
+        try
+        {
+            if (await Places.CurrentAsync() is not { } found) return;
+            // Changed or switched off while waiting.
+            if (!_settings.FollowLocation || coordinates != _settings.Coordinates) return;
+            var distance = Places.Distance(_settings.Latitude, _settings.Longitude, found.Latitude, found.Longitude);
+            // A position that could be off by more than the move says nothing about a move.
+            if (distance < Math.Max(Moved, found.Accuracy)) return;
+            // About a kilometre is enough for the sky and the weather, and is less to keep about the user.
+            _settings.Latitude = Math.Round(found.Latitude, 2);
+            _settings.Longitude = Math.Round(found.Longitude, 2);
+            _settings.Save();
+            Log.Write("location: followed a move");
+            SettingsChanged();
+        }
+        // Location errors have many types; the next round tries again.
+        catch (Exception error)
+        {
+            Log.Write($"location: {error.Message}");
+        }
+        finally
+        {
+            _locating = false;
+        }
     }
 
     private void Tick()
@@ -145,6 +184,8 @@ internal sealed class WallpaperContext : ApplicationContext
             TellIfBroken();
         }
         if (!_locked) _updates.Tick();
+        if (!_locked && !_power.DisplayOff && _settings.FollowLocation && !_locating && DateTime.UtcNow >= _locateAt)
+            _ = FollowAsync();
         if (_building) return;
 
         // Explorer restarts destroy our child windows together with their parent.
