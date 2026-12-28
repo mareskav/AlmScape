@@ -86,6 +86,16 @@ detail on them is made up. A view takes from 4 to 10 minutes to render.
 `--preview` writes a small lit picture to `scene/out/`; without it the real layers go to
 `src/AlmScape/web/`. Without a view name all of them are rendered.
 
+## The snow
+
+`scene/snow.py` makes the grain of the snow close by, `snow.webp`, from two maps of
+[Snow 02](https://polyhaven.com/a/snow_02) by Poly Haven (CC0). They are not in the repository; the script says
+where it wants them. The result is committed, so only changing it needs them.
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" --background --factory-startup --python scene/snow.py
+```
+
 ## The trees
 
 `scene/trees.py` grows the trees in the foreground from rules, without any models or textures, and
@@ -156,5 +166,6 @@ The code is MIT, see [LICENSE](LICENSE). The mountains are rendered from elevati
 produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 The stars come from the HYG database by David Nash (astronexus),
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), the grain of the snow from
+[Poly Haven](https://polyhaven.com/a/snow_02), CC0. See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

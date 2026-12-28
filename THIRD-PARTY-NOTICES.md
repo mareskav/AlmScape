@@ -31,6 +31,13 @@ and so is stars.bin; the licence does not extend to the code.
 Changes: reduced to the stars down to magnitude 6.5 without the Sun and without companions counted
 twice, and to position, magnitude and colour, rounded and repacked by scene/stars.py.
 
+Snow texture
+------------
+
+src/AlmScape/web/snow.webp is made by scene/snow.py from "Snow 02" by Poly Haven
+(https://polyhaven.com/a/snow_02), which is in the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
 Weather data
 ------------
 
