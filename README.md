@@ -41,6 +41,10 @@ on undocumented Explorer behaviour, so a Windows update may break it.
 - **Forecast card**, off by default: the weather now, the next hours and three days, in the corner of your
   choice on the main monitor (**Forecast card** in the tray menu). It can also show your own [TMEP](https://tmep.cz) sensors: put the
   addresses of their JSON exports under **TMEP sensors on the card…**. A pressure in ppm is labelled as CO₂.
+- **Weather source** in the tray menu: [Open-Meteo](https://open-meteo.com) (default),
+  [MET Norway](https://api.met.no) ([CC BY 4.0](https://api.met.no/doc/License)),
+  [OpenWeatherMap](https://openweathermap.org) with your own API key (weather data provided by OpenWeather), or your own
+  source that answers like Open-Meteo. Only Open-Meteo and a source of your own report lying snow.
 - **Seasons** follow the date (reversed south of the equator): snow line, meadows, larches. Snow lying at your
   location covers the landscape.
 - **Movement:** birds on dry days, trees swaying with the wind.
@@ -75,6 +79,9 @@ hand switches it off.
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
 | `ForecastCard` | `off`, or `top-left`, `top-right`, `bottom-left`, `bottom-right`; also in the tray menu | `off` |
+| `Provider` | `open-meteo`, `met-norway`, `openweathermap` or `custom` | `open-meteo` |
+| `OpenWeatherMapKey`, `CustomKey` | API keys, stored encrypted; enter them in the tray menu | empty |
+| `CustomAddress` | address of your own source; `{latitude}`, `{longitude}` and `{key}` are filled in | empty |
 | `TmepSensors` | addresses of JSON exports of TMEP sensors, shown on the forecast card; also in the tray menu | `[]` |
 | `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are in the tray menu) | `auto` |
 | `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
@@ -89,8 +96,8 @@ hand switches it off.
 ## Privacy
 
 A search in **Location…** sends the typed name to `geocoding-api.open-meteo.com` (place data from
-[GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` or the forecast card on, the app asks `api.open-meteo.com` every 30 minutes for the weather, sending
-the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With the card on, the app also asks each address entered for a TMEP sensor
+[GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` or the forecast card on, the app asks the chosen weather source every 30 minutes for the weather (`api.open-meteo.com` unless you choose another),
+sending the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With the card on, the app also asks each address entered for a TMEP sensor
 every 2 minutes; the addresses, which may hold a key, are kept in the settings file and are not logged. With
 any other choice, and without a search, it makes no network requests of its own, with two exceptions: the
 update check described below, and the tray

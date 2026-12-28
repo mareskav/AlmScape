@@ -1,3 +1,5 @@
+import { toOpenMeteo } from './providers.js';
+
 // What the renderer needs to know about the weather. Amounts are 0..1, ground is lying snow, wind and its gusts are km/h, from is the direction it blows from.
 const make = values => {
   const weather = { cloud: 0.3, fog: 0, rain: 0, snow: 0, storm: 0, ground: 0, wind: 6, from: 270, ...values };
@@ -59,8 +61,10 @@ export function fromOpenMeteo(current) {
   });
 }
 
-/** A message of the host: {mode: "live", current: {...}} or {mode: "rain"}. */
-export const fromMessage = ({ mode, current }) => (mode === 'live' ? fromOpenMeteo(current) : PRESETS[mode] ?? FAIR);
+/** A message of the host: {mode: "live", provider, body} with the answer of the source, or {mode: "rain"}. */
+export const fromMessage = ({ mode, provider, body }, now = Date.now()) => (mode === 'live'
+  ? fromOpenMeteo(toOpenMeteo(provider, body, now)?.current)
+  : PRESETS[mode] ?? FAIR);
 
 /** Wind across the picture in km/h, positive to the right, for a camera looking towards `heading`. */
 export const crosswind = ({ wind, from }, heading) => -wind * Math.sin(((from - heading) * Math.PI) / 180);

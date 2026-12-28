@@ -1,17 +1,26 @@
 using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace AlmScape;
 
-/// <summary>Weather from Open-Meteo, or the one chosen in the tray menu, and the forecast, as messages for the renderer.</summary>
+/// <summary>Weather from the chosen source, or the one chosen in the tray menu, and the forecast, as messages for the renderer.</summary>
 internal sealed class WeatherService(Settings settings)
 {
     /// <summary>Tray menu choices. Without the forecast card, only the live one makes network requests.</summary>
     public static readonly (string Id, string Name)[] Modes =
     [
-        ("live", "Live (Open-Meteo)"), ("clear", "Clear"), ("cloudy", "Cloudy"), ("overcast", "Overcast"),
+        ("live", "Live"), ("clear", "Clear"), ("cloudy", "Cloudy"), ("overcast", "Overcast"),
         ("fog", "Fog"), ("rain", "Rain"), ("snow", "Snow"), ("storm", "Thunderstorm"),
+    ];
+
+    public static readonly (string Id, string Name)[] Providers =
+    [
+        ("open-meteo", "Open-Meteo"), ("met-norway", "MET Norway"), ("openweathermap", "OpenWeatherMap (own key)"),
+        ("custom", "Own source"),
     ];
 
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(30);
@@ -26,7 +35,8 @@ internal sealed class WeatherService(Settings settings)
     private Report? _report = LoadCache();
     private bool _fetching;
 
-    private sealed record Report(string Query, DateTime FetchedUtc, string Current, string? Forecast = null);
+    private sealed record Report(
+        string Query, DateTime FetchedUtc, string Provider, string Body, DateTimeOffset? LastModified = null);
 
     /// <summary>There is a recent report for the place.</summary>
     public bool HasReport => _report is { } report && report.Query == Query && Age(report) < TooOld;
@@ -34,21 +44,40 @@ internal sealed class WeatherService(Settings settings)
     // Without the sign, so that a report from a wrongly set clock does not stay for ever.
     private static TimeSpan Age(Report report) => (DateTime.UtcNow - report.FetchedUtc).Duration();
 
-    /// <summary>About 10 km: enough for the weather, not enough to point at a home.</summary>
-    private string Query => string.Create(CultureInfo.InvariantCulture,
-        $"latitude={Math.Round(settings.Latitude, 1)}&longitude={Math.Round(settings.Longitude, 1)}");
+    // About 10 km: enough for the weather, not enough to point at a home.
+    private string Latitude => Math.Round(settings.Latitude, 1).ToString(CultureInfo.InvariantCulture);
+    private string Longitude => Math.Round(settings.Longitude, 1).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>What a report answers: the source and the place.</summary>
+    private string Query
+    {
+        get
+        {
+            // An own address can hold a key, so the cache gets only a digest of it.
+            var own = settings.Provider == "custom"
+                ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(settings.CustomAddress)))[..12]
+                : "";
+            return $"{settings.Provider}{own}|{Latitude}|{Longitude}";
+        }
+    }
 
     private bool Wanted => settings.Weather == "live" || settings.ForecastCard != "off";
 
-    /// <summary>The body of the last answer, for the forecast card; null without a recent one.</summary>
-    public string? Forecast => HasReport ? _report!.Forecast : null;
+    /// <summary>The source and its last answer, for the forecast card; null without a recent one.</summary>
+    public JsonObject? Forecast => HasReport
+        ? new JsonObject { ["provider"] = _report!.Provider, ["body"] = JsonNode.Parse(_report.Body) }
+        : null;
 
     public string Message
     {
         get
         {
             var message = new JsonObject { ["mode"] = settings.Weather };
-            if (settings.Weather == "live" && HasReport) message["current"] = JsonNode.Parse(_report!.Current);
+            if (settings.Weather != "live" || Forecast is not { } forecast) return message.ToJsonString();
+            message["provider"] = forecast["provider"]!.DeepClone();
+            message["body"] = forecast["body"]!.DeepClone();
+            // A forecast covers many hours, so the renderer has to read an unchanged one again as they pass.
+            message["hour"] = DateTime.UtcNow.Hour;
             return message.ToJsonString();
         }
     }
@@ -63,33 +92,38 @@ internal sealed class WeatherService(Settings settings)
             _nextFor = query;
             // A fresh enough report from the last run saves a request.
             _nextFetch = _report is { } cached && cached.Query == query && Age(cached) < Interval
-                // One cached by an earlier version has no forecast.
-                && cached.Forecast is not null
                 ? cached.FetchedUtc + Interval
                 : DateTime.MinValue;
         }
         if (DateTime.UtcNow < _nextFetch) return;
 
         _fetching = true;
+        var provider = settings.Provider;
         try
         {
-            var body = await Http.GetStringAsync($"https://api.open-meteo.com/v1/forecast?{query}"
-                + "&current=weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
-                + ",rain,showers,snowfall,snow_depth,temperature_2m,apparent_temperature,relative_humidity_2m,is_day"
-                + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=13"
-                + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-                + "&forecast_days=4&timezone=auto");
-            var current = JsonNode.Parse(body)?["current"] ?? throw new JsonException("no current weather");
-            _report = new Report(query, DateTime.UtcNow, current.ToJsonString(), body);
             _nextFetch = DateTime.UtcNow + Interval;
-            Log.Write($"weather: code {current["weather_code"]}, clouds {current["cloud_cover"]} %");
+            var last = _report?.Query == query ? _report : null;
+            var (body, lastModified, expires) = await FetchAsync(provider, last?.LastModified);
+            // MET Norway asks not to be asked again before its answer runs out.
+            if (expires?.UtcDateTime is { } until && until > _nextFetch) _nextFetch = until;
+            _report = body is null
+                ? last! with { FetchedUtc = DateTime.UtcNow }
+                : new Report(query, DateTime.UtcNow, provider, body, lastModified);
+            Log.Write($"weather: {provider} {(body is null ? "unchanged" : "answered")}");
             SaveCache(_report);
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException
-            or InvalidOperationException)
+            or InvalidOperationException or UriFormatException)
         {
             _nextFetch = DateTime.UtcNow + Retry;
-            Log.Write($"weather: {error.Message}");
+            // Addresses can hold a key, and some messages repeat them.
+            var why = error switch
+            {
+                HttpRequestException { StatusCode: { } status } => $"status {(int)status}",
+                JsonException => error.Message,
+                _ => error.GetType().Name,
+            };
+            Log.Write($"weather: {provider}: {why}");
         }
         finally
         {
@@ -97,10 +131,69 @@ internal sealed class WeatherService(Settings settings)
         }
     }
 
+    /// <summary>The answer of the source; a null body means it has not changed since <paramref name="since"/>.</summary>
+    private async Task<(string? Body, DateTimeOffset? LastModified, DateTimeOffset? Expires)> FetchAsync(
+        string provider, DateTimeOffset? since)
+    {
+        switch (provider)
+        {
+            case "met-norway":
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get,
+                    $"https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={Latitude}&lon={Longitude}");
+                request.Headers.IfModifiedSince = since;
+                using var response = await Http.SendAsync(request);
+                var expires = response.Content.Headers.Expires;
+                if (since is not null && response.StatusCode == HttpStatusCode.NotModified) return (null, since, expires);
+                response.EnsureSuccessStatusCode();
+                var body = await response.Content.ReadAsStringAsync();
+                Require(JsonNode.Parse(body)?["properties"]?["timeseries"] is JsonArray { Count: > 0 });
+                return (body, response.Content.Headers.LastModified, expires);
+            }
+            case "openweathermap":
+            {
+                var key = Secret.Reveal(settings.OpenWeatherMapKey);
+                if (key.Length == 0) throw new JsonException("no key entered");
+                var query = $"?lat={Latitude}&lon={Longitude}&units=metric&appid={Uri.EscapeDataString(key)}";
+                var current = JsonNode.Parse(await Http.GetStringAsync("https://api.openweathermap.org/data/2.5/weather" + query));
+                var forecast = JsonNode.Parse(await Http.GetStringAsync("https://api.openweathermap.org/data/2.5/forecast" + query));
+                Require(current?["weather"] is JsonArray && forecast?["list"] is JsonArray);
+                return (new JsonObject { ["current"] = current, ["forecast"] = forecast }.ToJsonString(), null, null);
+            }
+            case "custom":
+            {
+                if (settings.CustomAddress.Length == 0) throw new JsonException("no address entered");
+                var address = settings.CustomAddress.Replace("{latitude}", Latitude).Replace("{longitude}", Longitude)
+                    .Replace("{key}", Uri.EscapeDataString(Secret.Reveal(settings.CustomKey)));
+                var body = await Http.GetStringAsync(address);
+                Require(JsonNode.Parse(body)?["current"]?["weather_code"] is not null);
+                return (body, null, null);
+            }
+            default:
+            {
+                var body = await Http.GetStringAsync($"https://api.open-meteo.com/v1/forecast?latitude={Latitude}&longitude={Longitude}"
+                    + "&current=weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+                    + ",rain,showers,snowfall,snow_depth,temperature_2m,apparent_temperature,relative_humidity_2m,is_day"
+                    + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=13"
+                    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+                    + "&forecast_days=4&timezone=auto");
+                Require(JsonNode.Parse(body)?["current"] is not null);
+                return (body, null, null);
+            }
+        }
+    }
+
+    private static void Require(bool expected)
+    {
+        if (!expected) throw new JsonException("an answer of an unexpected shape");
+    }
+
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd($"AlmScape/{AppInfo.Version}");
+        var handler = new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 2 << 20 };
+        // MET Norway refuses applications that do not say who they are.
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"AlmScape/{AppInfo.Version} (+https://github.com/mareskav/AlmScape)");
         return client;
     }
 
@@ -110,8 +203,8 @@ internal sealed class WeatherService(Settings settings)
         {
             if (!File.Exists(CachePath)) return null;
             var report = JsonSerializer.Deserialize<Report>(File.ReadAllText(CachePath));
-            if (report?.Current is null) return null;
-            JsonNode.Parse(report.Current);
+            if (report?.Body is null || report.Provider is null) return null;
+            JsonNode.Parse(report.Body);
             return report;
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)

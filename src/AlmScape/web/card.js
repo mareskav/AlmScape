@@ -1,6 +1,8 @@
 // The forecast card in a corner of the wallpaper: plain HTML over the picture, redrawn when its data change
 // and as the hours pass.
 
+import { SOURCES, toOpenMeteo } from './providers.js';
+
 // WMO weather codes: the highest code of each group, its picture and name.
 const CONDITIONS = [
   [0, '☀️', 'Clear'], [2, '🌤️', 'Partly cloudy'], [3, '☁️', 'Overcast'], [48, '🌫️', 'Fog'], [57, '🌦️', 'Drizzle'],
@@ -24,6 +26,9 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
   // The time of the place, written as if it were UTC.
   const local = new Date(now + offset * 1000).toISOString();
   const later = hourly.time.map((time, i) => ({ time, i })).filter(({ time }) => time > local.slice(0, 16));
+  // Sources differ in how far apart their hours are; the card shows them about three hours apart.
+  const spacing = later.length > 1 ? Date.parse(later[1].time) - Date.parse(later[0].time) : HOUR;
+  const step = Math.max(1, Math.round((3 * HOUR) / spacing));
   return {
     now: {
       ...condition(current.weather_code, current.is_day === 0),
@@ -32,8 +37,7 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
       humidity: Math.round(current.relative_humidity_2m),
       wind: Math.round(current.wind_speed_10m),
     },
-    // The next hour and every third one after it.
-    hours: later.filter((_, at) => at % 3 === 0).slice(0, 4).map(({ time, i }) => {
+    hours: later.filter((_, at) => at % step === 0).slice(0, 4).map(({ time, i }) => {
       const hour = Number(time.slice(11, 13));
       return {
         label: time.slice(11, 16),
@@ -116,10 +120,21 @@ function buildForecast({ now, hours, days }) {
 let shown = null;
 let timer = 0;
 
+// The forecast as it stands now; one a source sent in an unexpected shape is left out.
+function read(forecast, now) {
+  const body = forecast && toOpenMeteo(forecast.provider, forecast.body, now);
+  try {
+    return body ? forecastOf(body, now) : null;
+  } catch {
+    return null;
+  }
+}
+
 function draw() {
   const card = document.getElementById('card');
   const { corner, place, inset = {}, forecast, sensors = [] } = shown;
-  card.hidden = (!forecast && !sensors.length) || corner === 'off';
+  const coming = read(forecast, Date.now());
+  card.hidden = (!coming && !sensors.length) || corner === 'off';
   if (card.hidden) return;
   const [vertical, horizontal] = corner.split('-');
   card.style.inset = 'auto';
@@ -128,11 +143,13 @@ function draw() {
     card.style[side] = `calc(2.5vh + ${(inset[side] ?? 0) / devicePixelRatio}px)`;
   }
   card.replaceChildren(element('div', 'place', place),
-    ...(forecast ? buildForecast(forecastOf(forecast, Date.now())) : []),
-    ...buildSensors(sensorsOf(sensors, Date.now())));
+    ...(coming ? buildForecast(coming) : []),
+    ...buildSensors(sensorsOf(sensors, Date.now())),
+    element('div', 'source', (coming && SOURCES[forecast.provider]) || ''));
 }
 
-/** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left}, forecast, sensors}. */
+/** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},
+ * forecast: {provider, body}, sensors}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);

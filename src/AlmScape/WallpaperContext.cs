@@ -27,6 +27,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private bool _locked;
     private LocationDialog? _locationDialog;
     private TmepDialog? _tmepDialog;
+    private SourceDialog? _sourceDialog;
     private readonly TmepService _tmep;
     private Action? _balloonClicked;
     private string? _nameAsked;
@@ -53,6 +54,7 @@ internal sealed class WallpaperContext : ApplicationContext
         };
         _menu.LocationWanted += AskLocation;
         _menu.SensorsWanted += AskSensors;
+        _menu.SourceWanted += AskSource;
         _menu.ExitWanted += ExitThread;
         _tray = new NotifyIcon { Icon = AppInfo.Icon(SystemInformation.SmallIconSize), ContextMenuStrip = _menu, Visible = true };
         _tray.MouseClick += (_, e) =>
@@ -168,6 +170,24 @@ internal sealed class WallpaperContext : ApplicationContext
         dialog.Activate();
     }
 
+    private void AskSource()
+    {
+        if (_sourceDialog is not null)
+        {
+            _sourceDialog.Activate();
+            return;
+        }
+        var dialog = _sourceDialog = new SourceDialog(_settings);
+        dialog.FormClosed += (_, _) => _sourceDialog = null;
+        dialog.Accepted += () =>
+        {
+            _settings.Save();
+            SettingsChanged();
+        };
+        dialog.Show();
+        dialog.Activate();
+    }
+
     /// <summary>Moves the location along with the computer.</summary>
     private async Task FollowAsync()
     {
@@ -273,7 +293,7 @@ internal sealed class WallpaperContext : ApplicationContext
                 ["bottom"] = bounds.Bottom - free.Bottom,
                 ["left"] = free.Left - bounds.Left,
             },
-            ["forecast"] = forecast is null ? null : JsonNode.Parse(forecast),
+            ["forecast"] = forecast,
             ["sensors"] = _tmep.Readings,
         }.ToJsonString();
     }
