@@ -474,6 +474,19 @@ float snowfall(vec2 p) {
   return sum;
 }
 
+// The look of an HDR photograph: open shadows, richer contrast and colour. At night only the land gets it,
+// as in a long exposure; the sky keeps its real darkness.
+vec3 grade(vec3 col, float land, float day) {
+  float l = max(dot(col, vec3(0.25, 0.65, 0.10)), 1e-4);
+  float open = l * (1.0 + mix(1.5, 1.1, day) * land * exp(-6.0 * l)) * (1.0 + 0.05 * day);
+  float s = min(open, 1.0);
+  open += 0.9 * day * s * (1.0 - s) * (s - 0.62);   // contrast, around the tone of snow in the shade
+  col *= open / l;
+  // Pale colours gain more than those already strong; none under a grey sky, and in the dark little colour is left.
+  float strong = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+  return max(mix(vec3(open), col, mix(1.0 - 0.45 * land, 1.0 + 0.35 * (1.0 - min(strong * 1.6, 1.0)) * (1.0 - overcast()), day)), 0.0);
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
   float day = smoothstep(-8.0, 8.0, uSunAlt);
@@ -539,6 +552,8 @@ void main() {
   }
   if (uPrecipitation * uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.80, 0.84, 0.90), day), min(rainfall(p), 1.0) * 0.4);
   if (uPrecipitation * uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p), 1.0) * 0.85);
+
+  col = grade(col, near.a, day);
 
   // Highlights roll off instead of clipping, and a little noise hides the banding of smooth gradients.
   vec3 over = max(col - 0.70, 0.0);
