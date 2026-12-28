@@ -54,6 +54,33 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
   };
 }
 
+// A sensor sends every few minutes; one silent for longer than this has its time shown.
+const SILENT = HOUR;
+
+/** What the card shows of the readings of TMEP sensors, as their JSON export gives them. */
+export function sensorsOf(readings, now) {
+  return readings.map(reading => {
+    // TMEP writes the time of the sensor's place, taken to be the computer's.
+    const time = String(reading.cas ?? '').replace(' ', 'T');
+    const number = (value, digits) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))
+      ? null : Number(value).toFixed(digits));
+    const temperature = number(reading.teplota, 1);
+    const humidity = number(reading.vlhkost, 0);
+    const pressure = number(reading.tlak, 0);
+    const unit = reading.tlak_jednotka || 'hPa';
+    return {
+      name: String(reading.nadpis || reading.umisteni || 'Sensor'),
+      temperature: temperature === null ? '–' : `${temperature} ${reading.teplota_jednotka || '°C'}`,
+      values: [
+        humidity > 0 && `${humidity} ${reading.vlhkost_jednotka || '%'}`,
+        // TMEP has no field of its own for CO2; it comes as a pressure in ppm.
+        pressure > 0 && (unit === 'ppm' ? `CO₂ ${pressure} ppm` : `${pressure} ${unit}`),
+      ].filter(Boolean).join(' · '),
+      silentSince: now - Date.parse(time) > SILENT ? time.slice(11, 16) : '',
+    };
+  });
+}
+
 const element = (tag, className, ...children) => {
   const made = document.createElement(tag);
   if (className) made.className = className;
@@ -62,9 +89,15 @@ const element = (tag, className, ...children) => {
   return made;
 };
 
-function build(place, { now, hours, days }) {
+function buildSensors(sensors) {
+  if (!sensors.length) return [];
+  return [element('div', 'sensors', ...sensors.map(sensor => element('div', sensor.silentSince ? 'silent' : '',
+    element('span', 'name', sensor.name), element('span', 'values', sensor.values), element('b', '', sensor.temperature),
+    ...(sensor.silentSince ? [element('span', 'since', `silent since ${sensor.silentSince}`)] : []))))];
+}
+
+function buildForecast({ now, hours, days }) {
   return [
-    element('div', 'place', place),
     element('div', 'now',
       element('span', 'icon', now.icon),
       element('span', 'temperature', now.temperature),
@@ -85,8 +118,8 @@ let timer = 0;
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, place, inset = {}, forecast } = shown;
-  card.hidden = !forecast || corner === 'off';
+  const { corner, place, inset = {}, forecast, sensors = [] } = shown;
+  card.hidden = (!forecast && !sensors.length) || corner === 'off';
   if (card.hidden) return;
   const [vertical, horizontal] = corner.split('-');
   card.style.inset = 'auto';
@@ -94,10 +127,12 @@ function draw() {
   for (const side of [vertical, horizontal]) {
     card.style[side] = `calc(2.5vh + ${(inset[side] ?? 0) / devicePixelRatio}px)`;
   }
-  card.replaceChildren(...build(place, forecastOf(forecast, Date.now())));
+  card.replaceChildren(element('div', 'place', place),
+    ...(forecast ? buildForecast(forecastOf(forecast, Date.now())) : []),
+    ...buildSensors(sensorsOf(sensors, Date.now())));
 }
 
-/** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left}, forecast}. */
+/** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left}, forecast, sensors}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);

@@ -14,6 +14,7 @@ internal sealed class TrayMenu : ContextMenuStrip
     /// <summary>A setting or Paused has changed.</summary>
     public event Action? Changed;
     public event Action? LocationWanted;
+    public event Action? SensorsWanted;
     public event Action? ExitWanted;
 
     public TrayMenu(Settings settings, WeatherService weather, UpdateService updates)
@@ -42,6 +43,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         if (_settings.Weather == "live") weather.Text = _weather.HasReport ? "Weather: Live" : "Weather: Live (no report yet)";
         Items.Add(weather);
         Items.Add(Choice("Forecast card", Settings.Corners, _settings.ForecastCard, id => _settings.ForecastCard = id));
+        Items.Add(Command("TMEP sensors on the card…", () => SensorsWanted?.Invoke()));
         Items.Add(new ToolStripSeparator());
         // How it is drawn.
         Items.Add(QualityMenu());

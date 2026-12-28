@@ -26,6 +26,8 @@ internal sealed class WallpaperContext : ApplicationContext
     private CoreWebView2Environment? _environment;
     private bool _locked;
     private LocationDialog? _locationDialog;
+    private TmepDialog? _tmepDialog;
+    private readonly TmepService _tmep;
     private Action? _balloonClicked;
     private string? _nameAsked;
     private bool _locating;
@@ -39,6 +41,7 @@ internal sealed class WallpaperContext : ApplicationContext
     public WallpaperContext()
     {
         _weather = new WeatherService(_settings);
+        _tmep = new TmepService(_settings);
         _updates = new UpdateService(_settings);
         _updates.Found += () => Tell($"AlmScape {_updates.Newer} is available. Click here to download it.",
             ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
@@ -49,6 +52,7 @@ internal sealed class WallpaperContext : ApplicationContext
             SettingsChanged();
         };
         _menu.LocationWanted += AskLocation;
+        _menu.SensorsWanted += AskSensors;
         _menu.ExitWanted += ExitThread;
         _tray = new NotifyIcon { Icon = AppInfo.Icon(SystemInformation.SmallIconSize), ContextMenuStrip = _menu, Visible = true };
         _tray.MouseClick += (_, e) =>
@@ -145,6 +149,25 @@ internal sealed class WallpaperContext : ApplicationContext
         dialog.Activate();
     }
 
+    private void AskSensors()
+    {
+        if (_tmepDialog is not null)
+        {
+            _tmepDialog.Activate();
+            return;
+        }
+        var dialog = _tmepDialog = new TmepDialog(_settings.TmepSensors);
+        dialog.FormClosed += (_, _) => _tmepDialog = null;
+        dialog.Accepted += () =>
+        {
+            _settings.TmepSensors = dialog.Addresses;
+            _settings.Save();
+            SettingsChanged();
+        };
+        dialog.Show();
+        dialog.Activate();
+    }
+
     /// <summary>Moves the location along with the computer.</summary>
     private async Task FollowAsync()
     {
@@ -200,7 +223,11 @@ internal sealed class WallpaperContext : ApplicationContext
         // Running for a while: earlier failures no longer count.
         if (_windows.Count > 0 && DateTime.UtcNow - _startedAt > TimeSpan.FromMinutes(1)) _failures = 0;
 
-        if (!_locked && !_power.DisplayOff) _weather.Tick();
+        if (!_locked && !_power.DisplayOff)
+        {
+            _weather.Tick();
+            _tmep.Tick();
+        }
         Update();
     }
 
@@ -247,6 +274,7 @@ internal sealed class WallpaperContext : ApplicationContext
                 ["left"] = free.Left - bounds.Left,
             },
             ["forecast"] = forecast is null ? null : JsonNode.Parse(forecast),
+            ["sensors"] = _tmep.Readings,
         }.ToJsonString();
     }
 
