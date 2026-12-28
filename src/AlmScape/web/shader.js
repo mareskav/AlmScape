@@ -807,10 +807,12 @@ flat in float phase;
 out vec4 color;
 
 void main() {
-  // The boughs nod, the more the farther out they are.
-  float reach = abs(at.x - 0.5) * 2.0;
-  float beat = noise(vec2(at.y * 13.0, phase + (at.x < 0.5 ? 3.0 : 9.0))) * 12.0;
-  vec2 from = at + vec2(0.25, 1.0) * swaying * reach * 0.010 * sin(uTime * 2.7 + beat);
+  // The boughs nod, the more the farther out they are. Neighbours have to move almost alike: where the beat changes
+  // within a few leaves, the picture is stretched and squeezed, and leaves and snow ripple like water.
+  float reach = (at.x - 0.5) * (at.x - 0.5) * 4.0;
+  float beat = phase + at.y * 2.5 + (at.x < 0.5 ? 0.0 : 2.0);
+  float nod = 0.7 * sin(uTime * 2.3 + beat) + 0.3 * sin(uTime * 3.9 + beat * 1.3);
+  vec2 from = at + vec2(0.25, 1.0) * swaying * reach * 0.012 * nod;
   vec2 t = cell.xy + clamp(from, 0.0, 1.0) * cell.zw;
   vec4 seen = texture(uColor, t, -0.6);
   if (seen.a < 0.01) discard;
