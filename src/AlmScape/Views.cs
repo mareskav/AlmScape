@@ -18,10 +18,11 @@ internal static class Views
             try
             {
                 using var document = JsonDocument.Parse(File.ReadAllText(file));
-                var name = document.RootElement.GetProperty("name").GetString();
-                if (name is not null) views.Add((Path.GetFileNameWithoutExtension(file), name));
+                // Other JSON files lie there too, such as those of the tree sheets; only views have a name.
+                if (document.RootElement.TryGetProperty("name", out var name) && name.GetString() is { } title)
+                    views.Add((Path.GetFileNameWithoutExtension(file), title));
             }
-            catch (Exception error) when (error is IOException or JsonException or KeyNotFoundException)
+            catch (Exception error) when (error is IOException or JsonException)
             {
                 Log.Write($"view {Path.GetFileName(file)}: {error.Message}");
             }
