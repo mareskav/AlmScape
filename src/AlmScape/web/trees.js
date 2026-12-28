@@ -79,6 +79,31 @@ const STANDS = {
       ground(0.16),
     ],
   },
+  // Little ground and low plants in front of the lakes, which lie at the left and in the middle.
+  oeschinensee: {
+    sheets: ALPINE,
+    stand: [
+      left('larch', 0.56, 0.06, 0.03),
+      right('larch', 0.44, 0.24, 0.03, true),
+      right('stone-pine', 0.60, 0.08, 0.03, true),
+      left('dwarf-pine', 0.12, 0.17, 0.01),
+      right('boulders', 0.11, 0.38, 0.01, true),
+      right('shrub', 0.09, 0.16, 0.02),
+      ground(0.10),
+    ],
+  },
+  hallstatt: {
+    sheets: VALLEY,
+    stand: [
+      left('spruce-slim', 0.60, 0.16, 0.02, true),
+      right('broadleaf', 0.58, 0.24, 0.01, true),
+      left('spruce', 0.82, 0.04, 0.01),
+      right('spruce', 0.72, 0.03, 0.02, true),
+      left('young', 0.18, 0.25, 0.01),
+      right('sapling', 0.15, 0.43, 0.01, true),
+      ground(0.10),
+    ],
+  },
 };
 
 // Three colours for what is grey on the green sheets: most leaves are between the first two, the rest and the
