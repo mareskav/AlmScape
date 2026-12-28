@@ -10,6 +10,7 @@ with the current season and weather, behind the desktop icons.
 - Views: the Zugspitze from the Eibsee, the Matterhorn from the Riffelsee, Mont Blanc from Lac Blanc,
   Eiger, Mönch and Jungfrau from the Männlichen and the Watzmann.
 - Sun and Moon positions are computed locally for the configured location.
+- The night sky shows the real stars and the Milky Way where they stand at that moment.
 - Current weather for the configured location: clouds, fog, rain, snow, thunderstorm and wind, from
   [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
 - Seasons follow the date (reversed south of the equator) or the tray menu: snow line, colours of the
@@ -63,7 +64,7 @@ dotnet run --project src/AlmScape -c Release
 Tests of the astronomy, weather and season code (Node.js):
 
 ```powershell
-node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs
+node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/stars.test.mjs
 ```
 
 ## The mountain pictures
@@ -79,6 +80,16 @@ building the app needs neither Blender nor the data.
 
 `--preview` writes a small lit picture to `scene/out/`; without it the real layers go to
 `src/AlmScape/web/`. Without a view name all of them are rendered.
+
+## The stars
+
+`src/AlmScape/web/stars.bin` holds the stars visible to the naked eye, packed by `scene/stars.py` from the
+[HYG database](https://github.com/astronexus/HYG-Database). It is committed; to make it again, take
+`hyg/CURRENT/hygdata_v40.csv.gz` from there and run:
+
+```powershell
+py scene/stars.py hygdata_v40.csv.gz
+```
 
 ## Settings
 
@@ -122,5 +133,7 @@ non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 
 The code is MIT, see [LICENSE](LICENSE). The mountains are rendered from elevation data:
 produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
-2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. See
+2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+The stars come from the HYG database by David Nash (astronexus),
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

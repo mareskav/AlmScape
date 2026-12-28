@@ -1,0 +1,9 @@
+stars.bin is derived from the HYG database v4.0 by David Nash (astronexus),
+https://github.com/astronexus/HYG-Database, which combines the Hipparcos Catalogue, the Yale Bright Star
+Catalogue and the Gliese Catalogue of Nearby Stars.
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International,
+https://creativecommons.org/licenses/by-sa/4.0/. It covers stars.bin, not the MIT-licensed code of AlmScape.
+
+Changes: reduced to the stars down to magnitude 6.5 without the Sun and without companions counted twice,
+and to position, magnitude and colour, rounded and repacked by scene/stars.py. Provided without warranty.

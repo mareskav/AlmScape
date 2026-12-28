@@ -2,7 +2,8 @@ Third-party notices
 ===================
 
 The MIT licence of this repository covers the code. The mountain images in
-src/AlmScape/web/*-{normal,data,shadow}.webp are derived from elevation data and carry the terms below.
+src/AlmScape/web/*-{normal,data,shadow}.webp, derived from elevation data, and the stars in
+src/AlmScape/web/stars.bin carry the terms below.
 
 Copernicus WorldDEM-30 (Copernicus DEM GLO-30)
 ----------------------------------------------
@@ -17,6 +18,18 @@ Whoever passes these images or adaptations of them on is bound by the same notic
 not endorsed by the European Union, ESA, DLR or Airbus.
 
 Licence: https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf
+
+HYG star database
+-----------------
+
+src/AlmScape/web/stars.bin is derived from the HYG database v4.0 by David Nash (astronexus),
+https://github.com/astronexus/HYG-Database, which combines the Hipparcos Catalogue, the Yale Bright Star
+Catalogue and the Gliese Catalogue of Nearby Stars. It is licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (https://creativecommons.org/licenses/by-sa/4.0/),
+and so is stars.bin; the licence does not extend to the code.
+
+Changes: reduced to the stars down to magnitude 6.5 without the Sun and without companions counted
+twice, and to position, magnitude and colour, rounded and repacked by scene/stars.py.
 
 Weather data
 ------------

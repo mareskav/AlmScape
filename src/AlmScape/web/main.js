@@ -1,7 +1,7 @@
-import { moonIllumination, moonPosition, sunPosition } from './astro.js';
+import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition } from './astro.js';
 import { momentAt } from './daytime.js';
 import { seasonAt } from './seasons.js';
-import { fragment, vertex } from './shader.js';
+import { ACROSS, fragment, HIGH, starFragment, starVertex, vertex } from './shader.js';
 import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
 
 const query = new URLSearchParams(location.search);
@@ -41,7 +41,11 @@ const report = message => host?.postMessage(message);
 const canvas = document.getElementById('scene');
 const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' });
 
-let uniforms;
+let scenery;
+let starlight;
+let catalogue = null;    // of real stars, see scene/stars.py
+let starArray;
+const STAR_BYTES = 8;
 let camera;
 let pictures;
 let textures = [];
@@ -60,28 +64,70 @@ function compile(type, source) {
   return shader;
 }
 
-function setUp() {
+/** A program with the uniforms it uses, by name. */
+function build(vertexSource, fragmentSource) {
   const program = gl.createProgram();
-  gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex));
-  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSource));
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  uniforms = Object.fromEntries(['uSize', 'uHeading', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uSunAz', 'uMoonAlt', 'uMoonAz',
-    'uMoonLit', 'uCloud', 'uFog', 'uRain', 'uSnow', 'uStorm', 'uWind', 'uDrift',
-    'uSeason', 'uSnowLine', 'uGround',
-    'uReflections', 'uPrecipitation', 'uMist', 'uLightning', 'uBirds', 'uSway', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
-    .map(name => [name, gl.getUniformLocation(program, name)]));
-  textures = [];
-  [uniforms.uNormal, uniforms.uData, uniforms.uShadow].forEach((uniform, unit) => gl.uniform1i(uniform, unit));
+  const uniforms = {};
+  for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+    const { name } = gl.getActiveUniform(program, i);
+    uniforms[name] = gl.getUniformLocation(program, name);
+  }
+  ['uNormal', 'uData', 'uShadow'].forEach((name, unit) => { if (uniforms[name]) gl.uniform1i(uniforms[name], unit); });
+  return { program, uniforms };
 }
 
-/** Hands the camera and pictures of the view to the shader, in place of the ones before. */
+/** Makes a program current and hands it those of the values, numbers by name, that it uses. */
+function use({ program, uniforms }, values) {
+  gl.useProgram(program);
+  for (const [name, value] of Object.entries(values)) {
+    if (!uniforms[name]) continue;
+    if (value.length === 9) gl.uniformMatrix3fv(uniforms[name], false, value);
+    else gl[`uniform${value.length ?? 1}fv`](uniforms[name], [value].flat());
+  }
+}
+
+function setUp() {
+  scenery = build(vertex, fragment);
+  starlight = null;
+  textures = [];
+  if (catalogue) setUpStars();
+}
+
+function setUpStars() {
+  starlight = build(starVertex, starFragment);
+  starArray = gl.createVertexArray();
+  gl.bindVertexArray(starArray);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, catalogue, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.SHORT, true, STAR_BYTES, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, false, STAR_BYTES, 6);
+  gl.bindVertexArray(null);
+}
+
+/** The app also works without the catalogue; then the shader makes the stars up. */
+async function loadStars() {
+  try {
+    const stars = await (await fetched('stars.bin')).arrayBuffer();
+    if (!stars.byteLength || stars.byteLength % STAR_BYTES) throw new Error('stars.bin: damaged');
+    catalogue = stars;
+    if (!scenery) return;
+    setUpStars();
+    if (paused && scene) draw(performance.now());
+  } catch (error) {
+    catalogue = null;
+    report(`made-up stars: ${error.message}`);
+  }
+}
+
+/** Hands the pictures of the view to the shaders, in place of the ones before. */
 function showView() {
-  gl.uniform1f(uniforms.uTanHalf, Math.tan((camera.fov * Math.PI) / 360));
-  gl.uniform1f(uniforms.uHorizon, camera.horizon);
-  gl.uniform1f(uniforms.uHeading, camera.heading);
-  gl.uniform1f(uniforms.uCameraZ, camera.height);
   textures.forEach(texture => gl.deleteTexture(texture));
   textures = pictures.map((picture, unit) => {
     const texture = gl.createTexture();
@@ -122,7 +168,7 @@ async function setScene(next) {
       if (turn !== sceneAsked) return viewPictures.forEach(picture => picture.close());
       pictures?.forEach(picture => picture.close());
       [camera, pictures] = [viewCamera, viewPictures];
-      if (!uniforms) setUp();
+      if (!scenery) setUp();
       showView();
     }
     const first = !scene;
@@ -137,9 +183,10 @@ async function setScene(next) {
   }
 }
 
-// The sky is squeezed to show more of it than the lens would: 220 degrees across, centred on the view.
 const onScreen = ({ altitude, azimuth }) =>
-  [(((azimuth - camera.heading + 540) % 360) - 180) / 220 + 0.5, camera.horizon + (altitude / 65) * 0.55];
+  [(((azimuth - camera.heading + 540) % 360) - 180) / ACROSS + 0.5, camera.horizon + altitude / HIGH];
+
+const columns = matrix => matrix[0].flatMap((_, i) => matrix.map(row => row[i]));
 
 function draw(now) {
   const width = Math.round(canvas.clientWidth * devicePixelRatio * renderScale);
@@ -149,11 +196,15 @@ function draw(now) {
     canvas.height = height;
     gl.viewport(0, 0, width, height);
   }
-  // The sky moves slowly; recompute it once a minute.
-  if (!sky || now - skyAt > 60000) {
+  // The sky moves slowly: about a fifth of a pixel in this time, too little to see the stars jump.
+  if (!sky || now - skyAt > 5000) {
     const { latitude, longitude, season, daytime } = scene;
     const date = momentAt(daytime, fixedTime ?? new Date(), latitude, longitude);
+    const stars = starMatrix(date, latitude, longitude);
     sky = {
+      // Column by column, as WebGL wants them.
+      stars: columns(stars),
+      galactic: columns(galacticMatrix(stars)),
       sun: sunPosition(date, latitude, longitude),
       moon: moonPosition(date, latitude, longitude),
       lit: moonIllumination(date),
@@ -161,36 +212,55 @@ function draw(now) {
     };
     skyAt = now;
   }
-  gl.uniform2f(uniforms.uSize, width, height);
-  gl.uniform1f(uniforms.uTime, (now / 1000) % 3600);
-  gl.uniform2f(uniforms.uSun, ...onScreen(sky.sun));
-  gl.uniform2f(uniforms.uMoon, ...onScreen(sky.moon));
-  gl.uniform1f(uniforms.uSunAlt, sky.sun.altitude);
-  gl.uniform1f(uniforms.uSunAz, sky.sun.azimuth);
-  gl.uniform1f(uniforms.uMoonAlt, sky.moon.altitude);
-  gl.uniform1f(uniforms.uMoonAz, sky.moon.azimuth);
-  gl.uniform1f(uniforms.uMoonLit, sky.lit);
-  gl.uniform3f(uniforms.uSeason, sky.season.spring, sky.season.autumn, sky.season.winter);
-  gl.uniform1f(uniforms.uSnowLine, sky.season.snowLine);
-  gl.uniform1f(uniforms.uGround, weather.ground);
   const wind = crosswind(weather, camera.heading);
   // Clouds add up their way, so that a change of the wind does not move them at once.
   drift += (Math.min(Math.max(now - drawnAt, 0), 100) / 1000) * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
   drawnAt = now;
-  gl.uniform1f(uniforms.uCloud, weather.cloud);
-  gl.uniform1f(uniforms.uFog, weather.fog);
-  gl.uniform1f(uniforms.uRain, weather.rain);
-  gl.uniform1f(uniforms.uSnow, weather.snow);
-  gl.uniform1f(uniforms.uStorm, weather.storm);
-  gl.uniform1f(uniforms.uWind, wind);
-  gl.uniform1f(uniforms.uDrift, drift);
-  gl.uniform1f(uniforms.uReflections, effects.reflections);
-  gl.uniform1f(uniforms.uPrecipitation, effects.precipitation);
-  gl.uniform1f(uniforms.uMist, effects.mist);
-  gl.uniform1f(uniforms.uLightning, effects.lightning);
-  gl.uniform1f(uniforms.uBirds, effects.birds);
-  gl.uniform1f(uniforms.uSway, effects.sway);
+  const values = {
+    uSize: [width, height],
+    uTime: (now / 1000) % 3600,
+    uTanHalf: Math.tan((camera.fov * Math.PI) / 360),
+    uHorizon: camera.horizon,
+    uHeading: camera.heading,
+    uCameraZ: camera.height,
+    uSun: onScreen(sky.sun),
+    uMoon: onScreen(sky.moon),
+    uSunAlt: sky.sun.altitude,
+    uSunAz: sky.sun.azimuth,
+    uMoonAlt: sky.moon.altitude,
+    uMoonAz: sky.moon.azimuth,
+    uMoonLit: sky.lit,
+    uStars: starlight ? 1 : 0,
+    uStarMatrix: sky.stars,
+    uGalactic: sky.galactic,
+    uSeason: [sky.season.spring, sky.season.autumn, sky.season.winter],
+    uSnowLine: sky.season.snowLine,
+    uGround: weather.ground,
+    uCloud: weather.cloud,
+    uFog: weather.fog,
+    uRain: weather.rain,
+    uSnow: weather.snow,
+    uStorm: weather.storm,
+    uWind: wind,
+    uDrift: drift,
+    uReflections: effects.reflections,
+    uPrecipitation: effects.precipitation,
+    uMist: effects.mist,
+    uLightning: effects.lightning,
+    uBirds: effects.birds,
+    uSway: effects.sway,
+  };
+  use(scenery, values);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // Above this the Sun outshines even Sirius.
+  if (!starlight || sky.sun.altitude > -1) return;
+  use(starlight, values);
+  gl.bindVertexArray(starArray);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.drawArraysInstanced(gl.POINTS, 0, catalogue.byteLength / STAR_BYTES, effects.reflections ? 2 : 1);
+  gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
 }
 
 let frames = 0;
@@ -252,6 +322,8 @@ canvas.addEventListener('webglcontextrestored', () => {
   report('webgl context restored');
 });
 addEventListener('resize', () => { if (paused && scene) draw(performance.now()); });
+
+loadStars();
 
 // Without the host, in a browser: ?view=, ?lat=, ?lon=, ?season=winter, ?daytime=sunset.
 if (!host) {
