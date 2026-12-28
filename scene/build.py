@@ -9,7 +9,8 @@ The output is not a picture but what the wallpaper needs to light one itself:
     <scene>.json         its name and the camera
     <scene>-data.webp    R distance (logarithmic), G material, B land: above the horizon the rest is sky, below it lake
     <scene>-shadow.webp  sunlight reaching the point in the morning (R), at noon (G), in the evening (B)
-    <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree, B how well snow stays
+    <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree and depth of water, B how well
+                         snow stays
 
 With --preview the same images go to scene/out/ at quarter size, together with a lit preview.
 """
@@ -46,9 +47,9 @@ LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
-# Lakes seen from high above show more of their own colour, here by day, and mirror less: the fourth number is the
-# least share of the mirror image. The Oeschinensee is turquoise from glacier meal.
-WATER = {"oeschinensee": (0.04, 0.44, 0.46, 0.15), "hallstatt": (0.03, 0.20, 0.27, 0.2)}
+# How much of the red, green and blue light the deep water of the lakes sends back. The Oeschinensee is
+# turquoise from glacier meal.
+WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080)}
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
 
@@ -206,18 +207,27 @@ def erode(x, y, z, water):
         z = z + depth * smooth(0.3, 1.0, steep) * furrow * dry
     # Beds of harder rock make ledges, tilted a bit.
     for thick, seed in ((52, 80), (21, 81)):
-        bed = (z + 0.10 * x - 0.06 * y + 110 * fractal(x, y, 420, 5, seed)) / thick
-        z = z + 0.09 * thick * np.sin(2 * math.pi * bed) * crag * smooth(0.5, 1.1, slope) * dry
+        bed = (z + 0.10 * x - 0.06 * y + 150 * fractal(x, y, 420, 6, seed)) / thick
+        # They come and go along the face, or it would look ruled.
+        there = smooth(0.42, 0.62, fractal(x, y, 260, 4, seed + 4))
+        z = z + 0.09 * thick * np.sin(2 * math.pi * bed) * there * crag * smooth(0.5, 1.1, slope) * dry
     return z
 
 
-def lakes(z):
+def lakes(x, y, z):
     """Lakes are perfectly level in the elevation data. A point is water when its whole neighbourhood is, after
-    which the shore is grown back."""
+    which the shore is grown back, with the small bays and points that the data is too coarse for."""
     gy, gx = np.gradient(z, STEP)
     flat = np.hypot(gx, gy) < 0.004
     core = blur(flat.astype(np.float64), 24) > 0.985
-    return smooth(0.3, 0.7, blur(((blur(core.astype(np.float64), 30) > 0.02) & flat).astype(np.float64), 10))
+    level = blur(((blur(core.astype(np.float64), 30) > 0.02) & flat).astype(np.float64), 10)
+    return smooth(0.35, 0.65, level + 0.7 * (fractal(x, y, 90, 4, 31) - 0.5) * smooth(0.0, 0.2, level) * smooth(1.0, 0.8, level))
+
+
+def depth_of(x, y, water):
+    """How deep the lakes are, 0 along the shore to 1: guessed from the distance to it, with shoals."""
+    far = 2 * blur(water, 35) - 1 + 0.35 * (fractal(x, y, 160, 4, 33) - 0.5)
+    return np.clip(far, 0, 1) * water
 
 
 def classify(x, y, z, broad, water):
@@ -234,12 +244,17 @@ def classify(x, y, z, broad, water):
     # Woods keep to the steeper ground and leave the gentle one to the pastures.
     clearing = fractal(x, y, 520, 6, 3) + 0.012 * np.clip(slope - 17, -10, 12)
     clearing = clearing + 0.25 * smooth(1300, 500, np.hypot(x, y))      # the camera looks over a wood
+    clearing = clearing + 0.13 * smooth(0.0, 0.06, blur(water, 50))     # and they come down to the lakes
     valley = smooth(1150, 900, z) * smooth(16, 7, slope)        # flat valley floor: fields
     forest = treeline * (1 - rock) * smooth(0.37, 0.47, clearing) * (1 - valley * smooth(0.60, 0.48, clearing))
-    # Snow slides off steep faces and gathers in hollows.
+    # Waves keep a strip of gravel bare along the shore, here wide, there none.
+    beach = smooth(0.02, 0.2, blur(water, 10)) * smooth(0.35, 0.65, fractal(x, y, 110, 4, 32))
+    rock = np.maximum(rock, 0.6 * beach)
+    # Snow slides off steep faces and gathers in hollows, most of all in the gullies that run down them. Single
+    # ledges count for less than the face they are in, or the snow would lie in stripes.
     hollow = np.clip((blur(z, 24) - z) / 5, -1, 1) + 0.6 * np.clip((blur(z, 70) - z) / 18, -1, 1)
-    hold = np.clip(0.5 + (47 - fine) / 42 + 0.22 * hollow + 0.5 * (fractal(x, y, 70, 3, 9) - 0.5), 0, 1)
-    return forest * (1 - smooth(0.02, 0.1, blur(water, 16))), rock, hold, sky_view(x, y, z)
+    hold = np.clip(0.5 + (47 - 0.55 * fine - 0.45 * slope) / 42 + 0.32 * hollow + 0.5 * (fractal(x, y, 70, 3, 9) - 0.5), 0, 1)
+    return forest * (1 - smooth(0.05, 0.4, water)) * (1 - 0.8 * beach), rock, hold, sky_view(x, y, z)
 
 
 def sky_view(x, y, z):
@@ -405,7 +420,7 @@ def scatter(name, mesh, points, tall, wide, tone):
     bpy.context.collection.objects.link(obj)
 
 
-def forest(x, y, z, share, camera, conifers, leafy):
+def forest(x, y, z, share, water, camera, conifers, leafy):
     """Grows a closed forest where the ground is wooded and the camera can see it."""
     # The mixture: spruces and slimmer firs, larches higher up, beeches and maples lower down.
     kinds = {
@@ -443,7 +458,7 @@ def forest(x, y, z, share, camera, conifers, leafy):
         closed = np.maximum(closed, 0.05 * smooth(0.02, 0.3, wooded))
         # Small gaps where trees fell.
         closed *= 0.96 - 0.8 * smooth(0.76, 0.86, value_noise(px, py, 30, 13))
-        keep = (rng.random(px.shape) < closed) & (bilinear(seen, row, col) > 0)
+        keep = (rng.random(px.shape) < closed) & (bilinear(seen, row, col) > 0) & (bilinear(water, row, col) < 0.1)
         chosen.append(np.column_stack([px, py, bilinear(z, row, col), wooded, np.full(px.shape, larger)])[keep])
     px, py, pz, wooded, larger = np.vstack(chosen).T
 
@@ -586,7 +601,7 @@ def materials(kind, classes, lie):
                 tone = m.math("ADD", m.math("MULTIPLY", m.attribute("tone", "INSTANCER"), 0.7), 0.15)
                 m.emit(near.outputs["AO"], tone, 1.0)
             else:
-                hold, sky = list(m.ground(lie))[:2]
+                hold, sky, deep = list(m.ground(lie))[:3]
                 # Rock lies in beds, which weather to different greys; grass is only patchy.
                 beds = m.noise(m.vector("MULTIPLY", position, (0.12, 0.12, 1.6)), 1 / 45, 5, 0.6)
                 grain = m.noise(position, 1 / 70, 9, 0.68)
@@ -597,6 +612,7 @@ def materials(kind, classes, lie):
                 split = m.math("SUBTRACT", 1, cracks(m, position))
                 tone = m.math("SUBTRACT", tone, m.math("MULTIPLY", m.math("MULTIPLY", split, split), m.math("MULTIPLY", rock, 0.35)))
                 hold = m.math("ADD", hold, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(position, 1 / 16, 5, 0.65), 0.5), 0.7))
+                tone = m.math("ADD", m.math("MULTIPLY", tone, m.math("SUBTRACT", 1, water)), deep)
                 m.emit(m.math("MULTIPLY", near.outputs["AO"], sky), tone, hold)
         else:
             # Each of the three Suns has its own colour and a surface that faces it, so that only shadows are left.
@@ -708,12 +724,12 @@ def build(name):
     random.seed(7)
     OUT.mkdir(parents=True, exist_ok=True)
     x, y, z = height_grid()
-    water = lakes(z)
+    water = lakes(x, y, z)
     broad = blur(z, 25)
     z = erode(x, y, z, water)
     forest_share, rock, hold, sky = classify(x, y, z, broad, water)
     classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
-    lie = make_image("lie", np.stack([hold, on_grid(sky, z), water], axis=-1))
+    lie = make_image("lie", np.stack([hold, on_grid(sky, z), depth_of(x, y, water)], axis=-1))
 
     passes = {kind: materials(kind, classes, lie) for kind in ("normal", "data", "shadow", "relief")}
     suns()
@@ -721,7 +737,7 @@ def build(name):
     ground = terrain(x, y, z)
     ground.data.materials.append(passes["data"][0])
     conifers, leafy = passes["data"][1:]
-    forest(x, y, z, forest_share, camera, conifers, leafy)
+    forest(x, y, z, forest_share, water, camera, conifers, leafy)
     tree_meshes = {number: [mesh for mesh in bpy.data.meshes if material in list(mesh.materials)]
                    for number, material in ((1, conifers), (2, leafy))}
 
@@ -746,7 +762,7 @@ def build(name):
         (OUT / f"{name}.json").write_text(json.dumps({
             "name": SCENES[name][0], "heading": HEADING, "fov": FOV,
             "horizon": HORIZON, "height": round(camera.location.z),
-            **({"water": WATER[name]} if name in WATER else {}),
+            **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
         }, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 

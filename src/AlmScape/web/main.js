@@ -2,7 +2,7 @@ import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition
 import { momentAt } from './daytime.js';
 import { seasonAt } from './seasons.js';
 import {
-  ACROSS, fragment, HIGH, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
+  ACROSS, fragment, HIGH, lakeFragment, lakeVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
 import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
@@ -38,13 +38,15 @@ let sceneAsked = 0;
 // The host sends the weather; in a browser try ?weather=rain and the other names in weather.js.
 let weather = PRESETS[query.get('weather')] ?? FAIR;
 let drift = 0;
+const gusts = [0, 0];
 
 const host = window.chrome?.webview;
 const report = message => host?.postMessage(message);
 const canvas = document.getElementById('scene');
 const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' });
 
-let scenery;
+let scenery;              // the program that draws all but the lakes and the trees
+let lakes;
 let starlight;
 let catalogue = null;    // of real stars, see scene/stars.py
 let starArray;
@@ -58,6 +60,7 @@ let standing = null;      // the trees on the screen, see treesOf
 let leaving = null;       // those they take the place of, since a moment
 const CHANGE = 8000;      // ms that takes
 const SHEET_UNIT = 4;     // after the pictures of the view
+const SNOW_UNIT = 6;      // and after those of the trees
 let paused = false;
 let handle = 0;
 let last = 0;
@@ -86,7 +89,7 @@ function build(vertexSource, fragmentSource) {
     const { name } = gl.getActiveUniform(program, i);
     uniforms[name] = gl.getUniformLocation(program, name);
   }
-  ['uNormal', 'uData', 'uShadow', 'uRelief', 'uColor', 'uShape'].forEach((name, unit) => { if (uniforms[name]) gl.uniform1i(uniforms[name], unit); });
+  ['uNormal', 'uData', 'uShadow', 'uRelief', 'uColor', 'uShape', 'uSnowGrain'].forEach((name, unit) => { if (uniforms[name]) gl.uniform1i(uniforms[name], unit); });
   return { program, uniforms };
 }
 
@@ -102,11 +105,19 @@ function use({ program, uniforms }, values) {
 
 function setUp() {
   scenery = build(vertex, fragment);
+  lakes = build(lakeVertex, lakeFragment);
   starlight = woods = null;
   textures = [];
   sheets.clear();
   standing = leaving = null;
   if (catalogue) setUpStars();
+  // Even snow until its picture is there, and without it.
+  upload([new ImageData(new Uint8ClampedArray([128, 128, 128, 255]), 1)], ['RGB'], SNOW_UNIT, gl.REPEAT);
+  picture('snow.webp').then(grain => {
+    upload([grain], ['RGB'], SNOW_UNIT, gl.REPEAT);
+    grain.close();
+    if (paused && scene) draw(performance.now());
+  }).catch(error => report(`plain snow: ${error.message}`));
 }
 
 function setUpStars() {
@@ -138,7 +149,7 @@ async function loadStars() {
 }
 
 /** Makes textures of pictures in the formats RGB or RGBA and leaves them bound from firstUnit on. */
-function upload(images, formats, firstUnit) {
+function upload(images, formats, firstUnit, wrap = gl.CLAMP_TO_EDGE) {
   return images.map((picture, i) => {
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + firstUnit + i);
@@ -146,8 +157,8 @@ function upload(images, formats, firstUnit) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl[`${formats[i]}8`], gl[formats[i]], gl.UNSIGNED_BYTE, picture);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
     return texture;
   });
 }
@@ -264,15 +275,19 @@ function draw(now) {
     skyAt = now;
   }
   const wind = crosswind(weather, camera.heading);
-  // Clouds add up their way, so that a change of the wind does not move them at once.
-  drift += (Math.min(Math.max(now - drawnAt, 0), 100) / 1000) * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
+  const breeze = [wind, crosswind(weather, camera.heading - 90)];
+  // Clouds and gusts add up their way, so that a change of the wind does not move them at once.
+  const since = Math.min(Math.max(now - drawnAt, 0), 100) / 1000;
+  breeze.forEach((speed, i) => { gusts[i] += (since * speed) / (weather.wind + 0.01); });
+  drift += since * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
   drawnAt = now;
   const values = {
     uSize: [width, height],
     uTime: (now / 1000) % 3600,
     uTanHalf: Math.tan((camera.fov * Math.PI) / 360),
     uHorizon: camera.horizon,
-    uWater: camera.water ?? [0.02, 0.17, 0.19, 0.35],
+    uWater: camera.water ?? [0.015, 0.07, 0.085],
+    uLake: camera.lake ?? camera.height - 100,
     uHeading: camera.heading,
     uCameraZ: camera.height,
     uSun: onScreen(sky.sun),
@@ -294,6 +309,8 @@ function draw(now) {
     uSnow: weather.snow,
     uStorm: weather.storm,
     uWind: wind,
+    uBreeze: breeze,
+    uGusts: gusts,
     uDrift: drift,
     uReflections: effects.reflections,
     uPrecipitation: effects.precipitation,
@@ -302,8 +319,10 @@ function draw(now) {
     uBirds: effects.birds,
     uSway: effects.sway,
   };
-  use(scenery, values);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  for (const part of [scenery, lakes]) {
+    use(part, values);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
   gl.enable(gl.BLEND);
   // Above this the Sun outshines even Sirius.
   if (starlight && sky.sun.altitude <= -1) {
