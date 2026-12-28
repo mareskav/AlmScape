@@ -42,7 +42,7 @@ uniform float uPrecipitation;
 uniform float uMist;
 uniform float uLightning;
 uniform float uBirds;
-uniform float uSway;
+uniform float uSway;         // only the trees in front move
 
 // Season, see seasons.js.
 uniform vec3 uSeason;     // spring, autumn, winter, 0..1
@@ -460,24 +460,6 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   return vec4(lit, coverage);
 }
 
-// How far the crowns at a point of the pictures lean, in picture widths. Only trees near enough to see move.
-vec2 sway(vec2 t, vec2 pixel) {
-  float strength = 0.35 + min(abs(uWind), 45.0) / 18.0;
-  float gust = 0.6 + 0.4 * noise(vec2(t.x * 5.0 - uTime * 0.25 * sign(uWind + 0.1), t.y * 4.0));
-  float phase = noise(t * vec2(110.0, 70.0)) * 9.0;
-  float lean = sin(uTime * 1.9 + phase) + 0.4 * sin(uTime * 3.7 + phase * 1.7);
-  vec2 offset = vec2(lean * strength * gust * pixel.x * 1.3, 0.0);
-  // Both ends have to be tree or one of them, so that the outline against the sky moves too.
-  float tree = 0.0;
-  for (int i = 0; i < 2; i++) {
-    vec3 d = textureLod(uData, t + offset * float(i), 0.0).rgb;
-    if (d.b < 0.4) continue;
-    float m = d.g / d.b;
-    tree = max(tree, smoothstep(0.3, 0.45, m) * (1.0 - smoothstep(0.64, 0.72, m)) * (1.0 - smoothstep(900.0, 3500.0, metres(d.r / d.b))));
-  }
-  return offset * tree;
-}
-
 // A bird seen from afar: two wings from the body, bent at the wrist. Coverage 0..1.
 float bird(vec2 p, float span, float flap) {
   p.x = abs(p.x);
@@ -528,13 +510,6 @@ void main() {
   vec2 dy = vec2(0.0, scale.y / uSize.y);
 
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
-  if (uSway > 0.0) {
-    vec2 lean = sway(t, vec2(dx.x, dy.y));
-    if (lean.x != 0.0) {
-      t += lean;
-      data = textureGrad(uData, t, dx, dy).rgb;
-    }
-  }
   float water = data.b > 0.5 ? smoothstep(0.72, 0.95, data.g / data.b) : 0.0;
 
   vec4 near = land(t, dx, dy, day, dusk);

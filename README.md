@@ -15,7 +15,7 @@ with the current season and weather, behind the desktop icons.
   [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
 - Seasons follow the date (reversed south of the equator) or the tray menu: snow line, colours of the
   meadows and larches. Snow lying at the configured location covers the landscape.
-- Birds of prey circle and a flock crosses now and then on dry days; nearer trees sway with the wind.
+- Birds of prey circle and a flock crosses now and then on dry days; the trees in front sway with the wind, more the harder it blows.
 - Quality levels, switches for the expensive or distracting effects, lower quality on battery, and a
   view of its own for each monitor.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
