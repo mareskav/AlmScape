@@ -286,6 +286,7 @@ function draw(now) {
     uTime: (now / 1000) % 3600,
     uTanHalf: Math.tan((camera.fov * Math.PI) / 360),
     uHorizon: camera.horizon,
+    uShore: camera.water ? camera.horizon : 0,
     uWater: camera.water ?? [0.015, 0.07, 0.085],
     uLake: camera.lake ?? camera.height - 100,
     uHeading: camera.heading,

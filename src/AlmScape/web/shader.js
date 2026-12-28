@@ -61,6 +61,7 @@ uniform float uLake;      // metres above sea level
 uniform vec2 uBreeze;     // the wind in km/h, to the right and away from the camera
 uniform vec2 uGusts;      // the way its gusts have come over the lakes
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
+uniform float uShore;     // under it what is not land is water: the horizon, or 0 where there is no lake
 uniform float uCameraZ;   // metres above sea level
 
 const float PICTURE = 1.6;    // width / height of the pictures
@@ -389,7 +390,7 @@ vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
   if (data.b < 0.004) return vec4(0.0);
-  float all = t.y < uHorizon ? 1.0 : data.b;     // what is not sky
+  float all = t.y < uShore ? 1.0 : data.b;     // what is not sky
   float away = metres(data.r / all);
   float material = data.g / data.b;
   vec3 n = textureGrad(uNormal, t, dx, dy).rgb / all * 2.0 - 1.0;
@@ -487,7 +488,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 bool meets(vec2 at, float away, float slope, float loose) {
   vec3 other = textureLod(uData, at, 0.0).rgb;
   if (other.b < 0.5) return false;
-  float there = metres(other.r / (at.y < uHorizon ? 1.0 : other.b)) * loose;
+  float there = metres(other.r / (at.y < uShore ? 1.0 : other.b)) * loose;
   vec3 up = ray(at);
   return there > away && up.z / length(up.xy) >= slope * (there - 2.0 * away) / there;
 }
@@ -647,8 +648,8 @@ void main() {
   vec2 dy = vec2(0.0, scale.y / uSize.y);
 
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
-  float water = t.y < uHorizon ? 1.0 - data.b : 0.0;     // what is neither land nor sky
-  float away = metres(data.r / (t.y < uHorizon ? 1.0 : max(data.b, 0.004)));
+  float water = t.y < uShore ? 1.0 - data.b : 0.0;     // what is neither land nor sky
+  float away = metres(data.r / (t.y < uShore ? 1.0 : max(data.b, 0.004)));
 
   if ((water > 0.004) != LAKES) discard;
 
@@ -747,7 +748,7 @@ void main() {
   vec3 data = textureLod(uData, t, 0.0).rgb;
   float free = 1.0 - data.b;
   if (mirrored > 0.0) {
-    free = t.y < uHorizon ? 1.0 - data.b : 0.0;
+    free = t.y < uShore ? 1.0 - data.b : 0.0;
     p.x += 2.0 * (noise(vec2(t.x * 260.0 + uTime * 0.5, t.y * 900.0)) - 0.5) * core;
     p.y *= 0.5;   // ripples draw reflections out
   }
