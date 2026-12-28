@@ -31,6 +31,8 @@ internal static class Quality
             precipitation = settings.Precipitation,
             mist = settings.Mist,
             lightning = settings.Lightning,
+            birds = settings.Birds,
+            sway = settings.MovingTrees,
         });
     }
 }

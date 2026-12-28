@@ -33,6 +33,8 @@ uniform float uReflections;
 uniform float uPrecipitation;
 uniform float uMist;
 uniform float uLightning;
+uniform float uBirds;
+uniform float uSway;
 
 // Season, see seasons.js.
 uniform vec3 uSeason;     // spring, autumn, winter, 0..1
@@ -257,6 +259,63 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   return vec4(lit, coverage);
 }
 
+// How far the crowns at a point of the pictures lean, in picture widths. Only trees near enough to see move.
+vec2 sway(vec2 t, vec2 pixel) {
+  float strength = 0.35 + min(abs(uWind), 45.0) / 18.0;
+  float gust = 0.6 + 0.4 * noise(vec2(t.x * 5.0 - uTime * 0.25 * sign(uWind + 0.1), t.y * 4.0));
+  float phase = noise(t * vec2(110.0, 70.0)) * 9.0;
+  float lean = sin(uTime * 1.9 + phase) + 0.4 * sin(uTime * 3.7 + phase * 1.7);
+  vec2 offset = vec2(lean * strength * gust * pixel.x * 1.3, 0.0);
+  // Both ends have to be tree or one of them, so that the outline against the sky moves too.
+  float tree = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 d = textureLod(uData, t + offset * float(i), 0.0).rgb;
+    if (d.b < 0.4) continue;
+    float m = d.g / d.b;
+    tree = max(tree, smoothstep(0.3, 0.45, m) * (1.0 - smoothstep(0.64, 0.72, m)) * (1.0 - smoothstep(900.0, 3500.0, metres(d.r / d.b))));
+  }
+  return offset * tree;
+}
+
+// A bird seen from afar: two wings from the body, bent at the wrist. Coverage 0..1.
+float bird(vec2 p, float span, float flap) {
+  p.x = abs(p.x);
+  vec2 wrist = vec2(0.5, 0.28 * flap + 0.08) * span, tip = vec2(1.0, 0.55 * flap - 0.04) * span;
+  vec2 a = p - wrist * clamp(dot(p, wrist) / dot(wrist, wrist), 0.0, 1.0);
+  vec2 b = p - wrist - (tip - wrist) * clamp(dot(p - wrist, tip - wrist) / dot(tip - wrist, tip - wrist), 0.0, 1.0);
+  float thick = span * 0.13 * (1.0 - 0.6 * clamp(p.x / span, 0.0, 1.0));
+  return smoothstep(thick + 1.0 / uSize.y, thick - 0.5 / uSize.y, min(length(a), length(b)));
+}
+
+// Two birds of prey circling below the sky, and now and then a flock crossing. p is in screen heights.
+float birds(vec2 p, float horizon) {
+  float aspect = uSize.x / uSize.y;
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float f = float(i);
+    float turn = uTime * (0.22 - 0.06 * f) * (i == 0 ? 1.0 : -1.0) + f * 2.0;
+    vec2 centre = vec2(aspect * (0.62 + 0.09 * f) + 0.08 * sin(uTime * 0.013 + f * 4.0), horizon + 0.2 + 0.07 * f);
+    vec2 d = p - centre - vec2(cos(turn) * (0.09 - 0.03 * f), sin(turn) * 0.022);
+    // Mostly gliding, a few beats now and then.
+    float beat = smoothstep(0.75, 1.0, sin(uTime * 0.31 + f * 2.6));
+    sum += bird(d, 0.011 - 0.002 * f, mix(0.35, sin(uTime * 9.0), beat));
+  }
+  float slot = floor(uTime / 55.0);
+  float since = uTime - slot * 55.0;
+  float way = hash(vec2(slot, 41.0)) < 0.5 ? -1.0 : 1.0;
+  float along = since * 0.055 - 0.25;
+  vec2 lead = vec2(way > 0.0 ? along : aspect - along, horizon + 0.1 + 0.2 * hash(vec2(slot, 17.0)) + 0.012 * sin(since * 0.4));
+  vec2 from = p - lead;
+  if (abs(from.x) < 0.25 && abs(from.y) < 0.1) {
+    for (int i = 0; i < 7; i++) {
+      float f = float(i);
+      vec2 place = vec2(-way * (0.022 * f + 0.012 * hash(vec2(slot, f))), (mod(f, 2.0) * 2.0 - 1.0) * 0.006 * f + 0.014 * (hash(vec2(f, slot)) - 0.5));
+      sum += bird(from - place - vec2(0.0, 0.003 * sin(uTime * 1.3 + f)), 0.0065, sin(uTime * 7.5 + f * 1.9 + hash(vec2(slot, f + 9.0)) * 6.0));
+    }
+  }
+  return min(sum, 1.0);
+}
+
 // Falling streaks in three depths. p is in screen heights.
 float rainfall(vec2 p) {
   float sum = 0.0;
@@ -296,6 +355,13 @@ void main() {
   vec2 dy = vec2(0.0, scale.y / uSize.y);
 
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
+  if (uSway > 0.0) {
+    vec2 lean = sway(t, vec2(dx.x, dy.y));
+    if (lean.x != 0.0) {
+      t += lean;
+      data = textureGrad(uData, t, dx, dy).rgb;
+    }
+  }
   float water = data.b > 0.5 ? smoothstep(0.72, 0.95, data.g / data.b) : 0.0;
 
   vec4 near = land(t, dx, dy, day, dusk);
@@ -335,6 +401,12 @@ void main() {
   }
 
   vec2 p = gl_FragCoord.xy / uSize.y;
+  // Birds fly by day in dry weather, in front of everything but the near trees.
+  float flying = uBirds * day * (1.0 - smoothstep(0.0, 0.2, max(uRain, max(uSnow, uStorm)))) * (1.0 - 0.8 * uFog);
+  if (flying > 0.0 && uv.y > uHorizon / scale.y && (near.a < 0.5 || metres(data.r / data.b) > 1500.0)) {
+    vec3 dark = mix(vec3(0.035, 0.035, 0.045), col, 0.18);
+    col = mix(col, dark, birds(p, uHorizon / scale.y) * flying);
+  }
   if (uPrecipitation * uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.80, 0.84, 0.90), day), min(rainfall(p), 1.0) * 0.4);
   if (uPrecipitation * uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p), 1.0) * 0.85);
 
