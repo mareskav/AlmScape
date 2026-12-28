@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { condition, forecastOf } from '../src/AlmScape/web/card.js';
+
+const hours = Array.from({ length: 13 }, (_, i) => `2026-12-29T${String(i + 10).padStart(2, '0')}:00`);
+const forecast = {
+  utc_offset_seconds: 3600,
+  current: { weather_code: 1, is_day: 0, temperature_2m: -3.4, apparent_temperature: -7.6, relative_humidity_2m: 91, wind_speed_10m: 12.4 },
+  hourly: {
+    time: hours,
+    temperature_2m: hours.map((_, i) => i),
+    weather_code: hours.map(() => 73),
+    precipitation_probability: hours.map((_, i) => i * 5),
+  },
+  daily: {
+    time: ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'],
+    weather_code: [3, 0, 61, 95],
+    temperature_2m_max: [1, 2.6, 3, 4],
+    temperature_2m_min: [-5, -4, -3, -2],
+    precipitation_probability_max: [0, 5, 80, 100],
+  },
+};
+
+test('the card starts at the next hour of the place and the next day', () => {
+  // 10:30 UTC is 11:30 there.
+  const card = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'));
+  assert.deepEqual(card.hours.map(hour => hour.label), ['12:00', '15:00', '18:00', '21:00']);
+  assert.deepEqual(card.hours.map(hour => hour.rain), ['10 %', '25 %', '40 %', '55 %']);
+  assert.deepEqual(card.days.map(day => [day.label, day.high, day.rain]), [['Wed', '3°', ''], ['Thu', '3°', '80 %'], ['Fri', '4°', '100 %']]);
+  assert.equal(card.now.temperature, '-3°');
+  assert.equal(card.now.icon, '🌙');
+});
+
+test('every weather code has a picture and a name', () => {
+  for (const code of [0, 1, 2, 3, 45, 48, 51, 57, 61, 67, 71, 77, 80, 82, 85, 86, 95, 99]) assert.ok(condition(code).name);
+  assert.equal(condition(73).name, 'Snow');
+});

@@ -1,4 +1,5 @@
 import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition } from './astro.js';
+import { showCard } from './card.js';
 import { arcAt, momentAt } from './daytime.js';
 import { seasonAt } from './seasons.js';
 import {
@@ -443,6 +444,7 @@ const receive = {
     report(`weather cloud=${weather.cloud} fog=${weather.fog} rain=${weather.rain.toFixed(2)} snow=${weather.snow.toFixed(2)} ground=${weather.ground} wind=${weather.wind} gust=${weather.gust}`);
   },
   scene: setScene,
+  card: showCard,
   paused: setPaused,
 };
 host?.addEventListener('message', ({ data }) => {

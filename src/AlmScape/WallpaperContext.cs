@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using static AlmScape.Native;
@@ -222,9 +223,31 @@ internal sealed class WallpaperContext : ApplicationContext
                 daytime = _settings.TimeOfDay,
                 season = _settings.Season,
             }));
+            form.Set("card", Card(form.Monitor));
             var paused = forced || Visibility.Covered(form.Monitor.WorkingArea, covering) >= _settings.PauseWhenCovered;
             form.Set("paused", paused ? "true" : "false");
         }
+    }
+
+    /// <summary>The forecast card, on the main monitor only.</summary>
+    private string Card(Screen monitor)
+    {
+        var (bounds, free) = (monitor.Bounds, monitor.WorkingArea);
+        var forecast = _weather.Forecast;
+        return new JsonObject
+        {
+            ["corner"] = monitor.Primary ? _settings.ForecastCard : "off",
+            ["place"] = _settings.Place ?? "",
+            // What the taskbar takes.
+            ["inset"] = new JsonObject
+            {
+                ["top"] = free.Top - bounds.Top,
+                ["right"] = bounds.Right - free.Right,
+                ["bottom"] = bounds.Bottom - free.Bottom,
+                ["left"] = free.Left - bounds.Left,
+            },
+            ["forecast"] = forecast is null ? null : JsonNode.Parse(forecast),
+        }.ToJsonString();
     }
 
     /// <summary>Makes the windows anew at the next tick.</summary>

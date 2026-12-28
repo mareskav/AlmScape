@@ -41,6 +41,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
         if (_settings.Weather == "live") weather.Text = _weather.HasReport ? "Weather: Live" : "Weather: Live (no report yet)";
         Items.Add(weather);
+        Items.Add(Choice("Forecast card", Settings.Corners, _settings.ForecastCard, id => _settings.ForecastCard = id));
         Items.Add(new ToolStripSeparator());
         // How it is drawn.
         Items.Add(QualityMenu());
