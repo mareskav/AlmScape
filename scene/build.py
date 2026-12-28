@@ -7,7 +7,7 @@ The output is not a picture but what the wallpaper needs to light one itself:
 
     <scene>-normal.webp  world normal (x east, y north, z up), shorter on trees
     <scene>.json         its name and the camera
-    <scene>-data.webp    R distance (logarithmic), G material, B land: above the horizon the rest is sky, below it lake
+    <scene>-data.webp    R distance (logarithmic), G material, B land: the rest is sky, but lake under the horizon of a view in WATER
     <scene>-shadow.webp  sunlight reaching the point in the morning (R), at noon (G), in the evening (B)
     <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree and depth of water, B how well
                          snow stays
@@ -694,7 +694,7 @@ def read_render(path):
 def preview(name, paths):
     """Lights the passes roughly like the wallpaper does, to judge the composition."""
     normal, data, shadow, relief = (read_render(paths[k]) for k in ("normal", "data", "shadow", "relief"))
-    below = np.arange(data.shape[0])[:, None] < HORIZON * data.shape[0]
+    below = np.arange(data.shape[0])[:, None] < (HORIZON * data.shape[0] if name in WATER else 0)
     coverage = np.where(below, 1.0, data[:, :, 2])
     water = np.where(below, 1 - data[:, :, 2], 0.0)
     safe = np.maximum(coverage, 1e-3)[:, :, None]
