@@ -57,10 +57,15 @@ The location is easier to change in the tray menu under **Location…**: search 
 place by name, take it from Windows with **Use my location** (estimated from Wi-Fi or the network on a
 PC without GPS), or type coordinates.
 
+**Keep following this computer's location** in the same window is for a PC that travels: about every ten minutes
+AlmScape asks Windows where it is and moves the location once it is more than 3 km away. Choosing a place by
+hand switches it off.
+
 | Key | Meaning | Default |
 |---|---|---|
 | `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
 | `LookUpPlaceNames` | ask Nominatim for the name of coordinates, **More → Look up place names** in the tray menu | `true` |
+| `FollowLocation` | move the location with the computer, the checkbox in **Location…** | `false` |
 | `CheckForUpdates` | ask GitHub daily for a newer release, **More → Check for updates** | `true` |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
@@ -82,7 +87,9 @@ any other choice, and without a search, it makes no network requests of its own,
 update check described below, and the tray
 menu and tooltip name the location, and for coordinates that come without a name the app asks
 `nominatim.openstreetmap.org` once, with coordinates rounded to about a kilometre
-(data © OpenStreetMap contributors). **More → Look up place names** switches that off. The free Open-Meteo API is for
+(data © OpenStreetMap contributors). **More → Look up place names** switches that off. With following switched on,
+Windows is asked for the position (it may use Microsoft's location service), and each move brings a new weather
+and name request; the position is then kept rounded to about a kilometre. The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

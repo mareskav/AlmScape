@@ -45,12 +45,20 @@ internal static class Places
             : null;
     }
 
-    /// <summary>Where Windows thinks this computer is; null when it is not allowed to say.</summary>
-    public static async Task<(double Latitude, double Longitude)?> CurrentAsync()
+    /// <summary>Where Windows thinks this computer is, and how many metres it may be off; null when not allowed.</summary>
+    public static async Task<(double Latitude, double Longitude, double Accuracy)?> CurrentAsync()
     {
         if (await Geolocator.RequestAccessAsync() != GeolocationAccessStatus.Allowed) return null;
         var position = await new Geolocator().GetGeopositionAsync(TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(20));
         var point = position.Coordinate.Point.Position;
-        return (point.Latitude, point.Longitude);
+        return (point.Latitude, point.Longitude, position.Coordinate.Accuracy);
+    }
+
+    /// <summary>Metres between two places; a flat Earth is close enough for telling whether one has moved.</summary>
+    public static double Distance(double latitude, double longitude, double toLatitude, double toLongitude)
+    {
+        const double degree = 111_195;
+        var east = Math.IEEERemainder(toLongitude - longitude, 360) * Math.Cos((latitude + toLatitude) * Math.PI / 360);
+        return degree * double.Hypot(toLatitude - latitude, east);
     }
 }
