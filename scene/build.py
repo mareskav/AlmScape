@@ -5,7 +5,7 @@
 Needs the Copernicus DEM GLO-30 tiles of the scenes as scene/data/N47_E010.tif and so on.
 The output is not a picture but what the wallpaper needs to light one itself:
 
-    <scene>-normal.webp  world normal (x east, y north, z up)
+    <scene>-normal.webp  world normal (x east, y north, z up), of trees shortened by how dark they are
     <scene>.json         its name and the camera
     <scene>-data.webp    R distance (logarithmic), G material, B coverage
     <scene>-shadow.webp  sunlight reaching the point in the morning (R), at noon (G), in the evening (B)
@@ -192,63 +192,188 @@ def terrain(x, y, z):
     return obj
 
 
-def spruce(name, tiers):
-    """A spruce one unit tall: stacked, ragged cones."""
+def with_up(mesh):
+    """Notes for the materials how high in the tree each point is."""
+    up = mesh.attributes.new("up", "FLOAT", "POINT")
+    up.data.foreach_set("value", [min(max(v.co.z, 0.0), 1.0) for v in mesh.vertices])
+    return mesh
+
+
+def conifer(name, tiers, wide, ragged, bare):
+    """A spruce, fir or larch one unit tall: whorls of drooping branches. The lowest part of the trunk is bare."""
     vertices, faces = [], []
-    sides = 11
+    sides = 14
+    lean = (random.uniform(-0.02, 0.02), random.uniform(-0.02, 0.02))
     for tier in range(tiers):
         t = tier / tiers
-        bottom = 0.08 + 0.80 * t
-        top = min(1.0, bottom + 0.30 - 0.10 * t)
-        radius = 0.21 * (1 - t) + 0.045
+        bottom = bare + (0.97 - bare) * t
+        radius = wide * (1 - t) ** 0.8 * random.uniform(0.85, 1.1) + 0.012
+        top = min(1.0, bottom + 1.9 * (1 - bare) / tiers + 0.02)
         start = len(vertices)
+        turn = random.uniform(0, 2 * math.pi)
         for side in range(sides):
-            angle = 2 * math.pi * (side + 0.5 * (tier % 2)) / sides
-            r = radius * random.uniform(0.65, 1.15)
-            vertices.append((r * math.cos(angle), r * math.sin(angle), bottom + random.uniform(-0.035, 0.015)))
-        vertices.append((0, 0, top))
+            angle = turn + 2 * math.pi * (side + random.uniform(-0.25, 0.25)) / sides
+            # Every other point lies between two branches.
+            r = radius * (random.uniform(1 - ragged, 1.12) if side % 2 else random.uniform(0.45, 0.7))
+            vertices.append((r * math.cos(angle) + lean[0] * bottom, r * math.sin(angle) + lean[1] * bottom,
+                             bottom - 0.25 * r + random.uniform(-0.01, 0.01)))
+        vertices.append((lean[0] * top, lean[1] * top, top))
         faces += [(start + s, start + (s + 1) % sides, start + sides) for s in range(sides)]
-    return new_mesh(name, vertices, faces, smooth_faces=False)
+    return with_up(new_mesh(name, vertices, faces, smooth_faces=False))
 
 
-def forest(x, y, z, share, camera, material):
-    """Scatters spruces where the ground is forest and the camera can make them out."""
-    ny, nx = z.shape
-    meshes = [spruce(f"spruce{i}", tiers) for i, tiers in enumerate((6, 7, 8, 9))]
-    for mesh in meshes:
-        mesh.materials.append(material)
-    collection = bpy.data.collections.new("forest")
-    bpy.context.scene.collection.children.link(collection)
+def broadleaf(name, puffs, twigs=0):
+    """A beech or maple one unit tall: a trunk and a dome of overlapping clumps of leaves.
+
+    With twigs every clump is itself made of that many small ones; near the camera a plain clump looks like a boulder.
+    """
+    vertices = [(0.02 * math.cos(a), 0.02 * math.sin(a), h) for h in (0, 0.4) for a in (0, 2.1, 4.2)]
+    faces = [(s, (s + 1) % 3, (s + 1) % 3 + 3, s + 3) for s in range(3)]
+    clumps = []
+    for i in range(puffs):
+        # The clumps sit on an egg, spread evenly by the golden angle.
+        up = (i + 0.5) / puffs
+        around, out = i * 2.39996, 0.27 * math.sin(math.pi * up ** 0.8) ** 0.6
+        size = random.uniform(0.09, 0.15)
+        centre = (out * math.cos(around), out * math.sin(around), 0.24 + 0.64 * up)
+        if not twigs:
+            clumps.append((centre, size))
+        for _ in range(twigs):
+            way = [random.gauss(0, 1) for _ in range(3)]
+            reach = size * random.uniform(0.6, 1.15) / math.hypot(*way)
+            clumps.append(([c + w * reach for c, w in zip(centre, way)], random.uniform(0.014, 0.034)))
+    for centre, size in clumps:
+        start = len(vertices)
+        rings, sides = 4, 7
+        for ring in range(1, rings):
+            polar = math.pi * ring / rings
+            for side in range(sides):
+                angle = 2 * math.pi * (side + 0.5 * (ring % 2)) / sides
+                r = size * random.uniform(0.8, 1.2)
+                vertices.append((centre[0] + r * math.sin(polar) * math.cos(angle),
+                                 centre[1] + r * math.sin(polar) * math.sin(angle), centre[2] + 0.85 * r * math.cos(polar)))
+        vertices += [(centre[0], centre[1], centre[2] + size * 0.85), (centre[0], centre[1], centre[2] - size * 0.85)]
+        top, low = start + (rings - 1) * sides, start + (rings - 1) * sides + 1
+        for s in range(sides):
+            n = (s + 1) % sides
+            faces.append((top, start + s, start + n))
+            faces += [(start + r * sides + s, start + (r + 1) * sides + s, start + (r + 1) * sides + n, start + r * sides + n)
+                      for r in range(rings - 2)]
+            faces.append((low, start + (rings - 2) * sides + n, start + (rings - 2) * sides + s))
+    return with_up(new_mesh(name, vertices, faces, smooth_faces=False))
+
+
+def in_sight(x, y, z, camera):
+    """1 at the grid points whose trees could be seen past the terrain before them, with some margin."""
+    eye = camera.location
+    best = np.full(z.shape, -1e9)
+    away = np.hypot(x, y) + 1e-6
+    for part in 1 - np.geomspace(0.02, 0.985, 70):
+        ground = bilinear(z, (y * part - Y_RANGE[0]) / STEP, (x * part - X_RANGE[0]) / STEP)
+        best = np.maximum(best, (ground - eye.z) / (away * part))
+    return ((z + 45 - eye.z) / away > best).astype(np.float64)
+
+
+def scatter(name, mesh, points, tall, wide, tone):
+    """Puts a copy of the mesh on every point; done by geometry nodes, as there are hundreds of thousands."""
+    model = bpy.data.objects.new(name, mesh)
+    cloud = bpy.data.meshes.new(f"{name}-points")
+    cloud.vertices.add(len(points))
+    cloud.vertices.foreach_set("co", points.astype(np.float32).ravel())
+    scale = np.column_stack([wide, wide, tall]).astype(np.float32)
+    cloud.attributes.new("size", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", scale.ravel())
+    turn = np.zeros_like(scale)
+    turn[:, 2] = rng.uniform(0, 2 * math.pi, len(points))
+    cloud.attributes.new("turn", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", turn.ravel())
+    cloud.attributes.new("tone", "FLOAT", "POINT").data.foreach_set("value", tone.astype(np.float32))
+
+    group = bpy.data.node_groups.new(name, "GeometryNodeTree")
+    group.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    group.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    start, end = group.nodes.new("NodeGroupInput"), group.nodes.new("NodeGroupOutput")
+    place_ = group.nodes.new("GeometryNodeInstanceOnPoints")
+    info = group.nodes.new("GeometryNodeObjectInfo")
+    info.inputs["Object"].default_value = model
+    info.inputs["As Instance"].default_value = True
+    group.links.new(start.outputs[0], place_.inputs["Points"])
+    group.links.new(info.outputs["Geometry"], place_.inputs["Instance"])
+    for attribute, socket in (("size", "Scale"), ("turn", "Rotation")):
+        read = group.nodes.new("GeometryNodeInputNamedAttribute")
+        read.data_type = "FLOAT_VECTOR"
+        read.inputs["Name"].default_value = attribute
+        group.links.new(read.outputs["Attribute"], place_.inputs[socket])
+    group.links.new(place_.outputs[0], end.inputs[0])
+    obj = bpy.data.objects.new(f"{name}-all", cloud)
+    obj.modifiers.new("trees", "NODES").node_group = group
+    bpy.context.collection.objects.link(obj)
+
+
+def forest(x, y, z, share, camera, conifers, leafy):
+    """Grows a closed forest where the ground is wooded and the camera can see it."""
+    # The mixture: spruces and slimmer firs, larches higher up, beeches and maples lower down.
+    kinds = {
+        "spruce": [conifer(f"spruce{i}", n, w, 0.25, 0.05) for i, (n, w) in enumerate(((13, 0.17), (15, 0.15), (11, 0.19), (14, 0.16)))],
+        "fir": [conifer(f"fir{i}", n, w, 0.2, 0.08) for i, (n, w) in enumerate(((16, 0.115), (14, 0.13)))],
+        "larch": [conifer(f"larch{i}", n, w, 0.45, 0.14) for i, (n, w) in enumerate(((10, 0.18), (9, 0.16)))],
+        "broadleaf": [broadleaf(f"broadleaf{i}", n) for i, n in enumerate((26, 32, 22))],
+        "near broadleaf": [broadleaf(f"near-broadleaf{i}", n, 70) for i, n in enumerate((20, 26, 17))],
+    }
+    for kind, meshes in kinds.items():
+        for mesh in meshes:
+            mesh.materials.append(conifers if kind in ("spruce", "fir") else leafy)
 
     heading = math.radians(HEADING)
     forward = np.array([math.sin(heading), math.cos(heading)])
     right = np.array([forward[1], -forward[0]])
     half = math.tan(math.radians(FOV / 2)) * 1.08
-    count = 0
-    # Closer rings get denser trees; far forest is only texture in the terrain material.
-    for near, far, spacing in ((0, 700, 6.0), (700, 2200, 9.0), (2200, 5200, 16.0)):
-        px = np.arange(X_RANGE[0], X_RANGE[1], spacing)
-        py = np.arange(Y_RANGE[0], Y_RANGE[1], spacing)
-        px, py = np.meshgrid(px, py)
-        px = px + rng.uniform(-0.45, 0.45, px.shape) * spacing
-        py = py + rng.uniform(-0.45, 0.45, py.shape) * spacing
+    seen = in_sight(x, y, z, camera)
+    chosen = []
+    # As close together as crowns are; farther away, where one tree is a few pixels, somewhat fewer and larger.
+    # Near the camera every tree shows, so they get room to be told apart.
+    for near, far, spacing, larger in ((0, 900, 8.0, 1.0), (900, 2500, 5.2, 1.0), (2500, 5000, 6.5, 1.1),
+                                       (5000, 9500, 9.0, 1.3), (9500, 18000, 14.0, 1.6)):
+        px, py = np.meshgrid(np.arange(X_RANGE[0], X_RANGE[1], spacing), np.arange(Y_RANGE[0], Y_RANGE[1], spacing))
         ahead = px * forward[0] + py * forward[1]
         aside = px * right[0] + py * right[1]
         keep = (ahead > 12) & (ahead >= near) & (ahead < far) & (np.abs(aside) < ahead * half + 40)
         px, py = px[keep], py[keep]
+        px = px + rng.uniform(-0.6, 0.6, px.shape) * spacing
+        py = py + rng.uniform(-0.6, 0.6, py.shape) * spacing
         row, col = (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP
-        keep = rng.random(px.shape) < bilinear(share, row, col)
-        px, py, row, col = px[keep], py[keep], row[keep], col[keep]
-        pz = bilinear(z, row, col)
-        for tx, ty, tz in zip(px, py, pz):
-            obj = bpy.data.objects.new("t", random.choice(meshes))
-            height = random.uniform(11, 23) * (1.15 if spacing > 10 else 1.0)
-            obj.location = (tx, ty, tz - 1.0)
-            obj.scale = (height, height, height)
-            obj.rotation_euler.z = random.uniform(0, 6.3)
-            collection.objects.link(obj)
-        count += len(px)
-    print(f"trees: {count}")
+        wooded = bilinear(share, row, col)
+        # Closed inside; where the forest thins out it breaks up into clumps rather than into single trees.
+        clump = 0.6 * value_noise(px, py, 38, 11) + 0.4 * value_noise(px, py, 14, 12)
+        closed = smooth(0.30, 0.75, wooded + 0.9 * (clump - 0.5))
+        # Single trees stand out on the meadow.
+        closed = np.maximum(closed, 0.05 * smooth(0.02, 0.3, wooded))
+        # Small gaps where trees fell.
+        closed *= 0.96 - 0.8 * smooth(0.76, 0.86, value_noise(px, py, 30, 13))
+        keep = (rng.random(px.shape) < closed) & (bilinear(seen, row, col) > 0)
+        chosen.append(np.column_stack([px, py, bilinear(z, row, col), wooded, np.full(px.shape, larger),
+                                       np.full(px.shape, far <= 900)])[keep])
+    px, py, pz, wooded, larger, close = np.vstack(chosen).T
+
+    # Stands of similar age, a few giants, and stunted trees on the edges and near the treeline.
+    age = 0.65 * value_noise(px, py, 130, 14) + 0.35 * value_noise(px, py, 40, 15)
+    tall = (13 + 17 * age) * rng.uniform(0.72, 1.18, px.shape) * (0.55 + 0.45 * smooth(0.15, 0.8, wooded))
+    tall *= (1 - 0.5 * smooth(1450, 1850, pz)) * larger
+    stand = 0.6 * value_noise(px, py, 210, 16) + 0.4 * value_noise(px, py, 50, 17)
+    luck = rng.random(px.shape)
+    leaves = smooth(1350, 850, pz) * (0.06 + 0.75 * smooth(0.48, 0.66, stand))
+    larches = smooth(1150, 1600, pz) * (0.08 + 0.6 * smooth(0.5, 0.68, stand))
+    kind = np.select([luck < leaves, luck < leaves + larches, rng.random(px.shape) < 0.25], [3 + close, 2, 1], 0)
+    for number, (name, meshes) in enumerate(kinds.items()):
+        variant = rng.integers(len(meshes), size=px.shape)
+        for i, mesh in enumerate(meshes):
+            own = (kind == number) & (variant == i)
+            if not own.any():
+                continue
+            height = tall[own] * (0.8 if "broadleaf" in name else 1.0)
+            # Low trees are broader for their height, and those in the open too.
+            wide = height ** 0.75 * (2.1 + 0.5 * close[own]) * rng.uniform(0.85, 1.15, own.sum())
+            scatter(f"{name}{i}", mesh, np.column_stack([px, py, pz - 0.6])[own], height, wide,
+                    rng.random(own.sum()) * 0.6 + age[own] * 0.4)
+        print(f"{name}: {(kind == number).sum()}")
 
 
 class Material:
@@ -288,6 +413,10 @@ class Material:
         self.feed(node.inputs[1], b)
         return node.outputs[0]
 
+    def attribute(self, name, kind):
+        node = self.node("ShaderNodeAttribute", attribute_name=name, attribute_type=kind)
+        return node.outputs["Fac"]
+
     def ground(self, image):
         """Samples a ground plane image at the shaded point."""
         shifted = self.vector("SUBTRACT", self.geometry.outputs["Position"], (X_RANGE[0] - STEP / 2, Y_RANGE[0] - STEP / 2, 0))
@@ -309,9 +438,9 @@ class Material:
 
 
 def materials(kind, rock_image, shadow_image):
-    """The terrain and tree materials of one of the three passes."""
-    ground, tree = Material(f"ground-{kind}"), Material(f"tree-{kind}")
-    for m, is_tree in ((ground, False), (tree, True)):
+    """The materials of one of the three passes: of the terrain, the conifers and the trees that lose their leaves."""
+    ground, conifers, leafy = (Material(f"{name}-{kind}") for name in ("ground", "conifers", "leafy"))
+    for m, is_tree in ((ground, False), (conifers, True), (leafy, True)):
         if kind == "normal":
             normal = m.geometry.outputs["Normal"]
             if not is_tree:
@@ -327,14 +456,24 @@ def materials(kind, rock_image, shadow_image):
                 m.feed(bump.inputs["Strength"], m.math("ADD", 0.15, m.math("MULTIPLY", m.ground(rock_image)[0], 0.75)))
                 m.tree.links.new(noise.outputs["Fac"], bump.inputs["Height"])
                 normal = bump.outputs["Normal"]
+            else:
+                # The normal of a tree is shorter the darker it is there: low between its neighbours, and by its own tone.
+                # It is never as long as that of the ground, so that a shore, half meadow and half water, is no tree.
+                tone = m.math("ADD", m.math("MULTIPLY", m.attribute("up", "GEOMETRY"), 0.65),
+                              m.math("MULTIPLY", m.attribute("tone", "INSTANCER"), 0.35))
+                length = m.math("ADD", 0.3, m.math("MULTIPLY", tone, 0.5))
+                same = m.node("ShaderNodeCombineXYZ")
+                for socket in same.inputs:
+                    m.feed(socket, length)
+                normal = m.vector("MULTIPLY", normal, same.outputs[0])
             m.emit(m.vector("ADD", m.vector("MULTIPLY", normal, (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
         elif kind == "data":
             camera = m.node("ShaderNodeCameraData")
             depth = m.math("DIVIDE", m.math("LOGARITHM", m.math("MAXIMUM", m.math("DIVIDE", camera.outputs["View Distance"], 10), 1), math.e),
                            math.log(FAR / 10))
-            # Material: 0 rock, 0.2 meadow, 0.4 forest floor, 0.6 tree, 1 water.
+            # Material: 0 rock, 0.2 meadow, 0.4 forest floor, 0.58 conifer, 0.64 tree that loses its leaves, 1 water.
             if is_tree:
-                material = 0.6
+                material = 0.58 if m is conifers else 0.64
             else:
                 channels = m.ground(rock_image)
                 rock, wood, water = channels[0], channels[1], channels[2]
@@ -344,7 +483,7 @@ def materials(kind, rock_image, shadow_image):
         else:
             channels = m.ground(shadow_image)
             m.emit(channels[0], channels[1], channels[2])
-    return ground.material, tree.material
+    return ground.material, conifers.material, leafy.material
 
 
 def camera_object(z):
@@ -431,16 +570,18 @@ def build(name):
     camera = camera_object(z)
     ground = terrain(x, y, z)
     ground.data.materials.append(passes["data"][0])
-    forest(x, y, z, forest_share, camera, passes["data"][1])
-    trees = [o.data for o in bpy.data.collections["forest"].objects]
-    tree_meshes = list({m.name: m for m in trees}.values())
+    conifers, leafy = passes["data"][1:]
+    forest(x, y, z, forest_share, camera, conifers, leafy)
+    tree_meshes = {number: [mesh for mesh in bpy.data.meshes if material in list(mesh.materials)]
+                   for number, material in ((1, conifers), (2, leafy))}
 
     render_settings()
     paths = {}
-    for kind, (ground_material, tree_material) in passes.items():
-        ground.data.materials[0] = ground_material
-        for mesh in tree_meshes:
-            mesh.materials[0] = tree_material
+    for kind, dressing in passes.items():
+        ground.data.materials[0] = dressing[0]
+        for number, meshes in tree_meshes.items():
+            for mesh in meshes:
+                mesh.materials[0] = dressing[number]
         paths[kind] = OUT / f"{name}-{kind}.{'png' if PREVIEW else 'webp'}"
         bpy.context.scene.render.filepath = str(paths[kind])
         # Distance and material must stay exact (100 is lossless); the others may be a little off.

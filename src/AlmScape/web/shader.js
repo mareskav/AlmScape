@@ -354,7 +354,13 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (coverage < 0.004) return vec4(0.0);
   float away = metres(data.r / coverage);
   float material = data.g / coverage;
-  vec3 n = normalize(textureGrad(uNormal, t, dx, dy).rgb / coverage * 2.0 - 1.0);
+  vec3 n = textureGrad(uNormal, t, dx, dy).rgb / coverage * 2.0 - 1.0;
+  // The normal of a tree is short and holds its tone, see materials() in scene/build.py.
+  float extent = length(n);
+  float isTree = 1.0 - smoothstep(0.84, 0.94, extent);
+  // In between are the edges, which must not shine.
+  float tone = clamp((extent - 0.3) / 0.45, 0.0, 1.0) * (1.0 - 0.65 * smoothstep(0.68, 0.82, extent));
+  n = normalize(n);
   vec3 shadows = textureGrad(uShadow, t, dx, dy).rgb / coverage;
 
   vec3 view = normalize(ray(t));
@@ -373,10 +379,15 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     + winter * mix(vec3(0.21, 0.18, 0.11), vec3(0.37, 0.32, 0.20), patches);
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, material));
   albedo = mix(albedo, vec3(0.09, 0.17, 0.09), smoothstep(0.22, 0.39, material));
-  albedo = mix(albedo, vec3(0.075, 0.17, 0.095) * (0.7 + 0.6 * grain), smoothstep(0.42, 0.59, material));
+  albedo = mix(albedo, vec3(0.075, 0.17, 0.095) * (0.7 + 0.6 * grain), smoothstep(0.42, 0.53, material) * isTree);
 
+  // The pictures have real trees up to some distance; farther away the wooded ground is only drawn like trees.
+  float grown = smoothstep(0.44, 0.54, material) * isTree;
+  tone = mix(0.6, tone, smoothstep(0.50, 0.57, material));   // no dark rim where a tree meets the meadow
+  float leafy = smoothstep(0.59, 0.63, material) * (1.0 - smoothstep(0.66, 0.70, material));
+  float drawn = smoothstep(16500.0, 18000.0, away);
   // Larches turn in autumn.
-  float larch = autumn * smoothstep(0.45, 0.65, fbm(ground * 0.05 + 31.0)) * smoothstep(0.22, 0.42, material);
+  float larch = autumn * smoothstep(0.45, 0.65, fbm(ground * 0.05 + 31.0)) * smoothstep(0.22, 0.42, material) * (1.0 - grown);
   albedo = mix(albedo, vec3(0.42, 0.22, 0.03) * (0.7 + 0.6 * grain), larch);
 
   // Snow above the snow line of the season, and everywhere when it lies at the reported place. The pictures
@@ -398,7 +409,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     snow = smoothstep(0.25, 0.75, snow + 0.8 * (grain - 0.5) * (1.0 - snow));
   }
   // The forest hides what lies on the ground; its crowns catch some themselves, see below.
-  float woods = smoothstep(0.2, 0.4, material);
+  float woods = max(grown, smoothstep(0.2, 0.4, material) * drawn);
   load *= max(winter, uGround) * woods * (1.0 - smoothstep(0.66, 0.74, material));
   snow *= 1.0 - woods;
   float close = 1.0 - smoothstep(150.0, 1400.0, away);
@@ -414,20 +425,29 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   // Texture of the forest: single tops with a light and a shaded flank and dark gaps, in stands of
   // different greens. A top is about 16 m, seen no smaller than a few pixels.
-  float wooded = smoothstep(0.24, 0.4, material) * (1.0 - smoothstep(0.66, 0.74, material));
+  float wooded = smoothstep(0.24, 0.4, material) * (1.0 - smoothstep(0.66, 0.74, material)) * max(grown, drawn);
   if (wooded > 0.0) {
     float tall = 16.0 / away / (2.0 * uTanHalf / PICTURE);     // height of a tree in the picture
     float pixel = dy.y;
     float size = max(tall, pixel * 9.0);
-    vec3 tree = crown(t / vec2(size * 0.55 / PICTURE, size * 0.62), uSunAz < uHeading ? -1.0 : 1.0);
+    vec3 tree = vec3(0.5, 0.0, tone);
+    if (grown < 1.0) tree = mix(crown(t / vec2(size * 0.55 / PICTURE, size * 0.62), uSunAz < uHeading ? -1.0 : 1.0), tree, grown);
     float detail = wooded * smoothstep(pixel * 2.0, pixel * 8.0, tall + pixel * 4.0);
     float stand = 0.67 * noise(ground * vec2(0.02, 0.06) + 7.0) + 0.33 * noise(ground * vec2(0.05, 0.13));
     vec3 green = bare * mix(vec3(0.85, 0.98, 1.10), vec3(1.65, 1.42, 0.85), smoothstep(0.3, 0.72, stand));
     green *= (0.72 + 0.6 * tree.x) * (0.8 + 0.5 * tree.z) * (1.0 + 0.5 * tree.y * tree.z) * 1.1;
+    // A nearby wood shows more of the dark between its branches.
+    green *= mix(1.0, (0.55 + 3.0 * tone * tone) * mix(0.55, 1.0, smoothstep(200.0, 1800.0, away)), grown);
+    // Leaves: fresh in spring, in mixed colours in autumn, bare twigs in winter.
+    float turned = clamp(0.5 + 1.6 * (noise(ground * vec2(0.09, 0.2) + 19.0) - 0.5) + 0.8 * (grain - 0.5), 0.0, 1.0);
+    vec3 leaves = summer * vec3(0.105, 0.215, 0.055) + spring * vec3(0.19, 0.33, 0.07) + winter * vec3(0.26, 0.235, 0.17)
+      + autumn * mix(vec3(0.46, 0.35, 0.07), vec3(0.44, 0.20, 0.04), turned);
+    green = mix(green, leaves * (0.55 + 2.3 * tone * tone) * (0.8 + 0.4 * stand), leafy);
     float needles = noise(t / (pixel * vec2(2.2, 1.5)));
     green *= 0.88 + 0.24 * needles;
     // Snow lies on the upper branches, more on some trees than on others.
     float laden = load * smoothstep(0.62, 1.15, tree.z + 0.15 * tree.y + 0.35 * (needles - 0.5) + 0.3 * (tree.x - 0.5));
+    laden = mix(laden, load * smoothstep(0.22, 0.75, tone + 0.4 * (needles - 0.5)) * (1.0 - 0.45 * leafy), grown);
     green = mix(green, vec3(0.80, 0.84, 0.90) * (0.8 + 0.2 * tree.y), 0.7 * laden);
     albedo = mix(albedo, mix(green, albedo, snow), detail);
   }
