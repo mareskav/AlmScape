@@ -36,3 +36,20 @@ test('a west wind blows to the right of a camera looking north', () => {
   assert.ok(crosswind({ wind: 10, from: 270 }, 0) > 9.9);
   assert.ok(crosswind({ wind: 10, from: 270 }, 180) < -9.9);
 });
+
+test('the amounts say how hard it comes down, the code alone only without them', () => {
+  const rain = amount => fromOpenMeteo({ weather_code: 61, interval: 900, rain: amount }).rain;
+  assert.equal(rain(0), 0.35);
+  assert.ok(rain(0.1) < rain(0.5) && rain(0.5) < rain(1.5));
+  assert.equal(rain(10), 1);
+  assert.equal(fromOpenMeteo({ weather_code: 80, showers: 2 }).rain, 1);
+  const snow = fromOpenMeteo({ weather_code: 75, snowfall: 0.1 });
+  assert.ok(snow.snow > 0.3 && snow.snow < 0.5 && snow.rain === 0);
+  assert.equal(fromOpenMeteo({ weather_code: 3, rain: 1 }).rain, 0);
+});
+
+test('gusts are never weaker than the mean wind', () => {
+  assert.equal(fromOpenMeteo({ weather_code: 0, wind_speed_10m: 20, wind_gusts_10m: 55 }).gust, 55);
+  assert.equal(fromOpenMeteo({ weather_code: 0, wind_speed_10m: 20 }).gust, 20);
+  assert.equal(PRESETS.clear.gust, PRESETS.clear.wind);
+});

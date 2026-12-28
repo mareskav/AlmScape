@@ -34,6 +34,7 @@ uniform float uRain;
 uniform float uSnow;
 uniform float uStorm;
 uniform float uWind;      // km/h across the picture, positive to the right
+uniform float uSquall;    // km/h the gusts reach above the mean wind
 uniform float uDrift;     // how far the clouds have moved
 
 // Effects the user can switch off, 0 or 1.
@@ -509,7 +510,9 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   vec2 along = (uBreeze + vec2(0.01, 0.0)) / (speed + 0.01);
   vec2 q = vec2(dot(place, along), dot(place, vec2(-along.y, along.x)));
   float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 + 31.0);
-  float rough = smoothstep(0.25, 0.75, gust + 0.030 * (min(speed, 30.0) - 7.0) + 0.35 * uRain);
+  // Where a gust is, the water feels its full speed.
+  float felt = speed + uSquall * smoothstep(0.45, 0.75, gust);
+  float rough = smoothstep(0.25, 0.75, gust + 0.030 * (min(felt, 30.0) - 7.0) + 0.35 * uRain);
   // Waves of three lengths, as slopes. Those smaller than a pixel only blur the mirror image.
   float pixel = 2.0 * uTanHalf * dx.x * away, tall = pixel / down;
   float waves = 0.0, seen = 0.0;
@@ -777,7 +780,9 @@ void main() {
   phase = hash(vec2(gl_InstanceID, 77.0)) * 40.0;
   bends = uBends[gl_InstanceID];
   colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
-  swaying = bends * uSway * (0.35 + min(abs(uWind), 40.0) / 32.0);
+  // Squalls run over them from the side the wind comes from and bend them further for a moment.
+  float squall = smoothstep(0.1, 0.9, sin(uTime * 0.53 - place.x * 4.0 * sign(uWind)));
+  swaying = bends * uSway * (0.35 + min(abs(uWind) + uSquall * squall, 40.0) / 32.0);
   vec2 p = place.xy + at * place.zw;
   // The wind leans on them, and they swing around that; gusts run over them, so they swing now more, now less.
   float gust = 1.0 + 0.5 * sin(uTime * 0.37 - place.x * 5.0);

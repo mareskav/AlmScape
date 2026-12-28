@@ -1,5 +1,9 @@
-// What the renderer needs to know about the weather. Amounts are 0..1, ground is lying snow, wind is km/h and the direction it blows from.
-const make = values => ({ cloud: 0.3, fog: 0, rain: 0, snow: 0, storm: 0, ground: 0, wind: 6, from: 270, ...values });
+// What the renderer needs to know about the weather. Amounts are 0..1, ground is lying snow, wind and its gusts are km/h, from is the direction it blows from.
+const make = values => {
+  const weather = { cloud: 0.3, fog: 0, rain: 0, snow: 0, storm: 0, ground: 0, wind: 6, from: 270, ...values };
+  weather.gust = Math.max(values.gust ?? 0, weather.wind);
+  return weather;
+};
 
 // Used when there is no current report.
 export const FAIR = make({});
@@ -12,10 +16,10 @@ export const PRESETS = {
   fog: make({ cloud: 0.7, fog: 0.85 }),
   rain: make({ cloud: 0.95, fog: 0.1, rain: 0.6 }),
   snow: make({ cloud: 0.9, fog: 0.2, snow: 0.6, ground: 0.7 }),
-  storm: make({ cloud: 1, fog: 0.1, rain: 1, storm: 1, wind: 35 }),
+  storm: make({ cloud: 1, fog: 0.1, rain: 1, storm: 1, wind: 35, gust: 60 }),
 };
 
-// WMO weather codes of precipitation, with how hard it comes down.
+// WMO weather codes of precipitation, with how hard it comes down when the report has no amount.
 const RAIN = { 51: 0.15, 53: 0.25, 55: 0.35, 56: 0.2, 57: 0.35, 61: 0.35, 63: 0.6, 65: 1, 66: 0.35, 67: 0.8,
   80: 0.4, 81: 0.65, 82: 1, 95: 0.75, 96: 0.85, 99: 1 };
 const SNOW = { 71: 0.3, 73: 0.6, 75: 1, 77: 0.2, 85: 0.5, 86: 1 };
@@ -23,12 +27,21 @@ const SNOW = { 71: 0.3, 73: 0.6, 75: 1, 77: 0.2, 85: 0.5, 86: 1 };
 const clamp = value => Math.min(Math.max(value, 0), 1);
 const number = (value, fallback) => (Number.isFinite(value) ? value : fallback);
 
+// How hard it comes down, 0..1, from what fell in the report's interval of so many seconds. The square root keeps a
+// drizzle visible; full is the amount per hour that looks as heavy as the picture gets.
+const intensity = (amount, seconds, full, fromCode) => (amount > 0
+  ? Math.max(Math.sqrt(clamp((amount * 3600) / (seconds * full))), 0.15)
+  : fromCode);
+
 /** The "current" block of an Open-Meteo forecast. */
 export function fromOpenMeteo(current) {
   if (!current) return FAIR;
   const code = current.weather_code;
-  const rain = RAIN[code] ?? 0;
-  const snow = SNOW[code] ?? 0;
+  const seconds = number(current.interval, 900);
+  // The code says what falls, the amounts how much: millimetres of water and centimetres of snow.
+  const water = number(current.rain, 0) + number(current.showers, 0);
+  const rain = RAIN[code] ? intensity(water, seconds, 8, RAIN[code]) : 0;
+  const snow = SNOW[code] ? intensity(number(current.snowfall, 0), seconds, 3, SNOW[code]) : 0;
   const fogCode = code === 45 || code === 48 ? 0.85 : 0;
   const murk = clamp(1 - number(current.visibility, 100000) / 5000);
   const cloud = clamp(number(current.cloud_cover, FAIR.cloud * 100) / 100);
@@ -42,6 +55,7 @@ export function fromOpenMeteo(current) {
     ground: clamp(number(current.snow_depth, 0) / 0.1),
     wind: number(current.wind_speed_10m, FAIR.wind),
     from: number(current.wind_direction_10m, FAIR.from),
+    gust: number(current.wind_gusts_10m, 0),
   });
 }
 

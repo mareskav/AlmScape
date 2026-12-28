@@ -309,6 +309,7 @@ function draw(now) {
     uSnow: weather.snow,
     uStorm: weather.storm,
     uWind: wind,
+    uSquall: weather.gust - weather.wind,
     uBreeze: breeze,
     uGusts: gusts,
     uDrift: drift,
@@ -414,7 +415,7 @@ const receive = {
   },
   weather(message) {
     weather = fromMessage(message);
-    report(`weather cloud=${weather.cloud} fog=${weather.fog} rain=${weather.rain} snow=${weather.snow} ground=${weather.ground}`);
+    report(`weather cloud=${weather.cloud} fog=${weather.fog} rain=${weather.rain.toFixed(2)} snow=${weather.snow.toFixed(2)} ground=${weather.ground} wind=${weather.wind} gust=${weather.gust}`);
   },
   scene: setScene,
   paused: setPaused,
