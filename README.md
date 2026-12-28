@@ -84,15 +84,18 @@ building the app needs neither Blender nor the data.
 ## The trees
 
 `scene/trees.py` grows the trees in the foreground from rules, without any models or textures, and
-renders them with Blender to one sheet of sprites per season, `trees-<season>-*.webp`. What stands where in
-which view and season is in `src/AlmScape/web/trees.js`. So far that is the Eibsee in winter; other views and
-seasons have no trees in the foreground.
+renders them with Blender to four sheets of sprites, `trees-<sheet>-*.webp`: `green` and `winter` for the
+valleys, `alpine-green` and `alpine-winter` for the views from high up, where only stone pines, larches and
+low shrubs grow between the rocks. Leaves, grass and flowers are grey on the green sheets; the shader gives
+them the colours of spring, summer or autumn. What stands where in which view and those colours are in
+`src/AlmScape/web/trees.js`.
 
 ```powershell
-& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" --background --factory-startup --python scene/trees.py -- --preview winter
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" --background --factory-startup --python scene/trees.py -- --preview green
 ```
 
-`--preview` writes a smaller sheet and a lit picture of it to `scene/out/`.
+`--preview` writes a smaller sheet and a lit picture of it to `scene/out/`. Without a sheet name all of them are
+rendered.
 
 ## The stars
 

@@ -4,7 +4,7 @@ import { seasonAt } from './seasons.js';
 import {
   ACROSS, fragment, HIGH, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
-import { placeTrees, snowOnTrees, treesOf } from './trees.js';
+import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
 import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
 
 const query = new URLSearchParams(location.search);
@@ -53,7 +53,10 @@ let camera;
 let pictures;
 let textures = [];
 let woods;                // the program that draws the trees
-const sheets = new Map(); // their sprites by season: {layout, textures}, null until they are there
+const sheets = new Map(); // their sprites by sheet: {layout, textures}, null until they are there
+let standing = null;      // the trees on the screen, see treesOf
+let leaving = null;       // those they take the place of, since a moment
+const CHANGE = 8000;      // ms that takes
 const SHEET_UNIT = 3;     // after the pictures of the view
 let paused = false;
 let handle = 0;
@@ -102,6 +105,7 @@ function setUp() {
   starlight = woods = null;
   textures = [];
   sheets.clear();
+  standing = leaving = null;
   if (catalogue) setUpStars();
 }
 
@@ -153,22 +157,31 @@ function showView() {
   textures = upload(pictures, ['RGB', 'RGB', 'RGB'], 0);
 }
 
-/** Fetches the sprites of a season, once. Without them the view shows no trees. */
-async function loadSheet(season) {
-  if (sheets.has(season)) return;
-  sheets.set(season, null);
+/** Fetches a sheet of sprites, once. Without it the view shows no trees. */
+async function loadSheet(name) {
+  if (sheets.has(name)) return;
+  sheets.set(name, null);
   try {
     const [layout, ...found] = await Promise.all([
-      fetched(`trees-${season}.json`).then(response => response.json()),
-      picture(`trees-${season}-color.webp`, 'premultiply'),
-      picture(`trees-${season}-shape.webp`),
+      fetched(`trees-${name}.json`).then(response => response.json()),
+      picture(`trees-${name}-color.webp`, 'premultiply'),
+      picture(`trees-${name}-shape.webp`),
     ]);
     woods ??= build(treeVertex, treeFragment);
-    sheets.set(season, { layout, textures: upload(found, ['RGBA', 'RGB'], SHEET_UNIT) });
+    sheets.set(name, { layout, textures: upload(found, ['RGBA', 'RGB'], SHEET_UNIT) });
     found.forEach(image => image.close());
     if (paused && scene) draw(performance.now());
   } catch (error) {
     report(`no trees: ${error.message}`);
+  }
+}
+
+/** Frees all sheets but one. One that is still loading stays, somebody waits for it. */
+function keepSheet(kept) {
+  for (const [name, sheet] of sheets) {
+    if (!sheet || name === kept) continue;
+    sheet.textures.forEach(texture => gl.deleteTexture(texture));
+    sheets.delete(name);
   }
 }
 
@@ -198,7 +211,7 @@ async function setScene(next) {
     if (!scenery) setUp();
     // The trees come with the first picture and not after it.
     const trees = treesOf(next.view, seasonAt(dateOf(next), next.latitude, next.season));
-    const [loaded] = await Promise.all([next.view !== scene?.view && load(next.view), trees && loadSheet(trees.season)]);
+    const [loaded] = await Promise.all([next.view !== scene?.view && load(next.view), trees && loadSheet(trees.sheet)]);
     // Something else was chosen in the meantime.
     if (turn !== sceneAsked) return loaded && loaded[1].forEach(picture => picture.close());
     if (loaded) {
@@ -209,6 +222,9 @@ async function setScene(next) {
     const first = !scene;
     scene = next;
     sky = null;
+    // The land changes at once here, and so do the trees.
+    standing = leaving = null;
+    keepSheet(trees?.sheet);
     // Not the coordinates: the log is something people pass on.
     report(`scene ${scene.view}, time ${scene.daytime}, season ${scene.season}`);
     draw(performance.now());
@@ -296,29 +312,48 @@ function draw(now) {
     gl.drawArraysInstanced(gl.POINTS, 0, catalogue.byteLength / STAR_BYTES, effects.reflections ? 2 : 1);
     gl.bindVertexArray(null);
   }
-  drawTrees(values, width, height);
+  drawTrees(values, now);
   gl.disable(gl.BLEND);
 }
 
 /** The trees stand in front of everything but the nearest snowflakes, which their shader draws itself. */
-function drawTrees(values, width, height) {
-  const trees = treesOf(scene.view, sky.season);
-  if (!trees) return;
-  loadSheet(trees.season);
-  const sheet = sheets.get(trees.season);
+function drawTrees(values, now) {
+  const next = treesOf(scene.view, sky.season);
+  if (!next) return;
+  // When the year moves on, the trees before stay until the next ones have come up in front of them.
+  loadSheet(next.sheet);
+  if (sheets.get(next.sheet) && standing?.sheet !== next.sheet) {
+    leaving = standing && !paused ? { ...standing, since: now } : null;
+    standing = next;
+  }
+  const change = leaving ? (now - leaving.since) / CHANGE : 1;
+  if (leaving && (change >= 1 || paused)) {
+    leaving = null;
+    keepSheet(standing.sheet);
+  }
+  if (leaving) drawStand(leaving, values, 2 - 2 * change);
+  if (standing) drawStand(standing, values, 2 * change);
+}
+
+function drawStand(trees, values, shown) {
+  const sheet = sheets.get(trees.sheet);
   if (!sheet) return;
   sheet.textures.forEach((texture, i) => {
     gl.activeTexture(gl.TEXTURE0 + SHEET_UNIT + i);
     gl.bindTexture(gl.TEXTURE_2D, texture);
   });
-  const { places, cells } = placeTrees(trees.stand, sheet.layout, width, height);
+  const { places, cells } = placeTrees(trees.stand, sheet.layout, ...values.uSize);
+  const { bends, colours } = dressTrees(trees, sky.season);
   use(woods, {
     ...values,
     uTreeSnow: snowOnTrees(sky.season, weather.ground, camera.height),
-    uRooted: trees.stand.filter(({ sprite }) => sprite !== 'ground').length,
+    uGreen: trees.green ? 1 : 0,
+    uShown: Math.min(Math.max(shown, 0), 1),
   });
   gl.uniform4fv(woods.uniforms['uPlaces[0]'], places);
   gl.uniform4fv(woods.uniforms['uCells[0]'], cells);
+  gl.uniform1fv(woods.uniforms['uBends[0]'], bends);
+  gl.uniform3fv(woods.uniforms['uColours[0]'], colours);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TREE_VERTICES, trees.stand.length);
 }

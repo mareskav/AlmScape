@@ -1,5 +1,5 @@
-// The trees in the foreground: which stand where in a view and season. scene/trees.py makes the sprites, one
-// sheet per season for all views. Without a stand for the season a view shows no trees.
+// The trees in the foreground: which stand where in a view, from which sheet of sprites and in which colours.
+// scene/trees.py makes the sheets. The same stand serves all seasons, so a tree stays where it is.
 //
 // Lengths are in units: the height of the screen, less on screens narrower than the pictures. A tree has the
 // height of its sprite, the distance of its middle from the left or right edge and the height of its foot, so
@@ -9,9 +9,14 @@ const left = (sprite, height, from, foot, mirrored = false) => ({ sprite, height
 const right = (...tree) => ({ ...left(...tree), right: true });
 const ground = height => ({ sprite: 'ground', height });
 
+const VALLEY = { spring: 'green', summer: 'green', autumn: 'green', winter: 'winter' };
+// In spring the land up here is still under snow.
+const ALPINE = { spring: 'alpine-winter', summer: 'alpine-green', autumn: 'alpine-green', winter: 'alpine-winter' };
+
 const STANDS = {
   eibsee: {
-    winter: [
+    sheets: VALLEY,
+    stand: [
       right('broadleaf', 0.72, 0.31, 0.035),
       left('spruce-slim', 0.66, 0.235, 0.05),
       right('spruce-slim', 0.56, 0.045, 0.06, true),
@@ -21,16 +26,125 @@ const STANDS = {
       ground(0.17),
     ],
   },
+  watzmann: {
+    sheets: VALLEY,
+    stand: [
+      left('broadleaf', 0.60, 0.285, 0.04, true),
+      right('spruce-slim', 0.62, 0.27, 0.05, true),
+      left('spruce', 0.70, 0.03, 0.05, true),
+      right('spruce', 0.84, 0.10, 0.03),
+      right('sapling', 0.20, 0.42, 0.035),
+      left('young', 0.24, 0.14, 0.04),
+      ground(0.17),
+    ],
+  },
+  // Around the last trees: stone pines and larches, dwarf pines and alpine roses between the rocks.
+  matterhorn: {
+    sheets: ALPINE,
+    stand: [
+      left('larch', 0.42, 0.235, 0.06),
+      left('stone-pine', 0.52, 0.09, 0.05),
+      right('stone-pine', 0.34, 0.10, 0.06, true),
+      right('boulders', 0.12, 0.30, 0.03),
+      left('dwarf-pine', 0.13, 0.36, 0.03),
+      right('dwarf-pine', 0.15, 0.05, 0.04, true),
+      left('boulder', 0.11, 0.02, 0.05),
+      ground(0.16),
+    ],
+  },
+  montblanc: {
+    sheets: ALPINE,
+    stand: [
+      left('stone-pine', 0.40, 0.25, 0.05, true),
+      left('larch', 0.62, 0.09, 0.05),
+      right('larch', 0.38, 0.23, 0.05, true),
+      right('stone-pine', 0.54, 0.09, 0.05),
+      left('boulders', 0.11, 0.06, 0.05, true),
+      right('dwarf-pine', 0.13, 0.36, 0.03),
+      left('shrub', 0.10, 0.40, 0.03),
+      ground(0.16),
+    ],
+  },
+  // Low on the left, where the Eiger stands.
+  jungfrau: {
+    sheets: ALPINE,
+    stand: [
+      left('larch', 0.30, 0.05, 0.06, true),
+      right('stone-pine', 0.36, 0.215, 0.05),
+      right('larch', 0.50, 0.07, 0.05),
+      left('boulders', 0.13, 0.22, 0.04),
+      right('boulder', 0.10, 0.36, 0.03, true),
+      left('dwarf-pine', 0.12, 0.42, 0.02, true),
+      right('shrub', 0.10, 0.13, 0.04),
+      ground(0.16),
+    ],
+  },
 };
+
+// Three colours for what is grey on the green sheets: most leaves are between the first two, the rest and the
+// flowers have the third. In winter those of autumn or spring stay until the snowy sheet takes over.
+const COLOURS = {
+  broadleaf: {
+    spring: [[0.25, 0.47, 0.09], [0.42, 0.67, 0.16], [0.86, 0.78, 0.78]],
+    summer: [[0.15, 0.33, 0.07], [0.29, 0.52, 0.10], [0.36, 0.60, 0.13]],
+    autumn: [[0.61, 0.42, 0.06], [0.75, 0.29, 0.04], [0.55, 0.10, 0.03]],
+  },
+  larch: {
+    spring: [[0.23, 0.44, 0.10], [0.33, 0.58, 0.16], [0.39, 0.63, 0.19]],
+    summer: [[0.16, 0.32, 0.10], [0.25, 0.44, 0.14], [0.30, 0.49, 0.18]],
+    autumn: [[0.58, 0.33, 0.05], [0.80, 0.48, 0.07], [0.82, 0.56, 0.11]],
+  },
+  shrub: {
+    spring: [[0.14, 0.26, 0.07], [0.23, 0.37, 0.10], [0.30, 0.46, 0.14]],
+    summer: [[0.09, 0.21, 0.06], [0.18, 0.32, 0.09], [0.60, 0.10, 0.19]],
+    autumn: [[0.38, 0.12, 0.04], [0.61, 0.14, 0.04], [0.65, 0.32, 0.06]],
+  },
+  meadow: {
+    spring: [[0.18, 0.37, 0.06], [0.30, 0.54, 0.09], [0.85, 0.72, 0.14]],
+    summer: [[0.13, 0.28, 0.05], [0.25, 0.42, 0.09], [0.80, 0.78, 0.70]],
+    autumn: [[0.25, 0.23, 0.06], [0.41, 0.32, 0.10], [0.52, 0.26, 0.07]],
+  },
+  alp: {
+    spring: [[0.26, 0.26, 0.09], [0.38, 0.36, 0.13], [0.70, 0.68, 0.70]],
+    summer: [[0.18, 0.30, 0.08], [0.32, 0.42, 0.12], [0.60, 0.16, 0.25]],
+    autumn: [[0.35, 0.23, 0.07], [0.52, 0.33, 0.10], [0.61, 0.14, 0.04]],
+  },
+};
+const PLAIN = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];   // nothing on it is grey
+
+// How much the wind moves them.
+const STIFF = { boulder: 0, boulders: 0, ground: 0, shrub: 0.3, 'dwarf-pine': 0.4 };
 
 const PICTURE = 1.6;   // as in shader.js
 
-/** The season that counts for the trees, the strongest one, if the view has trees for it. */
-export function treesOf(view, { spring, autumn, winter }) {
-  const shares = { spring, autumn, winter, summer: 1 - spring - autumn - winter };
-  const season = Object.keys(shares).reduce((a, b) => (shares[b] > shares[a] ? b : a));
-  const stand = STANDS[view]?.[season];
-  return stand ? { season, stand } : null;
+const sharesOf = ({ spring, autumn, winter }) => ({ spring, autumn, winter, summer: 1 - spring - autumn - winter });
+
+/**
+ * What stands in a view and on which sheet, for the season with the largest share; only the leaves come late,
+ * when the winter is almost over. Null in a view without trees.
+ */
+export function treesOf(view, season) {
+  if (!Object.hasOwn(STANDS, view)) return null;
+  const shares = sharesOf(season);
+  const strongest = shares.spring > 0 && shares.winter > 0.2
+    ? 'winter' : Object.keys(shares).reduce((a, b) => (shares[b] > shares[a] ? b : a));
+  const { sheets, stand } = STANDS[view];
+  const sheet = sheets[strongest];
+  return { sheet, stand, green: sheet.endsWith('green') };
+}
+
+/** Per tree how much the wind moves it, and its three colours as nine numbers, mixed as the seasons are. */
+export function dressTrees({ sheet, stand }, season) {
+  const { winter, ...shares } = sharesOf(season);
+  const all = 1 - winter;
+  const colours = stand.flatMap(({ sprite }) => {
+    const by = COLOURS[sprite === 'ground' ? (sheet.startsWith('alpine') ? 'alp' : 'meadow') : sprite];
+    if (!by) return PLAIN.flat();
+    if (all <= 0) return by.autumn.flat();
+    return by.summer.flat().map((_, i) => Object.entries(shares)
+      .reduce((sum, [name, share]) => sum + (by[name].flat()[i] * share) / all, 0));
+  });
+  return { bends: stand.map(({ sprite }) => STIFF[sprite] ?? 1), colours };
 }
 
 /** How much snow lies on them, 0..1: the rule of the shader for the land, at the height of the camera. */

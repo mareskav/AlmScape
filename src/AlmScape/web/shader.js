@@ -670,9 +670,12 @@ export const TREE_VERTICES = 2 * TREE_STEPS + 2;
 export const treeVertex = `${common}
 uniform vec4 uPlaces[${MOST_TREES}];   // left, bottom, width, height on the screen
 uniform vec4 uCells[${MOST_TREES}];    // the same on the sheet
-uniform float uRooted;    // number of trees that sway; what follows is ground
+uniform float uBends[${MOST_TREES}];   // how much the wind moves them; ground and rocks stay
+uniform vec3 uColours[${3 * MOST_TREES}];  // three for the leaves of each
 out vec2 at;              // in the sprite, 0..1
 flat out vec4 cell;
+flat out float bends;
+flat out mat3 colours;
 flat out float swaying;
 flat out float phase;
 
@@ -681,7 +684,9 @@ void main() {
   cell = uCells[gl_InstanceID];
   at = vec2(gl_VertexID & 1, float(gl_VertexID / 2) / float(${TREE_STEPS}));
   phase = hash(vec2(gl_InstanceID, 77.0)) * 40.0;
-  swaying = float(gl_InstanceID) < uRooted ? uSway * (0.15 + min(abs(uWind), 45.0) / 45.0) : 0.0;
+  bends = uBends[gl_InstanceID];
+  colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
+  swaying = bends * uSway * (0.15 + min(abs(uWind), 45.0) / 45.0);
   vec2 p = place.xy + at * place.zw;
   // The wind leans on them, and they swing around that.
   float bend = 0.45 * sign(uWind) + 0.5 * sin(uTime * 0.9 + phase) + 0.2 * sin(uTime * 2.1 + phase * 1.7);
@@ -693,8 +698,12 @@ export const treeFragment = `${common}${lighting}
 uniform sampler2D uColor;
 uniform sampler2D uShape;
 uniform float uTreeSnow;  // how much snow lies on them, 0..1
+uniform float uGreen;     // 1 on the sheets without snow
+uniform float uShown;     // less than 1 while they fade
 in vec2 at;
 flat in vec4 cell;
+flat in float bends;
+flat in mat3 colours;
 flat in float swaying;
 flat in float phase;
 out vec4 color;
@@ -716,18 +725,39 @@ void main() {
   vec3 ahead = direction(0.0, uHeading);
   vec3 normal = normalize(vec3(ahead.y, -ahead.x, 0.0) * n.x - ahead * near + vec3(0.0, 0.0, n.y));
 
-  // The last snow lies on top; where it is gone the wood and the needles below show.
-  float snow = shape.b * smoothstep(1.0 - uTreeSnow, 1.35 - 1.1 * uTreeSnow, 0.25 + 0.75 * max(n.y, 0.0));
-  vec3 albedo = seen.rgb / seen.a * mix(vec3(1.0), vec3(0.11, 0.14, 0.10), max(shape.b - snow, 0.0));
+  vec3 albedo = seen.rgb / seen.a;
+  float snow;
+  float leaf = 0.0;
+  if (uGreen > 0.5) {
+    // Leaves are grey and say which of the colours they get.
+    leaf = smoothstep(0.08, 0.20, shape.b);
+    float tone = (shape.b - 0.25) / 0.75;
+    vec3 tint = mix(mix(colours[0], colours[1], clamp(tone / 0.65, 0.0, 1.0)), colours[2], smoothstep(0.66, 0.80, tone));
+    albedo *= mix(vec3(1.0), tint * 2.0, leaf);
+    // Fresh snow in patches on what looks up; the wind shakes most of it off the trees.
+    float lies = uTreeSnow * uTreeSnow * (bends > 0.0 ? 0.65 : 0.85);
+    vec2 g = mat2(0.8, 0.6, -0.6, 0.8) * t * vec2(1.5, 1.0);   // turned, or the patches would have straight edges
+    float grain = 0.6 * noise(g * 60.0) + 0.4 * noise(g * 280.0);
+    snow = min(lies * 4.0, 0.95) * smoothstep(1.0 - lies, 1.25 - lies, 0.5 * max(n.y, 0.0) + 0.5 * grain);
+    albedo = mix(albedo, vec3(0.92, 0.94, 0.96), snow);
+  } else {
+    // The last snow lies on top; where it is gone the wood and the needles below show.
+    snow = shape.b * smoothstep(1.0 - uTreeSnow, 1.35 - 1.1 * uTreeSnow, 0.25 + 0.75 * max(n.y, 0.0));
+    // In a thaw that is most of them, and last year's grass.
+    vec3 bare = bends > 0.0 ? vec3(0.20, 0.25, 0.15) : vec3(0.36, 0.33, 0.15);
+    bare = mix(bare, vec3(0.11, 0.14, 0.10), smoothstep(0.4, 0.8, uTreeSnow));
+    albedo *= mix(vec3(1.0), bare, max(shape.b - snow, 0.0));
+  }
   albedo *= 1.0 - 0.2 * uRain;
 
   vec3 lit = albedo * illumination(normal, sunFacing(normal, snow), snow, day, dusk);
-  // With the Sun behind them the thin outer parts light up.
+  // With the Sun behind them the thin outer parts light up, and green ones glow all over, most of all leaves.
   float behind = max(dot(ahead, direction(max(uSunAlt, 2.0), uSunAz)), 0.0);
-  lit += albedo * sunColor() * behind * behind * pow(1.0 - near, 2.0) * (0.3 + 0.3 * snow) * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - overcast());
+  float through = pow(1.0 - near, 2.0) * (0.3 + 0.3 * snow) + uGreen * (0.2 + 0.25 * leaf) * (1.0 - snow);
+  lit += albedo * sunColor() * behind * behind * through * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - overcast());
   // By day light bounces about between the snowy boughs, which makes their snow brighter and less blue.
   float bounced = snow * day * (1.0 - dusk);
   lit = mix(lit, vec3(dot(lit, vec3(0.25, 0.65, 0.10))) * vec3(0.97, 1.0, 1.06), 0.45 * bounced) * (1.0 + 0.18 * bounced);
   lit = mix(lit, horizonColor(day, dusk), 0.28 * uFog);
-  color = vec4(finish(precipitation(lit, 2, 3, day), 1.0, day), 1.0) * seen.a;
+  color = vec4(finish(precipitation(lit, 2, 3, day), 1.0, day), 1.0) * seen.a * uShown;
 }`;
