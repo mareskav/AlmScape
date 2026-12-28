@@ -33,6 +33,8 @@ uniform float uReflections;
 uniform float uPrecipitation;
 uniform float uMist;
 uniform float uLightning;
+uniform float uBirds;
+uniform float uSway;
 
 // Season, see seasons.js.
 uniform vec3 uSeason;     // spring, autumn, winter, 0..1
@@ -184,6 +186,28 @@ float metres(float encoded) {
   return 10.0 * exp(encoded * log(FAR / 10.0));
 }
 
+// Spruce tops in a jittered grid, one cell each. x: the tone of the tree, y: light on its flank -1..1,
+// z: 1 inside the crown, 0 in the gap beside it.
+vec3 crown(vec2 p, float sunSide) {
+  vec3 found = vec3(0.3, 0.0, 0.0);
+  float base = -9.0;
+  for (int i = -1; i <= 1; i++) {
+    for (int j = 0; j <= 1; j++) {
+      vec2 cell = floor(p) + vec2(i, -j);
+      vec2 d = p - cell - vec2(0.2 + 0.6 * hash(cell + 3.0), 0.5 * hash(cell + 7.0));
+      // A cone with ragged tiers of branches. Outside its box the hashes for shading are not needed.
+      if (d.y <= 0.0 || abs(d.x) >= 0.62 || -(cell.y) <= base) continue;
+      float half_ = 0.62 * clamp(1.0 - d.y / 1.7, 0.0, 1.0) * (0.75 + 0.25 * fract(-d.y * 3.0));
+      // The lower tree stands in front.
+      if (abs(d.x) < half_) {
+        base = -cell.y;
+        found = vec3(hash(cell + 13.0), clamp(d.x / half_ * sunSide, -1.0, 1.0), 1.0 - 0.45 * smoothstep(0.9, 0.0, d.y));
+      }
+    }
+  }
+  return found;
+}
+
 // The lit land at a point of the pictures; coverage goes to alpha.
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
@@ -224,6 +248,22 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   snow *= mix(1.0, 0.7 * dusting, smoothstep(0.2, 0.4, material));
   albedo = mix(albedo, vec3(0.90, 0.93, 0.98), snow);
 
+  // Texture of the forest: single tops with a light and a shaded flank and dark gaps, in stands of
+  // different greens. A top is about 16 m, seen no smaller than a few pixels.
+  float wooded = smoothstep(0.24, 0.4, material) * (1.0 - smoothstep(0.66, 0.74, material));
+  if (wooded > 0.0) {
+    float tall = 16.0 / away / (2.0 * uTanHalf / PICTURE);     // height of a tree in the picture
+    float pixel = dy.y;
+    float size = max(tall, pixel * 9.0);
+    vec3 tree = crown(t / vec2(size * 0.55 / PICTURE, size * 0.62), uSunAz < uHeading ? -1.0 : 1.0);
+    float detail = wooded * smoothstep(pixel * 2.0, pixel * 8.0, tall + pixel * 4.0);
+    float stand = 0.67 * noise(ground * vec2(0.02, 0.06) + 7.0) + 0.33 * noise(ground * vec2(0.05, 0.13));
+    vec3 green = albedo * mix(vec3(0.85, 0.98, 1.10), vec3(1.65, 1.42, 0.85), smoothstep(0.3, 0.72, stand));
+    green *= (0.72 + 0.6 * tree.x) * (0.8 + 0.5 * tree.z) * (1.0 + 0.5 * tree.y * tree.z) * 1.1;
+    green *= 0.88 + 0.24 * noise(t / (pixel * vec2(2.2, 1.5)));   // needles
+    albedo = mix(albedo, mix(green, albedo * 1.1, snow), detail);
+  }
+
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
 
   vec3 sunDir = direction(max(uSunAlt, 2.0), uSunAz);
@@ -255,6 +295,63 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   lit = mix(lit, haze, uFog * (1.0 - exp(-away / 3000.0)) * mix(1.0, 0.6, smoothstep(1500.0, 3200.0, height)));
 
   return vec4(lit, coverage);
+}
+
+// How far the crowns at a point of the pictures lean, in picture widths. Only trees near enough to see move.
+vec2 sway(vec2 t, vec2 pixel) {
+  float strength = 0.35 + min(abs(uWind), 45.0) / 18.0;
+  float gust = 0.6 + 0.4 * noise(vec2(t.x * 5.0 - uTime * 0.25 * sign(uWind + 0.1), t.y * 4.0));
+  float phase = noise(t * vec2(110.0, 70.0)) * 9.0;
+  float lean = sin(uTime * 1.9 + phase) + 0.4 * sin(uTime * 3.7 + phase * 1.7);
+  vec2 offset = vec2(lean * strength * gust * pixel.x * 1.3, 0.0);
+  // Both ends have to be tree or one of them, so that the outline against the sky moves too.
+  float tree = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 d = textureLod(uData, t + offset * float(i), 0.0).rgb;
+    if (d.b < 0.4) continue;
+    float m = d.g / d.b;
+    tree = max(tree, smoothstep(0.3, 0.45, m) * (1.0 - smoothstep(0.64, 0.72, m)) * (1.0 - smoothstep(900.0, 3500.0, metres(d.r / d.b))));
+  }
+  return offset * tree;
+}
+
+// A bird seen from afar: two wings from the body, bent at the wrist. Coverage 0..1.
+float bird(vec2 p, float span, float flap) {
+  p.x = abs(p.x);
+  vec2 wrist = vec2(0.5, 0.28 * flap + 0.08) * span, tip = vec2(1.0, 0.55 * flap - 0.04) * span;
+  vec2 a = p - wrist * clamp(dot(p, wrist) / dot(wrist, wrist), 0.0, 1.0);
+  vec2 b = p - wrist - (tip - wrist) * clamp(dot(p - wrist, tip - wrist) / dot(tip - wrist, tip - wrist), 0.0, 1.0);
+  float thick = span * 0.13 * (1.0 - 0.6 * clamp(p.x / span, 0.0, 1.0));
+  return smoothstep(thick + 1.0 / uSize.y, thick - 0.5 / uSize.y, min(length(a), length(b)));
+}
+
+// Two birds of prey circling below the sky, and now and then a flock crossing. p is in screen heights.
+float birds(vec2 p, float horizon) {
+  float aspect = uSize.x / uSize.y;
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float f = float(i);
+    float turn = uTime * (0.22 - 0.06 * f) * (i == 0 ? 1.0 : -1.0) + f * 2.0;
+    vec2 centre = vec2(aspect * (0.62 + 0.09 * f) + 0.08 * sin(uTime * 0.013 + f * 4.0), horizon + 0.2 + 0.07 * f);
+    vec2 d = p - centre - vec2(cos(turn) * (0.09 - 0.03 * f), sin(turn) * 0.022);
+    // Mostly gliding, a few beats now and then.
+    float beat = smoothstep(0.75, 1.0, sin(uTime * 0.31 + f * 2.6));
+    sum += bird(d, 0.011 - 0.002 * f, mix(0.35, sin(uTime * 9.0), beat));
+  }
+  float slot = floor(uTime / 55.0);
+  float since = uTime - slot * 55.0;
+  float way = hash(vec2(slot, 41.0)) < 0.5 ? -1.0 : 1.0;
+  float along = since * 0.055 - 0.25;
+  vec2 lead = vec2(way > 0.0 ? along : aspect - along, horizon + 0.1 + 0.2 * hash(vec2(slot, 17.0)) + 0.012 * sin(since * 0.4));
+  vec2 from = p - lead;
+  if (abs(from.x) < 0.25 && abs(from.y) < 0.1) {
+    for (int i = 0; i < 7; i++) {
+      float f = float(i);
+      vec2 place = vec2(-way * (0.022 * f + 0.012 * hash(vec2(slot, f))), (mod(f, 2.0) * 2.0 - 1.0) * 0.006 * f + 0.014 * (hash(vec2(f, slot)) - 0.5));
+      sum += bird(from - place - vec2(0.0, 0.003 * sin(uTime * 1.3 + f)), 0.0065, sin(uTime * 7.5 + f * 1.9 + hash(vec2(slot, f + 9.0)) * 6.0));
+    }
+  }
+  return min(sum, 1.0);
 }
 
 // Falling streaks in three depths. p is in screen heights.
@@ -296,6 +393,13 @@ void main() {
   vec2 dy = vec2(0.0, scale.y / uSize.y);
 
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
+  if (uSway > 0.0) {
+    vec2 lean = sway(t, vec2(dx.x, dy.y));
+    if (lean.x != 0.0) {
+      t += lean;
+      data = textureGrad(uData, t, dx, dy).rgb;
+    }
+  }
   float water = data.b > 0.5 ? smoothstep(0.72, 0.95, data.g / data.b) : 0.0;
 
   vec4 near = land(t, dx, dy, day, dusk);
@@ -335,6 +439,12 @@ void main() {
   }
 
   vec2 p = gl_FragCoord.xy / uSize.y;
+  // Birds fly by day in dry weather, in front of everything but the near trees.
+  float flying = uBirds * day * (1.0 - smoothstep(0.0, 0.2, max(uRain, max(uSnow, uStorm)))) * (1.0 - 0.8 * uFog);
+  if (flying > 0.0 && uv.y > uHorizon / scale.y && (near.a < 0.5 || metres(data.r / data.b) > 1500.0)) {
+    vec3 dark = mix(vec3(0.035, 0.035, 0.045), col, 0.18);
+    col = mix(col, dark, birds(p, uHorizon / scale.y) * flying);
+  }
   if (uPrecipitation * uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.80, 0.84, 0.90), day), min(rainfall(p), 1.0) * 0.4);
   if (uPrecipitation * uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p), 1.0) * 0.85);
 

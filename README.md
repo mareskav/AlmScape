@@ -14,6 +14,7 @@ with the current season and weather, behind the desktop icons.
   [Open-Meteo](https://open-meteo.com/). The tray menu can force a kind of weather instead.
 - Seasons follow the date (reversed south of the equator) or the tray menu: snow line, colours of the
   meadows and larches. Snow lying at the configured location covers the landscape.
+- Birds of prey circle and a flock crosses now and then on dry days; nearer trees sway with the wind.
 - Quality levels, switches for the expensive or distracting effects, lower quality on battery, and a
   view of its own for each monitor.
 - Rendering stops when other windows cover the desktop (95 % by default), when the session is locked
@@ -102,7 +103,7 @@ PC without GPS), or type coordinates.
 | `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |
 | `LowerOnBattery` | use `low` while running on battery, **Low while on battery** in the tray menu | `true` |
 | `Fps`, `RenderScale` | frame rate limit (1–60) and render resolution (0.25–1) with `custom` | 24, 0.75 |
-| `Reflections`, `Precipitation`, `Mist`, `Lightning` | effects | `true` |
+| `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `MovingTrees` | effects | `true` |
 | `MonitorViews` | views by monitor device name where they differ from `View` | `{}` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 

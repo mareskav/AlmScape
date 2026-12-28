@@ -160,6 +160,8 @@ internal sealed class TrayMenu : ContextMenuStrip
             Toggle("Rain and snow", _settings.Precipitation, on => _settings.Precipitation = on),
             Toggle("Mist", _settings.Mist, on => _settings.Mist = on),
             Toggle("Lightning", _settings.Lightning, on => _settings.Lightning = on),
+            Toggle("Birds", _settings.Birds, on => _settings.Birds = on),
+            Toggle("Moving trees", _settings.MovingTrees, on => _settings.MovingTrees = on),
         ]);
         return menu;
     }

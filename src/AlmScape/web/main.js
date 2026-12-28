@@ -9,14 +9,14 @@ const number = (name, fallback) => {
   const value = Number.parseFloat(query.get(name));
   return Number.isFinite(value) ? value : fallback;
 };
-// Sent by the host; in a browser ?fps=, ?scale= and ?off=reflections,precipitation,mist,lightning.
+// Sent by the host; in a browser ?fps=, ?scale= and ?off=reflections,precipitation,mist,lightning,birds,sway.
 let frameInterval;
 let renderScale;
 let effects;
 function setOptions(options) {
   frameInterval = 1000 / Math.min(Math.max(options.fps, 1), 60);
   renderScale = Math.min(Math.max(options.scale, 0.25), 1);
-  effects = Object.fromEntries(['reflections', 'precipitation', 'mist', 'lightning']
+  effects = Object.fromEntries(['reflections', 'precipitation', 'mist', 'lightning', 'birds', 'sway']
     .map(name => [name, options[name] === false ? 0 : 1]));
 }
 setOptions({
@@ -70,7 +70,7 @@ function setUp() {
   uniforms = Object.fromEntries(['uSize', 'uHeading', 'uTime', 'uSun', 'uMoon', 'uSunAlt', 'uSunAz', 'uMoonAlt', 'uMoonAz',
     'uMoonLit', 'uCloud', 'uFog', 'uRain', 'uSnow', 'uStorm', 'uWind', 'uDrift',
     'uSeason', 'uSnowLine', 'uGround',
-    'uReflections', 'uPrecipitation', 'uMist', 'uLightning', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
+    'uReflections', 'uPrecipitation', 'uMist', 'uLightning', 'uBirds', 'uSway', 'uNormal', 'uData', 'uShadow', 'uTanHalf', 'uHorizon', 'uCameraZ']
     .map(name => [name, gl.getUniformLocation(program, name)]));
   textures = [];
   [uniforms.uNormal, uniforms.uData, uniforms.uShadow].forEach((uniform, unit) => gl.uniform1i(uniform, unit));
@@ -188,6 +188,8 @@ function draw(now) {
   gl.uniform1f(uniforms.uPrecipitation, effects.precipitation);
   gl.uniform1f(uniforms.uMist, effects.mist);
   gl.uniform1f(uniforms.uLightning, effects.lightning);
+  gl.uniform1f(uniforms.uBirds, effects.birds);
+  gl.uniform1f(uniforms.uSway, effects.sway);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
