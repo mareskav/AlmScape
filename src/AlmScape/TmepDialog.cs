@@ -17,7 +17,7 @@ internal sealed class TmepDialog : Form
 
     public TmepDialog(IEnumerable<string> addresses)
     {
-        Text = "AlmScape TMEP sensors";
+        Text = T("AlmScape TMEP sensors");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -30,7 +30,7 @@ internal sealed class TmepDialog : Form
 
         _input.Lines = [.. addresses];
         var ok = new Button { Text = "OK", AutoSize = true };
-        var cancel = new Button { Text = "Cancel", AutoSize = true };
+        var cancel = new Button { Text = T("Cancel"), AutoSize = true };
         ok.Click += (_, _) =>
         {
             Accepted?.Invoke();
@@ -44,13 +44,13 @@ internal sealed class TmepDialog : Form
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(12) };
         layout.Controls.Add(new Label
         {
-            AutoSize = true, Text = "Address of the JSON export of a sensor, one on each line, starting with https:// or http://",
+            AutoSize = true, Text = T("Address of the JSON export of a sensor, one on each line, starting with https:// or http://"),
         });
         layout.Controls.Add(_input);
         layout.Controls.Add(new Label
         {
             AutoSize = true, ForeColor = SystemColors.GrayText,
-            Text = "Shown on the forecast card. The addresses stay in the settings file on this computer.",
+            Text = T("Shown on the forecast card. The addresses stay in the settings file on this computer."),
         });
         layout.Controls.Add(buttons);
         Controls.Add(layout);

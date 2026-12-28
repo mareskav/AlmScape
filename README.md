@@ -55,6 +55,9 @@ on undocumented Explorer behaviour, so a Windows update may break it.
 Everything is in the tray menu: view, location, time of day, season, weather, quality, effects, pause and
 start with Windows. Changes apply at once.
 
+The app and the installer speak **English and Czech** (čeština), following the language of Windows;
+**More → Language** in the tray menu chooses one.
+
 ## Settings
 
 `%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Most of it is also in the tray
@@ -76,6 +79,7 @@ hand switches it off.
 | `LookUpPlaceNames` | ask Nominatim for the name of coordinates, **More → Look up place names** in the tray menu | `true` |
 | `FollowLocation` | move the location with the computer, the checkbox in **Location…** | `false` |
 | `CheckForUpdates` | ask GitHub daily for a newer release, **More → Check for updates** | `true` |
+| `Language` | `auto` (that of Windows), `en` or `cs`; **More → Language** in the tray menu | `auto` |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
 | `ForecastCard` | `off`, or `top-left`, `top-right`, `bottom-left`, `bottom-right`; also in the tray menu | `off` |

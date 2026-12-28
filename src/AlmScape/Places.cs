@@ -16,9 +16,8 @@ internal static class Places
 
     public static async Task<List<Place>> SearchAsync(string name)
     {
-        var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         using var json = JsonDocument.Parse(await Http.GetStringAsync(
-            $"https://geocoding-api.open-meteo.com/v1/search?count=8&language={language}&name={Uri.EscapeDataString(name)}"));
+            $"https://geocoding-api.open-meteo.com/v1/search?count=8&language={Language}&name={Uri.EscapeDataString(name)}"));
         // No "results" at all when nothing matches.
         if (!json.RootElement.TryGetProperty("results", out var results)) return [];
         return [.. results.EnumerateArray().Select(found => new Place(
@@ -34,7 +33,7 @@ internal static class Places
     {
         // Two decimals, about a kilometre, are enough to name a town and tell less about the user.
         using var request = new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture,
-            $"https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat={latitude:0.##}&lon={longitude:0.##}&accept-language={CultureInfo.CurrentUICulture.TwoLetterISOLanguageName}"));
+            $"https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat={latitude:0.##}&lon={longitude:0.##}&accept-language={Language}"));
         // The service asks every application to say what it is.
         request.Headers.UserAgent.ParseAdd($"AlmScape/{AppInfo.Version.Split('+', ' ')[0]}");
         using var response = await Http.SendAsync(request);

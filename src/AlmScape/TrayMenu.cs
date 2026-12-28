@@ -33,15 +33,15 @@ internal sealed class TrayMenu : ContextMenuStrip
         foreach (var item in old) item.Dispose();
 
         Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
-        if (_updates.Newer is { } newer) Items.Add(Command($"Download AlmScape {newer}…", () => Browse(_updates.Page)));
+        if (_updates.Newer is { } newer) Items.Add(Command(T("Download AlmScape {0}…", newer), () => Browse(_updates.Page)));
         Items.Add(new ToolStripSeparator());
         // What the picture shows.
         Items.Add(ViewMenu());
-        Items.Add(Command($"Location: {(_settings.Place ?? _settings.Coordinates).Replace("&", "&&")}…", () => LocationWanted?.Invoke()));
+        Items.Add(Command(T("Location: {0}…", T(_settings.Place ?? _settings.Coordinates).Replace("&", "&&")), () => LocationWanted?.Invoke()));
         Items.Add(TimeMenu());
         Items.Add(Choice("Season", Settings.Seasons, _settings.Season, id => _settings.Season = id));
         var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
-        if (_settings.Weather == "live") weather.Text = _weather.HasReport ? "Weather: Live" : "Weather: Live (no report yet)";
+        if (_settings.Weather == "live") if (!_weather.HasReport) weather.Text = T("Weather: Live (no report yet)");
         Items.Add(weather);
         var source = Choice("Weather source", WeatherService.Providers, _settings.Provider, id =>
         {
@@ -63,12 +63,13 @@ internal sealed class TrayMenu : ContextMenuStrip
         Items.Add(new ToolStripSeparator());
         // The program.
         Items.Add(Toggle("Pause", Paused, on => Paused = on));
-        var autostart = new ToolStripMenuItem("Start with Windows") { Checked = Autostart.Enabled };
+        var autostart = new ToolStripMenuItem(T("Start with Windows")) { Checked = Autostart.Enabled };
         autostart.Click += (_, _) => Autostart.Set(!autostart.Checked);
         Items.Add(autostart);
-        var more = new ToolStripMenuItem("More");
+        var more = new ToolStripMenuItem(T("More"));
         more.DropDownItems.AddRange(
         [
+            Choice("Language", Languages, _settings.Language, id => _settings.Language = id),
             Toggle("Look up place names", _settings.LookUpPlaceNames, on => _settings.LookUpPlaceNames = on),
             Toggle("Check for updates", _settings.CheckForUpdates, on => _settings.CheckForUpdates = on),
             Command("Edit settings file", () =>
@@ -85,27 +86,27 @@ internal sealed class TrayMenu : ContextMenuStrip
         ResumeLayout();
     }
 
-    private static ToolStripMenuItem Command(string title, Action action) => new(title, null, (_, _) => action());
+    private static ToolStripMenuItem Command(string title, Action action) => new(T(title), null, (_, _) => action());
 
     /// <summary>A submenu with one of its items ticked, and named in the title.</summary>
     private ToolStripMenuItem Choice(string title, IEnumerable<(string Id, string Name)> choices, string? current, Action<string> chosen)
     {
-        var menu = new ToolStripMenuItem(title);
+        var menu = new ToolStripMenuItem(T(title));
         foreach (var (id, name) in choices)
         {
-            menu.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) =>
+            menu.DropDownItems.Add(new ToolStripMenuItem(T(name), null, (_, _) =>
             {
                 chosen(id);
                 Changed?.Invoke();
             }) { Checked = id == current });
-            if (id == current) menu.Text = $"{title}: {name}";
+            if (id == current) menu.Text = $"{T(title)}: {T(name)}";
         }
         return menu;
     }
 
     private ToolStripMenuItem Toggle(string title, bool on, Action<bool> changed)
     {
-        var item = new ToolStripMenuItem(title) { Checked = on, CheckOnClick = true };
+        var item = new ToolStripMenuItem(T(title)) { Checked = on, CheckOnClick = true };
         item.CheckedChanged += (_, _) =>
         {
             changed(item.Checked);
@@ -126,13 +127,15 @@ internal sealed class TrayMenu : ContextMenuStrip
         });
         if (screens.Length < 2) return menu;
 
-        if (shown.Length > 1) menu.Text = "View: different on each monitor";
-        menu.DropDownItems.Insert(0, new ToolStripMenuItem("All monitors") { Enabled = false });
+        if (shown.Length > 1) menu.Text = T("View: different on each monitor");
+        menu.DropDownItems.Insert(0, new ToolStripMenuItem(T("All monitors")) { Enabled = false });
         menu.DropDownItems.Add(new ToolStripSeparator());
         for (var i = 0; i < screens.Length; i++)
         {
             var screen = screens[i];
-            var title = $"Monitor {i + 1} ({screen.Bounds.Width} × {screen.Bounds.Height}{(screen.Primary ? ", main" : "")})";
+            var title = screen.Primary
+                ? T("Monitor {0} ({1} × {2}, main)", i + 1, screen.Bounds.Width, screen.Bounds.Height)
+                : T("Monitor {0} ({1} × {2})", i + 1, screen.Bounds.Width, screen.Bounds.Height);
             menu.DropDownItems.Add(Choice(title, Views.All, _settings.ViewFor(screen.DeviceName),
                 id => _settings.MonitorViews[screen.DeviceName] = id));
         }
@@ -146,9 +149,9 @@ internal sealed class TrayMenu : ContextMenuStrip
         var clock = Choice("Clock time", hours, _settings.TimeOfDay, id => _settings.TimeOfDay = id);
         if (Settings.IsClock(_settings.TimeOfDay))
         {
-            clock.Text = $"Clock time: {_settings.TimeOfDay}";
+            clock.Text = $"{T("Clock time")}: {_settings.TimeOfDay}";
             clock.Checked = true;
-            menu.Text = $"Time of day: {_settings.TimeOfDay}";
+            menu.Text = $"{T("Time of day")}: {_settings.TimeOfDay}";
         }
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(clock);
@@ -158,7 +161,7 @@ internal sealed class TrayMenu : ContextMenuStrip
     private ToolStripMenuItem QualityMenu()
     {
         var menu = Choice("Quality", Quality.Levels, _settings.Quality, id => _settings.Quality = id);
-        if (_settings.LowerOnBattery && Quality.OnBattery) menu.Text = "Quality: Low (on battery)";
+        if (_settings.LowerOnBattery && Quality.OnBattery) menu.Text = T("Quality: Low (on battery)");
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(Toggle("Low while on battery", _settings.LowerOnBattery, on => _settings.LowerOnBattery = on));
         return menu;
@@ -166,7 +169,7 @@ internal sealed class TrayMenu : ContextMenuStrip
 
     private ToolStripMenuItem EffectsMenu()
     {
-        var menu = new ToolStripMenuItem("Effects");
+        var menu = new ToolStripMenuItem(T("Effects"));
         // Stays open, to switch several at once.
         menu.DropDown.Closing += (_, e) => e.Cancel = e.CloseReason == ToolStripDropDownCloseReason.ItemClicked;
         menu.DropDownItems.AddRange(

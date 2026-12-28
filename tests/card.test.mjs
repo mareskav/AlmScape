@@ -45,3 +45,10 @@ test('a pressure in ppm is CO2, and a silent sensor says since when', () => {
   assert.deepEqual(inside, { name: 'Room', temperature: '21.5 °C', values: '40 % · CO₂ 812 ppm', silentSince: '' });
   assert.deepEqual(outside, { name: 'Garden', temperature: '-2.5 °C', values: '1013 hPa', silentSince: '08:05' });
 });
+
+test('the card speaks Czech when the program does', () => {
+  const card = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), 'cs');
+  assert.equal(card.now.name, 'Polojasno');
+  assert.deepEqual(card.days.map(day => day.label), ['st', 'čt', 'pá']);
+  assert.equal(sensorsOf([{ teplota: 1 }], 0, 'cs')[0].name, 'Čidlo');
+});
