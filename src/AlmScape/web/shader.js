@@ -562,13 +562,13 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float on = step(0.55, hash(floor(t * vec2(300.0, 190.0)))), power = 0.75;
     vec3 lamp = vec3(1.0, 0.70, 0.34);
     if (uRooms.z > 0.0) {
-      // Each window of its own: on or off, how bright and how warm, now and then the blue of a television.
+      // Each window of its own: on or off, how bright and how deep an orange.
       vec2 p = vec2(t.x * 2560.0, (1.0 - t.y) * 1600.0) - uRooms.xy;
       float row = floor((p.y + uLean.y * p.x) / uRooms.w + 0.5);
       vec2 room = vec2(floor((p.x + uLean.x * row) / uRooms.z + 0.5), row);
       float chance = hash(room + 3.0);
       on = step(row >= 9.0 ? 0.12 : 0.5, chance);      // lobby and restaurant below
-      lamp = chance > 0.97 ? vec3(0.50, 0.66, 1.0) : mix(vec3(1.0, 0.56, 0.20), vec3(1.0, 0.84, 0.58), hash(room + 41.0));
+      lamp = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.60, 0.16), hash(room + 41.0));
       power = 0.45 + 0.6 * hash(room + 17.0);
     }
     lit += lamp * power * window * (1.0 - day) * on;
