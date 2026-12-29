@@ -6,10 +6,11 @@ const app = new URL('../src/AlmScape/', import.meta.url);
 const read = name => readFileSync(new URL(name, app), 'utf8');
 const unescape = text => JSON.parse(`"${text}"`);
 
-// Names that are the same in both languages.
-const SAME = new Set(['AlmScape', 'OK', 'English', 'Čeština', 'Open-Meteo', 'MET Norway']);
+// Names that are the same in every language.
+const SAME = new Set(['AlmScape', 'OK', 'English', 'Čeština', 'Deutsch', 'Español', 'Français', 'Polski', 'Open-Meteo', 'MET Norway']);
 
-const translated = new Set([...read('Texts.cs').matchAll(/\["((?:[^"\\]|\\.)*)"\] = "/g)].map(m => unescape(m[1])));
+const languages = Object.fromEntries(readdirSync(new URL('lang/', app))
+  .map(file => [file.replace('.json', ''), JSON.parse(read(`lang/${file}`))]));
 
 /** Every text the program shows: those given to the helpers that translate, the choices and the view names. */
 function shown() {
@@ -28,15 +29,22 @@ function shown() {
   return [...found].filter(text => !SAME.has(text));
 }
 
-test('every text of the program has a Czech translation', () => {
+test('every language of the menu has its file', () => {
+  const offered = [...read('Texts.cs').matchAll(/\("([a-z]{2})", /g)].map(m => m[1]).filter(id => id !== 'en');
+  assert.deepEqual(Object.keys(languages).sort(), offered.sort());
+});
+
+test('every text of the program is translated into every language', () => {
   const texts = shown();
   assert.ok(texts.length > 80, `only ${texts.length} texts found`);
-  assert.deepEqual(texts.filter(text => !translated.has(text)), []);
+  for (const [language, words] of Object.entries(languages)) {
+    assert.deepEqual(texts.filter(text => !words[text]), [], language);
+  }
 });
 
 test('a translation keeps the placeholders', () => {
-  for (const m of read('Texts.cs').matchAll(/\["((?:[^"\\]|\\.)*)"\] = "((?:[^"\\]|\\.)*)"/g)) {
-    const holes = text => (unescape(text).match(/\{\w+\}/g) ?? []).sort();
-    assert.deepEqual(holes(m[2]), holes(m[1]), m[1]);
+  const holes = text => (text.match(/\{\w+\}/g) ?? []).sort();
+  for (const [language, words] of Object.entries(languages)) {
+    for (const [english, said] of Object.entries(words)) assert.deepEqual(holes(said), holes(english), `${language}: ${english}`);
   }
 });

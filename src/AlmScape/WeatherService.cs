@@ -48,7 +48,8 @@ internal sealed class WeatherService(Settings settings)
     private string Latitude => Math.Round(settings.Latitude, 1).ToString(CultureInfo.InvariantCulture);
     private string Longitude => Math.Round(settings.Longitude, 1).ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>What a report answers: the source and the place.</summary>
+    // With the version: another one may ask for more, which an answer kept from before would not have.
+    /// <summary>What a report answers: the source and the place, as this version asks.</summary>
     private string Query
     {
         get
@@ -57,7 +58,7 @@ internal sealed class WeatherService(Settings settings)
             var own = settings.Provider == "custom"
                 ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(settings.CustomAddress)))[..12]
                 : "";
-            return $"{settings.Provider}{own}|{Latitude}|{Longitude}";
+            return $"{settings.Provider}{own}|{Latitude}|{Longitude}|{AppInfo.Version}";
         }
     }
 

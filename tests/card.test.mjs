@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { condition, forecastOf, sensorsOf } from '../src/AlmScape/web/card.js';
+import { condition, forecastOf, sensorsOf, WORDS } from '../src/AlmScape/web/card.js';
 
 const hours = Array.from({ length: 13 }, (_, i) => `2026-12-29T${String(i + 10).padStart(2, '0')}:00`);
 const forecast = {
@@ -90,4 +90,9 @@ test('a sensor silent for days gives the date', () => {
   const now = new Date('2026-12-29T12:00:00').getTime();
   const since = language => sensorsOf([{ teplota: 1, cas: '2026-12-26 08:05:00' }], now, language)[0].silentSince;
   assert.deepEqual([since('en'), since('cs')], ['26/12', '26. 12.']);
+});
+
+test('the card has all its words in every language of the program', () => {
+  for (const [language, words] of Object.entries(WORDS)) assert.equal(words.filter(Boolean).length, 16, language);
+  for (const language of ['de', 'es', 'fr', 'pl']) assert.notEqual(forecastOf(forecast, 0, language).now.name, 'Partly cloudy');
 });
