@@ -58,8 +58,8 @@ function barsOf(lows, highs) {
 
 /**
  * What the card shows of an Open-Meteo forecast with "current", "hourly" and "daily" blocks, their times being
- * those of the place. `now` is in milliseconds, `language` is two letters, such as "cs". `layout` is "hours" for the
- * coming day hour by hour, "days" for the next days, and anything else for the coming day by three hours and the days.
+ * those of the place. `now` is in milliseconds, `language` is two letters, such as "cs". `layout` says how far ahead
+ * the card looks: "hours-3" to "hours-5" or "days-3" to "days-5".
  */
 export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, daily }, now, language, layout) {
   const weather = (code, night) => {
@@ -69,14 +69,11 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
   // The time of the place, written as if it were UTC.
   const local = new Date(now + offset * 1000).toISOString();
   const later = hourly.time.map((time, i) => ({ time, i })).filter(({ time }) => time > local.slice(0, 16));
-  // Sources differ in how far apart their hours are; the card shows them about three hours apart, or each.
-  const everyHour = layout === 'hours';
-  const end = new Date(now + offset * 1000 + DAY).toISOString().slice(0, 16);
-  const spacing = later.length > 1 ? Date.parse(later[1].time) - Date.parse(later[0].time) : HOUR;
-  const step = Math.max(1, Math.round(((everyHour ? 1 : 3) * HOUR) / spacing));
-  const hours = layout === 'days' ? [] : later.filter(({ time }, at) => at % step === 0 && time <= end);
-  const days = everyHour ? []
-    : daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, 5);
+  const [, unit = 'hours', count = 5] = /^(hours|days)-([345])$/.exec(layout) ?? [];
+  // A source with hours further apart than one gives what it has; the labels say which.
+  const hours = unit === 'hours' ? later.slice(0, Number(count)) : [];
+  const days = unit === 'days'
+    ? daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, Number(count)) : [];
   const bars = barsOf(days.map(({ i }) => daily.temperature_2m_min[i]), days.map(({ i }) => daily.temperature_2m_max[i]));
   return {
     now: {
@@ -187,8 +184,7 @@ function buildHours(hours) {
   const column = hour => element('div', '',
     element('span', hour.newDay ? 'new-day' : 'hour', hour.label), icon(hour.icon),
     element('b', '', hour.temperature), element('span', 'rain', hour.rain));
-  // One row of hours has room for the line of their temperatures; a day hour by hour is three rows without it.
-  return element('div', 'panel', element('div', 'hours', ...hours.map(column)), ...(hours.length <= 8 ? buildCurve(hours) : []));
+  return element('div', 'panel', element('div', 'hours', ...hours.map(column)), ...buildCurve(hours));
 }
 
 function buildForecast({ now, hours, days }, place, language) {

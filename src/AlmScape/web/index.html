@@ -30,10 +30,9 @@
     #card .facts { flex-basis: 100%; display: flex; flex-wrap: wrap; column-gap: 1.2em; margin-top: .3em; font-size: .9em; color: var(--dim); }
     #card .facts b { color: #fff; }
     #card .panel { background: var(--panel); border-radius: 1em; padding: .4em .5em; }
-    /* Eight to a row: a day by three hours is one row, a day hour by hour three. */
-    #card .hours { display: grid; grid-template-columns: repeat(8, 1fr); row-gap: .5em; text-align: center; }
+    #card .hours { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; }
     #card .hours div { display: flex; flex-direction: column; white-space: nowrap; }
-    #card .hours .icon { font-size: 1.65em; line-height: 1; }
+    #card .hours .icon { font-size: 2em; line-height: 1; }
     #card .hour { font-size: .85em; color: var(--dim); }
     #card .new-day { font-size: .85em; font-weight: 600; }
     #card .curve svg { width: 100%; height: 1.5em; margin-top: .1em; fill: none; stroke: #ffd27a; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }

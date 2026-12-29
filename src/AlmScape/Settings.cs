@@ -24,7 +24,7 @@ internal sealed class Settings
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
     public string Season { get; set; } = "auto";
     public string ForecastCard { get; set; } = "off";  // or the corner of Corners it stands in
-    public string ForecastView { get; set; } = "both"; // what of the forecast, of ForecastViews
+    public string ForecastView { get; set; } = "hours-5"; // how far ahead the card looks, of ForecastViews
     public string Provider { get; set; } = "open-meteo"; // whose weather, of WeatherService.Providers
     public string OpenWeatherMapKey { get; set; } = "";  // encrypted, see Secret
     public string CustomAddress { get; set; } = "";      // of a source answering like Open-Meteo
@@ -53,7 +53,8 @@ internal sealed class Settings
 
     public static readonly (string Id, string Name)[] ForecastViews =
     [
-        ("both", "Hours and five days"), ("hours", "A day, hour by hour"), ("days", "Five days"),
+        ("hours-3", "3 hours"), ("hours-4", "4 hours"), ("hours-5", "5 hours"),
+        ("days-3", "3 days"), ("days-4", "4 days"), ("days-5", "5 days"),
     ];
 
     public static readonly (string Id, string Name)[] Corners =
