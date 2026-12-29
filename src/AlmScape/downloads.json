@@ -288,6 +288,33 @@
       "sha256": "4f80b5ff75d8a8f9c1baf799be1ba97fdc91dbde189922ddc3b43c357f132524"
     }
   ],
+  "oirase": [
+    {
+      "file": "oirase-data.webp",
+      "size": 637832,
+      "sha256": "f4adda2e4e5ccfabeba09ea3f0228a75d14c33cbaef0ed7a7f249be68c1f7515"
+    },
+    {
+      "file": "oirase-normal.webp",
+      "size": 466782,
+      "sha256": "83e84e5507a250c8cf602dd059998605b97d5a4867c1ab817f825a56d897b0fe"
+    },
+    {
+      "file": "oirase-paint.webp",
+      "size": 137136,
+      "sha256": "e18fe762ed35f44df1661c421242695533e0ce7328da957303a406af0cb853d9"
+    },
+    {
+      "file": "oirase-relief.webp",
+      "size": 384956,
+      "sha256": "2e53ccad7ae0a1c5ad90f4214fc2d89d4b4739e4c7cfaecf7a77f77313f0f8b9"
+    },
+    {
+      "file": "oirase-shadow.webp",
+      "size": 625878,
+      "sha256": "6b730bb662bc6fc1df688460c4d713ea2b42a42c92dcc8bdef8a04ce368318e3"
+    }
+  ],
   "plitvice": [
     {
       "file": "plitvice-data.webp",

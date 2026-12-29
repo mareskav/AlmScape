@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>3.2.0</Version>
+    <Version>3.3.0</Version>
     <!-- The exe should say 0.1.0, not 0.1.0+commit. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- The version brings the Windows location API. -->

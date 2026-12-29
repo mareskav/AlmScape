@@ -207,6 +207,16 @@ const STANDS = {
       ground(0.07),
     ],
   },
+  // Under the maples: their crowns hang in from both sides over the stream.
+  oirase: {
+    sheets: VALLEY,
+    stand: [
+      left('broadleaf', 0.78, 0.00, -0.12),
+      right('broadleaf', 0.70, 0.00, -0.11, true),
+      left('young', 0.30, 0.02, -0.05, true),
+      right('sapling', 0.22, 0.03, -0.03),
+    ],
+  },
   // A few bushes at the edge of the field, clear of the mill and its fence.
   vratno: {
     sheets: { ...ALPINE, spring: 'alpine-green' },
