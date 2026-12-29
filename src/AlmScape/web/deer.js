@@ -5,7 +5,7 @@
 
 /** Views with meadows and woods around. Deer do not live up among the glaciers. */
 export const DEER_VIEWS = ['eibsee', 'hallstatt', 'oeschinensee', 'watzmann'];
-export const MOST_PARTS = 36;
+export const MOST_PARTS = 40;
 
 const SLOT = 240;       // s, at most one visit in each
 const HEIGHT = 0.080;   // shoulder of a stag, in screen heights
@@ -44,11 +44,12 @@ function hoof(phase, walk) {
 
 // The near antler of a stag standing with its head up, from where it grows out of the skull: beam, then tines.
 const ANTLER = [
-  [[0, 0], [-0.17, 0.27], 0.027, 0.022],
-  [[-0.17, 0.27], [-0.29, 0.55], 0.022, 0.017],
+  [[0, 0], [-0.11, 0.12], 0.028, 0.024],
+  [[-0.11, 0.12], [-0.21, 0.31], 0.024, 0.021],
+  [[-0.21, 0.31], [-0.29, 0.55], 0.021, 0.017],
   [[-0.29, 0.55], [-0.24, 0.82], 0.017, 0.007],
   [[-0.02, 0.04], [0.23, 0.17], 0.017, 0.006],
-  [[-0.17, 0.27], [0.04, 0.46], 0.015, 0.006],
+  [[-0.21, 0.31], [0.04, 0.46], 0.015, 0.006],
   [[-0.29, 0.55], [-0.47, 0.73], 0.014, 0.005],
 ];
 
@@ -56,10 +57,12 @@ const ANTLER = [
  * The parts of one red deer: capsules [from, to, radius at each end, material, on the far side]. Materials: 0 coat,
  * 1 hoof, 2 antler. walk and graze are 0..1, phase counts step cycles, antlers is their size: 0 for a hind.
  */
-export function pose({ phase = 0, walk = 0, graze = 0, antlers = 0 }) {
+export function pose({ phase = 0, walk = 0, graze = 0, antlers = 0, time = 0 }) {
   const parts = [];
   const add = (from, to, start, end, material = 0, far = 0) => parts.push({ from, to, radius: [start, end], material, far });
   const bob = 0.012 * Math.sin(phase * 4 * Math.PI) * walk;
+  // Now and then an ear turns after a sound and the tail swishes.
+  const flick = period => Math.max(Math.sin(time * 2 * Math.PI / period), 0) ** 40;
 
   // Left hind, left fore, right hind, right fore; the right ones are on the far side.
   [[-0.46, 0, false, 0], [0.34, 0.25, true, 0], [-0.39, 0.5, false, 1], [0.41, 0.75, true, 1]].forEach(([x, offset, fore, far]) => {
@@ -68,15 +71,17 @@ export function pose({ phase = 0, walk = 0, graze = 0, antlers = 0 }) {
     // At rest the hind hooves stand a little behind the hip.
     const foot = [x + ahead + (fore ? 0.02 : -0.04) * (1 - walk), 0.045 + lifted];
     const knee = joint(hip, foot, fore ? 0.34 : 0.37, fore ? 0.33 : 0.36, fore ? 1 : -1);
-    add(hip, knee, fore ? 0.105 : 0.145, fore ? 0.046 : 0.052, 0, far);
-    add(knee, foot, fore ? 0.043 : 0.049, 0.029, 0, far);
+    add(hip, knee, fore ? 0.105 : 0.165, fore ? 0.040 : 0.046, 0, far);
+    add(knee, foot, fore ? 0.036 : 0.040, 0.023, 0, far);
     add([foot[0], foot[1] - 0.013], [foot[0] + 0.03, foot[1] - 0.017], 0.036, 0.028, 1, far);
   });
 
-  add([-0.43, 0.77 + bob], [0.30, 0.76 + bob], 0.205, 0.225);
-  add([-0.50, 0.80 + bob], [-0.39, 0.79 + bob], 0.22, 0.225);
-  add([0.24, 0.77 + bob], [0.38, 0.79 + bob], 0.25, 0.21);
-  add([-0.70, 0.87 + bob], [-0.77, 0.74 + bob], 0.05, 0.03);
+  add([-0.40, 0.80 + bob], [0.24, 0.76 + bob], 0.165, 0.215);
+  add([-0.52, 0.79 + bob], [-0.38, 0.76 + bob], 0.185, 0.205);
+  add([0.24, 0.73 + bob], [0.38, 0.75 + bob], 0.24, 0.20);
+  add([0.18, 0.90 + bob], [0.36, 0.89 + bob], 0.09, 0.10);
+  const wag = flick(7.3);
+  add([-0.70, 0.87 + bob], [-0.77 - 0.09 * wag, 0.74 + 0.06 * wag + bob], 0.05, 0.03);
 
   // The neck swings down to graze and stretches a little on the way. A stag's is heavy and maned.
   const nod = 0.025 * Math.sin(phase * 4 * Math.PI + 1) * walk + 0.015 * Math.sin(phase * 17) * graze;
@@ -88,11 +93,11 @@ export function pose({ phase = 0, walk = 0, graze = 0, antlers = 0 }) {
   const at = (length, turn = 0) => [head[0] + length * Math.cos(look + turn), head[1] + length * Math.sin(look + turn)];
   add(base, head, antlers ? 0.175 : 0.140, antlers ? 0.092 : 0.075);
   add(head, at(0.10), 0.104, 0.087);
-  add(at(0.10), at(0.285), 0.073, 0.042);
+  add(at(0.10), at(0.285), 0.068, 0.034);
   // Ears stand up and back from the head, the far one behind the near one.
   const ear = (turn, far) => add(at(0.0, 1.9), at(0.24, turn), 0.043, 0.014, 0, far);
-  ear(2.45, 0);
-  ear(1.85, 1);
+  ear(2.45 + 0.5 * flick(5.1), 0);
+  ear(1.85 - 0.4 * flick(8.7), 1);
   if (antlers) {
     // They tip over with the head.
     const tip = -50 * graze * (Math.PI / 180);
@@ -179,7 +184,7 @@ export function deerAt(seconds, view, { sunAltitude, rain = 0, snow = 0, storm =
       size,
       facing,
       // Stags shed theirs late in the winter: in spring they are still growing back.
-      ...pose({ phase: now.way / STRIDE, walk: now.walk, graze: now.graze, antlers: i ? 0 : 1 - 0.6 * spring }),
+      ...pose({ phase: now.way / STRIDE, walk: now.walk, graze: now.graze, antlers: i ? 0 : 1 - 0.6 * spring, time: (forced ?? seconds) + i * 3.7 }),
     });
   }
   return animals;
