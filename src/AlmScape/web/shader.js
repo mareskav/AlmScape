@@ -461,6 +461,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float height = uCameraZ + away * view.z;
   vec2 ground = vec2(t.x * 900.0, t.y * 560.0);
   float close = 1.0 - smoothstep(150.0, 1400.0, away);
+  // The few buildings of a view, see scene/buildings.py: no tree or ground has a material this high.
+  float built = smoothstep(0.69, 0.76, material);
   float grain = noise(ground * 1.7) * 0.5 + noise(ground * 0.3) * 0.5;
   float wide = noise(ground * vec2(0.021, 0.06) + 7.0) * 0.65 + noise(ground * vec2(0.055, 0.15)) * 0.35;
 
@@ -493,7 +495,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       float wider = 5.0 + 32.0 * close;
       vec3 even = textureGrad(uNormal, t, dx * wider, dy * wider).rgb * 2.0 - 1.0;
       even.z += 1.5 * (1.0 - length(even));   // where they cancel out, what is left points anywhere
-      float buried = snow * smoothstep(0.6, 1.0, data.b) * (1.0 - grown);
+      float buried = snow * smoothstep(0.6, 1.0, data.b) * (1.0 - grown) * (1.0 - built);
       n = normalize(mix(n, normalize(even), mix(0.6, 0.93, close) * buried));
       shadows = mix(shadows, textureGrad(uShadow, t, dx * 6.0, dy * 6.0).rgb, 0.65 * buried * close);
     }
@@ -503,6 +505,14 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       crust = snowGrain(ground * vec2(0.022, 0.05)) * close * snow;
       n = normalize(n + vec3(0.25, -0.5, 0.0) * (noise(q + vec2(0.0, 0.35)) - noise(q - vec2(0.0, 0.35))) * close * snow * 0.2 + vec3(-crust.xy * 0.35, 0.0));
     }
+  }
+  float window = 0.0;
+  if (built > 0.0) {
+    // Dark wood and roofing, the golden trim of a roof, pale concrete. Snow lies on what is flat enough only.
+    vec3 own = mix(mix(vec3(0.085, 0.066, 0.052), vec3(0.62, 0.46, 0.14), smoothstep(0.83, 0.89, material)), vec3(0.56, 0.57, 0.58), smoothstep(0.93, 0.98, material));
+    window = built * smoothstep(0.6, 0.9, tone) * (1.0 - smoothstep(0.83, 0.89, material));
+    albedo = mix(albedo, mix(own, vec3(0.16, 0.19, 0.23), window), built);
+    snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
   }
   albedo = mix(albedo, snowWhite() * (0.93 + 0.10 * tone + 0.10 * crust.z), snow);
   load *= max(winter, uGround);
@@ -531,6 +541,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float glint = snow * (1.0 - grown) * (1.0 - smoothstep(60.0, 500.0, away));
   if (glint > 0.0) lit += sunColor() * glint * facing * baked * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast())
     * 0.35 * smoothstep(0.994, 1.0, hash(floor(t / (vec2(dx.x, dy.y) * 1.5))));
+
+  // Some rooms have their light on at night.
+  if (window > 0.0) lit += vec3(1.0, 0.70, 0.34) * 0.75 * window * (1.0 - day) * step(0.55, hash(floor(t * vec2(300.0, 190.0))));
 
   return vec4(veil(lit, t, away, height, day, dusk), data.b);
 }

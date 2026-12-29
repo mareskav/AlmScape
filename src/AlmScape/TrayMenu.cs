@@ -78,19 +78,33 @@ internal sealed class TrayMenu : ContextMenuStrip
         return item;
     }
 
+    /// <summary>The views under the names of their countries.</summary>
+    private ToolStripMenuItem ByCountry(string title, string? current, Action<string> chosen)
+    {
+        var menu = new ToolStripMenuItem(T(title));
+        foreach (var country in Views.All.GroupBy(view => T(view.Country)).OrderBy(group => group.Key, StringComparer.CurrentCulture))
+        {
+            var views = Choice(title, country.Select(view => (view.Id, view.Name)), current, chosen);
+            if (views.Checked || country.Any(view => view.Id == current)) menu.Text = views.Text;
+            menu.DropDownItems.Add(new ToolStripMenuItem(country.Key) { Enabled = false });
+            menu.DropDownItems.AddRange(views.DropDownItems.Cast<ToolStripItem>().ToArray());
+        }
+        return menu;
+    }
+
     /// <summary>The view of all monitors and, with more than one, of each of them.</summary>
     private ToolStripMenuItem ViewMenu()
     {
         var screens = Screen.AllScreens;
         var shown = screens.Select(screen => _settings.ViewFor(screen.DeviceName)).Distinct().ToArray();
-        var menu = Choice("View", Views.All, shown.Length == 1 ? shown[0] : null, id =>
+        var menu = ByCountry("Background", shown.Length == 1 ? shown[0] : null, id =>
         {
             _settings.View = id;
             _settings.MonitorViews.Clear();
         });
         if (screens.Length < 2) return menu;
 
-        if (shown.Length > 1) menu.Text = T("View: different on each monitor");
+        if (shown.Length > 1) menu.Text = T("Background: different on each monitor");
         menu.DropDownItems.Insert(0, new ToolStripMenuItem(T("All monitors")) { Enabled = false });
         menu.DropDownItems.Add(new ToolStripSeparator());
         for (var i = 0; i < screens.Length; i++)
@@ -99,7 +113,7 @@ internal sealed class TrayMenu : ContextMenuStrip
             var title = screen.Primary
                 ? T("Monitor {0} ({1} × {2}, main)", i + 1, screen.Bounds.Width, screen.Bounds.Height)
                 : T("Monitor {0} ({1} × {2})", i + 1, screen.Bounds.Width, screen.Bounds.Height);
-            menu.DropDownItems.Add(Choice(title, Views.All, _settings.ViewFor(screen.DeviceName),
+            menu.DropDownItems.Add(ByCountry(title, _settings.ViewFor(screen.DeviceName),
                 id => _settings.MonitorViews[screen.DeviceName] = id));
         }
         return menu;

@@ -187,7 +187,7 @@ function read(forecast, now, language, layout) {
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, place, inset = {}, forecast, sensors = [], shows, language, layout, transparency = 15 } = shown;
+  const { corner, place, inset = {}, forecast, sensors = [], shows, language, layout, transparency = 15, size = 85 } = shown;
   const coming = read(forecast, Date.now(), language, layout);
   card.hidden = (!coming && !sensors.length) || corner === 'off';
   if (card.hidden) return;
@@ -195,6 +195,7 @@ function draw() {
   card.style.inset = 'auto';
   // How much of its background stays; the text is never see-through.
   card.style.setProperty('--solid', 1 - transparency / 100);
+  card.style.setProperty('--size', size / 100);
   // Clear of the taskbar, which the host measures in screen pixels.
   for (const side of [vertical, horizontal]) {
     card.style[side] = `calc(2.5vh + ${(inset[side] ?? 0) / devicePixelRatio}px)`;
@@ -207,7 +208,7 @@ function draw() {
 }
 
 /** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},
- * forecast: {provider, body}, sensors, shows: {temperature, humidity, pressure, co2}, language, layout, transparency}. */
+ * forecast: {provider, body}, sensors, shows: {temperature, humidity, pressure, co2}, language, layout, transparency, size}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);

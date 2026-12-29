@@ -115,7 +115,7 @@ internal sealed partial class SettingsForm : Form
             paused = _menu.Paused,
             version = AppInfo.Version,
             newer = _settings.CheckForUpdates ? _updates.Newer : null,
-            views = Views.All.Select(view => new { id = view.Id, name = T(view.Name) }),
+            views = Views.All.Select(view => new { id = view.Id, name = T(view.Name), country = T(view.Country) }),
             view = shown.Length == 1 ? shown[0] : null,
             monitors = screens.Select((screen, i) => new
             {
@@ -149,6 +149,7 @@ internal sealed partial class SettingsForm : Form
             forecastCard = _settings.ForecastCard,
             forecastView = _settings.ForecastView,
             cardTransparency = _settings.CardTransparency,
+            cardSize = _settings.CardSize,
             quality = _settings.Quality,
             loweredOnBattery = _settings.LowerOnBattery && Quality.OnBattery,
             fps = _settings.Fps,
@@ -161,6 +162,7 @@ internal sealed partial class SettingsForm : Form
             lightning = _settings.Lightning,
             birds = _settings.Birds,
             deer = _settings.Deer,
+            tmep = _settings.UsesTmep,
             sensorTemperature = _settings.SensorTemperature,
             sensorHumidity = _settings.SensorHumidity,
             sensorPressure = _settings.SensorPressure,
@@ -293,6 +295,8 @@ internal sealed partial class SettingsForm : Form
                 return One(Settings.Corners, value, id => _settings.ForecastCard = id);
             case "forecastView":
                 return One(Settings.ForecastViews, value, id => _settings.ForecastView = id);
+            case "cardSize":
+                return Within(60, 140, value, percent => _settings.CardSize = percent);
             case "cardTransparency":
                 return Within(0, 100, value, percent => _settings.CardTransparency = percent);
             case "quality":
@@ -317,6 +321,8 @@ internal sealed partial class SettingsForm : Form
                 return Switch(value, on => _settings.Lightning = on);
             case "birds":
                 return Switch(value, on => _settings.Birds = on);
+            case "tmep":
+                return Switch(value, on => _settings.Tmep = on);
             case "sensorTemperature":
                 return Switch(value, on => _settings.SensorTemperature = on);
             case "sensorHumidity":
