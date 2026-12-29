@@ -8,7 +8,7 @@ import {
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
-import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
+import { crosswind, FAIR, fromMessage, frozen, PRESETS } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -225,6 +225,12 @@ async function load(view) {
 
 const dateOf = ({ daytime, latitude, longitude }) => momentAt(daytime, fixedTime ?? new Date(), latitude, longitude);
 
+/** Whose temperature freezes the lake: the view's if the host sends it, otherwise ours; none in a chosen season. */
+function iceWeather() {
+  if (scene.season !== 'auto') return {};
+  return Number.isFinite(scene.lakeTemperature) ? { temperature: scene.lakeTemperature } : weather;
+}
+
 /** Shows another scene. The one before stays until the pictures of a new view are there. */
 async function setScene(next) {
   const turn = ++sceneAsked;
@@ -314,6 +320,9 @@ function draw(now) {
     uTime: (now / 1000) % 3600,
     uTanHalf: Math.tan((camera.fov * Math.PI) / 360),
     uHorizon: camera.horizon,
+    uRooms: camera.rooms?.slice(0, 4) ?? [0, 0, 0, 0],
+    uLean: camera.rooms?.slice(4) ?? [0, 0],
+    uFrozen: camera.water ? frozen(iceWeather(), sky.season.winter, camera.lake) : 0,
     uShore: camera.water ? camera.horizon : 0,
     uWater: camera.water ?? [0.015, 0.07, 0.085],
     uLake: camera.lake ?? camera.height - 100,
@@ -337,6 +346,7 @@ function draw(now) {
     uRain: weather.rain,
     uSnow: weather.snow,
     uStorm: weather.storm,
+    uFields: camera.fields ? 1 : 0,
     uWind: wind,
     uSquall: weather.gust - weather.wind,
     uBreeze: breeze,
@@ -349,8 +359,15 @@ function draw(now) {
     uBirds: effects.birds,
     uSway: effects.sway,
   };
+  const glowAt = new Float32Array(16), glowColours = new Float32Array(12);
+  camera.glows?.forEach(([x, y, w, h, ...colour], i) => {
+    glowAt.set([x, y, w, h], 4 * i);
+    glowColours.set(colour, 3 * i);
+  });
   for (const part of [scenery, lakes]) {
     use(part, values);
+    gl.uniform4fv(part.uniforms['uGlowAt[0]'], glowAt);
+    gl.uniform3fv(part.uniforms['uGlowColor[0]'], glowColours);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   gl.enable(gl.BLEND);

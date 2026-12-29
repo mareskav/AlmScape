@@ -5,6 +5,7 @@ the camera sees it, z up. The role says what it is made of: "dark" wood and roof
 "gold" the trim of a roof, "window" glass that is lit at night.
 """
 import math
+from random import Random
 
 
 def box(role, x0, x1, y0, y1, z0, z1):
@@ -55,10 +56,73 @@ def ski_jump(height, run):
     return parts
 
 
+def house(long, deep, walls, roof, windows=2):
+    """A house with a gabled roof, its long side along x."""
+    x, y = long / 2, deep / 2
+    v = [(a, b, c) for a in (-x, x) for b, c in ((-y - 0.5, walls), (0.0, walls + roof), (y + 0.5, walls))]
+    parts = [box("light", -x, x, -y, y, -2.0, walls),
+             ("dark", v, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (0, 2, 5, 3)])]
+    for i in range(windows):
+        at = -x + (i + 0.5) * long / windows
+        parts.append(box("window", at - 0.8, at + 0.8, -y - 0.3, -y, 1.2, 3.0))
+    return parts
+
+
+def village(bearing, away, count, spread, seed):
+    """Houses strewn around a point, each on its own ground."""
+    random = Random(seed)
+    east, north = away * math.sin(math.radians(bearing)), away * math.cos(math.radians(bearing))
+    found = []
+    for _ in range(count):
+        a, b = east + random.gauss(0, spread), north + random.gauss(0, spread * 0.6)
+        parts = house(random.uniform(9, 18), random.uniform(7, 10), random.uniform(3.5, 6), random.uniform(3, 5))
+        found.append((math.degrees(math.atan2(a, b)), math.hypot(a, b), random.uniform(-70, 70), parts))
+    return found
+
+
+def chateau():
+    """The chateau of Milešov: a long block of three floors with a tower."""
+    parts = house(62.0, 18.0, 15.0, 8.0, 12)
+    parts += [box("light", 6.0, 17.0, -12.0, -1.0, 0.0, 34.0), box("dark", 7.0, 16.0, -11.0, -2.0, 34.0, 40.0),
+              box("dark", 10.0, 13.0, -8.0, -5.0, 40.0, 47.0)]
+    return parts
+
+
+def hazmburk():
+    """The two towers of the ruin, taller than they are, or nobody would see them from 15 km."""
+    return [box("light", -26.0, -15.0, -5.0, 5.0, -8.0, 44.0), box("light", 18.0, 27.0, -4.0, 4.0, -8.0, 36.0),
+            box("dark", -15.0, 18.0, -3.0, 3.0, -8.0, 9.0)]
+
+
+def milesovka():
+    east, north = (14.0208 - 13.9311) * 111_200 * math.cos(math.radians(50.5549)), (50.4342 - 50.5549) * 111_200
+    found = [(math.degrees(math.atan2(east, north)) % 360, math.hypot(east, north), 0.0, hazmburk()),
+             (193.0, 3350.0, 12.0, chateau())]
+    # Milešov around its chateau, and villages farther out in the plain.
+    for seed, (bearing, away, count) in enumerate(((193.5, 3300, 45), (166, 4600, 30), (186, 6200, 35), (203, 7800, 30),
+                                                  (171, 9300, 40), (158, 7000, 25), (196, 12000, 40))):
+        found += village(bearing, away, count, 130.0, 100 + seed)
+    return found
+
+
 def strbskepleso():
     """Bearing from the camera, metres behind the far shore (or from the camera, where there is no water), turn away
     from facing the camera in degrees and parts."""
     return [(356.0, 80.0, -28.0, hotel()), (325.0, 420.0, 0.0, ski_jump(62.0, 55.0)), (321.0, 470.0, 0.0, ski_jump(40.0, 36.0))]
 
 
-VIEWS = {"strbskepleso": strbskepleso}
+# What the shader needs to light a view at night, measured in the rendered pictures, so it has to be measured again
+# when a building moves. "rooms" is the grid of the windows in pixels of the pictures: the first window, the step to
+# the next one across and down, the shift of each row to the left and the slope of the rows. "glows" are soft lights:
+# place and radius in picture coordinates (from the bottom left) and colour.
+LIGHTS = {
+    "strbskepleso": {
+        "rooms": [1867.2, 846.6, 13.5, 15.7, 4.75, 0.055],
+        "glows": [[0.757, 0.395, 0.07, 0.075, 0.055, 0.034, 0.012],
+                  [0.765, 0.35, 0.085, 0.022, 0.085, 0.052, 0.018],
+                  [0.3073, 0.536, 0.0016, 0.0025, 0.9, 0.08, 0.05],
+                  [0.245, 0.453, 0.0014, 0.0022, 0.75, 0.07, 0.04]],
+    },
+}
+
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka}

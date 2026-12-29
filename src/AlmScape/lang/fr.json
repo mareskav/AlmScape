@@ -81,6 +81,8 @@
   "Switzerland": "Suisse",
   "France": "France",
   "Slovakia": "Slovaquie",
+  "České středohoří from Milešovka": "Le Massif central de Bohême depuis le Milešovka",
+  "Czechia": "Tchéquie",
   "Show readings of sensors on tmep.cz": "Afficher les mesures des capteurs de tmep.cz",
   "Zugspitze from the Eibsee": "La Zugspitze depuis l’Eibsee",
   "Mont Blanc from Lac Blanc": "Le mont Blanc depuis le lac Blanc",
@@ -146,5 +148,7 @@
   "TMEP sensors": "Capteurs TMEP",
   "A key is saved. It is not shown.": "Une clé est enregistrée. Elle n’est pas affichée.",
   "Address of the JSON export of a sensor, starting with https:// or http://": "Adresse de l’export JSON d’un capteur, commençant par https:// ou http://",
-  "The address has to start with https:// or http://.": "L’adresse doit commencer par https:// ou http://."
+  "The address has to start with https:// or http://.": "L’adresse doit commencer par https:// ou http://.",
+  "Freeze lakes by the temperature at their place": "Geler les lacs selon la température sur place",
+  "Otherwise by the temperature where you are.": "Sinon, selon la température là où vous êtes."
 }

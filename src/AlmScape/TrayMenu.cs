@@ -78,16 +78,20 @@ internal sealed class TrayMenu : ContextMenuStrip
         return item;
     }
 
-    /// <summary>The views under the names of their countries.</summary>
+    /// <summary>The views in a submenu for each country; the country of the current one is ticked.</summary>
     private ToolStripMenuItem ByCountry(string title, string? current, Action<string> chosen)
     {
         var menu = new ToolStripMenuItem(T(title));
         foreach (var country in Views.All.GroupBy(view => T(view.Country)).OrderBy(group => group.Key, StringComparer.CurrentCulture))
         {
             var views = Choice(title, country.Select(view => (view.Id, view.Name)), current, chosen);
-            if (views.Checked || country.Any(view => view.Id == current)) menu.Text = views.Text;
-            menu.DropDownItems.Add(new ToolStripMenuItem(country.Key) { Enabled = false });
-            menu.DropDownItems.AddRange(views.DropDownItems.Cast<ToolStripItem>().ToArray());
+            if (country.Any(view => view.Id == current))
+            {
+                menu.Text = views.Text;
+                views.Checked = true;
+            }
+            views.Text = country.Key;
+            menu.DropDownItems.Add(views);
         }
         return menu;
     }

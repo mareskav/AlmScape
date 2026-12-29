@@ -35,6 +35,7 @@ uniform float uFog;
 uniform float uRain;
 uniform float uSnow;
 uniform float uStorm;
+uniform float uFields;    // 1 in farmed country, where the open ground is a patchwork of fields
 uniform float uWind;      // km/h across the picture, positive to the right
 uniform float uSquall;    // km/h the gusts reach above the mean wind
 uniform float uDrift;     // how far the clouds have moved
@@ -63,6 +64,11 @@ uniform float uLake;      // metres above sea level
 uniform vec2 uBreeze;     // the wind in km/h, to the right and away from the camera
 uniform vec2 uGusts;      // the way its gusts have come over the lakes
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
+uniform vec4 uRooms;      // the grid of a building's windows, see LIGHTS in scene/buildings.py
+uniform vec2 uLean;
+uniform vec4 uGlowAt[4];
+uniform vec3 uGlowColor[4];
+uniform float uFrozen;    // how much of the lake is under ice, 0..1
 uniform float uShore;     // under it what is not land is water: the horizon, or 0 where there is no lake
 uniform float uCameraZ;   // metres above sea level
 
@@ -478,6 +484,15 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   vec3 meadow = mix(lush, dry, clamp(patches + 0.25 * high, 0.0, 1.0)) * mix(vec3(1.0), vec3(1.04, 0.95, 0.92), high);
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
+  if (uFields > 0.0) {
+    // The tone says what grows on a field: ploughed earth, young crops, grass or ripe grain.
+    vec3 earth = vec3(0.21, 0.155, 0.105);
+    vec3 ripe = summer * vec3(0.50, 0.41, 0.17) + spring * vec3(0.55, 0.52, 0.09) + autumn * vec3(0.34, 0.25, 0.13) + winter * vec3(0.29, 0.24, 0.16);
+    vec3 crop = mix(earth, lush, smoothstep(0.23, 0.27, tone));
+    crop = mix(crop, dry, smoothstep(0.50, 0.54, tone));
+    crop = mix(crop, ripe, smoothstep(0.73, 0.77, tone));
+    albedo = mix(albedo, crop * (0.92 + 0.16 * grain), uFields * smoothstep(0.1, 0.19, floor_) * (1.0 - smoothstep(0.22, 0.39, floor_)));
+  }
 
   // Snow above the snow line of the season, and everywhere when it lies at the reported place. It comes to
   // the hollows and ledges first; steep faces never keep it.
@@ -543,7 +558,21 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     * 0.35 * smoothstep(0.994, 1.0, hash(floor(t / (vec2(dx.x, dy.y) * 1.5))));
 
   // Some rooms have their light on at night.
-  if (window > 0.0) lit += vec3(1.0, 0.70, 0.34) * 0.75 * window * (1.0 - day) * step(0.55, hash(floor(t * vec2(300.0, 190.0))));
+  if (window > 0.0) {
+    float on = step(0.55, hash(floor(t * vec2(300.0, 190.0)))), power = 0.75;
+    vec3 lamp = vec3(1.0, 0.70, 0.34);
+    if (uRooms.z > 0.0) {
+      // Each window of its own: on or off, how bright and how warm, now and then the blue of a television.
+      vec2 p = vec2(t.x * 2560.0, (1.0 - t.y) * 1600.0) - uRooms.xy;
+      float row = floor((p.y + uLean.y * p.x) / uRooms.w + 0.5);
+      vec2 room = vec2(floor((p.x + uLean.x * row) / uRooms.z + 0.5), row);
+      float chance = hash(room + 3.0);
+      on = step(row >= 9.0 ? 0.12 : 0.5, chance);      // lobby and restaurant below
+      lamp = chance > 0.97 ? vec3(0.50, 0.66, 1.0) : mix(vec3(1.0, 0.56, 0.20), vec3(1.0, 0.84, 0.58), hash(room + 41.0));
+      power = 0.45 + 0.6 * hash(room + 17.0);
+    }
+    lit += lamp * power * window * (1.0 - day) * on;
+  }
 
   return vec4(veil(lit, t, away, height, day, dusk), data.b);
 }
@@ -609,9 +638,8 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   }
   float tilt = mix(0.010, 0.055, rough);
 
-  // Ice grows from the shallows out, on low lakes hardly ever.
-  float cold = uSeason.z * smoothstep(600.0, 1350.0, uLake);
-  float ice = cold > 0.0 ? smoothstep(-0.07, 0.07, 1.5 * cold - 0.15 - 0.75 * depth + 0.5 * (noise(place / 150.0 + 3.0) - 0.5) + 0.2 * (noise(place / 31.0) - 0.5)) : 0.0;
+  // Ice grows from the shallows out.
+  float ice = uFrozen > 0.0 ? smoothstep(-0.07, 0.07, 1.5 * uFrozen - 0.15 - 0.75 * depth + 0.5 * (noise(place / 150.0 + 3.0) - 0.5) + 0.2 * (noise(place / 31.0) - 0.5)) : 0.0;
 
   vec3 col = vec3(0.0);
   if (ice < 0.999) {
@@ -713,6 +741,15 @@ float birds(vec2 p, float horizon) {
   return min(sum, 1.0);
 }
 
+vec3 glows(vec2 t) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 d = (t - uGlowAt[i].xy) / max(uGlowAt[i].zw, vec2(1e-5));
+    sum += uGlowColor[i] * exp(-dot(d, d));
+  }
+  return sum;
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
   float day = smoothstep(-8.0, 8.0, uSunAlt);
@@ -742,6 +779,9 @@ void main() {
     vec3 dark = mix(vec3(0.035, 0.035, 0.045), col, 0.18);
     col = mix(col, dark, birds(p, uHorizon / scale.y) * flying);
   }
+  // The air around lit buildings, and fainter in the lake before them.
+  vec3 halo = LAKES ? 0.45 * glows(vec2(t.x, 2.0 * uHorizon - t.y)) : glows(t);
+  col += halo * (1.0 - day) * (1.0 + uFog);
   col = precipitation(col, 3, 5, day);
   color = vec4(finish(col, max(near.a, water), day), 1.0);
 }`;
@@ -859,7 +899,7 @@ void main() {
   colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
   // Squalls run over them from the side the wind comes from and bend them further for a moment.
   float squall = smoothstep(0.1, 0.9, sin(uTime * 0.53 - place.x * 4.0 * sign(uWind)));
-  swaying = bends * uSway * (0.35 + min(abs(uWind) + uSquall * squall, 40.0) / 32.0);
+  swaying = bends * uSway * (0.35 + min(abs(uWind) + uSquall * squall, 50.0) / 22.0);
   vec2 p = place.xy + at * place.zw;
   // The wind leans on them, and they swing around that; gusts run over them, so they swing now more, now less.
   float gust = 1.0 + 0.5 * sin(uTime * 0.37 - place.x * 5.0);
@@ -888,7 +928,7 @@ void main() {
   float reach = (at.x - 0.5) * (at.x - 0.5) * 4.0;
   float beat = phase + at.y * 2.5 + (at.x < 0.5 ? 0.0 : 2.0);
   float nod = 0.7 * sin(uTime * 2.3 + beat) + 0.3 * sin(uTime * 3.9 + beat * 1.3);
-  vec2 from = at + vec2(0.25, 1.0) * swaying * reach * 0.012 * nod;
+  vec2 from = at + vec2(0.25, 1.0) * min(swaying, 1.6) * reach * 0.012 * nod;   // more would tear the picture
   vec2 t = cell.xy + clamp(from, 0.0, 1.0) * cell.zw;
   vec4 seen = texture(uColor, t, -0.6);
   if (seen.a < 0.01) discard;

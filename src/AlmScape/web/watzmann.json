@@ -1,6 +1,8 @@
 {
   "name": "Watzmann from Ramsau",
   "country": "Germany",
+  "latitude": 47.622,
+  "longitude": 12.9,
   "heading": 165.0,
   "fov": 62.0,
   "horizon": 0.364,

@@ -27,6 +27,10 @@ const RAIN = { 51: 0.15, 53: 0.25, 55: 0.35, 56: 0.2, 57: 0.35, 61: 0.35, 63: 0.
 const SNOW = { 71: 0.3, 73: 0.6, 75: 1, 77: 0.2, 85: 0.5, 86: 1 };
 
 const clamp = value => Math.min(Math.max(value, 0), 1);
+const smoothstep = (from, to, value) => {
+  const t = clamp((value - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
 const number = (value, fallback) => (Number.isFinite(value) ? value : fallback);
 
 // How hard it comes down, 0..1, from what fell in the report's interval of so many seconds. The square root keeps a
@@ -48,6 +52,8 @@ export function fromOpenMeteo(current) {
   const murk = clamp(1 - number(current.visibility, 100000) / 5000);
   const cloud = clamp(number(current.cloud_cover, FAIR.cloud * 100) / 100);
   return make({
+    // °C where you are; left out when the report has none, and then the season alone says about the ice.
+    ...(Number.isFinite(current.temperature_2m) && { temperature: current.temperature_2m }),
     cloud: rain || snow ? Math.max(cloud, 0.8) : cloud,
     fog: Math.max(fogCode, murk),
     rain,
@@ -65,6 +71,11 @@ export function fromOpenMeteo(current) {
 export const fromMessage = ({ mode, provider, body }, now = Date.now()) => (mode === 'live'
   ? fromOpenMeteo(toOpenMeteo(provider, body, now)?.current)
   : PRESETS[mode] ?? FAIR);
+
+/** How much of a lake is frozen, 0..1: by the temperature, and without one in winter only, on low lakes hardly ever. */
+export const frozen = ({ temperature }, winter, level) => (Number.isFinite(temperature)
+  ? clamp((1 - temperature) / 9)
+  : winter * smoothstep(600, 1350, level));
 
 /** Wind across the picture in km/h, positive to the right, for a camera looking towards `heading`. */
 export const crosswind = ({ wind, from }, heading) => -wind * Math.sin(((from - heading) * Math.PI) / 180);

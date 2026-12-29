@@ -43,22 +43,26 @@ SCENES = {
     "oeschinensee": ("Blüemlisalp above the Oeschinensee", 46.4985, 7.6990, 101.0, 320.0),
     "hallstatt": ("Dachstein above the Hallstätter See", 47.6000, 13.6700, 197.0, 350.0),
     "strbskepleso": ("High Tatras above Štrbské pleso", 49.1202, 20.0589, 338.0, 14.0),
+    "milesovka": ("České středohoří from Milešovka", 50.5549, 13.9311, 180.0, 30.0),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42)}
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (62.0, 0.44)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
 # Where the woods end and where there is nothing but rock, in metres. Both lie lower in the High Tatras.
 LINES = (1880.0, 2050.0)
 LOWER = {"strbskepleso": (1760.0, 1780.0)}
+# Farmed country low down: fields and hedges instead of pastures, and hardly a conifer.
+LOWLANDS = {"milesovka"}
 # How much of the red, green and blue light the deep water of the lakes sends back. The Oeschinensee is
 # turquoise from glacier meal.
 # The state each view is in, offered for choosing by it.
 COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria", "jungfrau": "Switzerland",
-             "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia"}
+             "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia",
+             "milesovka": "Czechia"}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
          "strbskepleso": (0.010, 0.045, 0.062)}
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
@@ -95,11 +99,12 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global TREELINE, ROCKLINE, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
+    global LOWLAND, TREELINE, ROCKLINE, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
     FOV, HORIZON = LENSES.get(name, LENS)
     ROCK_FROM = ROCKIER.get(name, ROCKY)
     TREELINE, ROCKLINE = LOWER.get(name, LINES)
+    LOWLAND = name in LOWLANDS
     M_PER_LON = M_PER_LAT * math.cos(math.radians(CAMERA_LAT))
     edge = REACH / math.cos(math.radians(FOV / 2))
     points = [(0.0, 0.0)] + [(edge * math.sin(a), edge * math.cos(a))
@@ -134,9 +139,10 @@ def height_grid():
         raise SystemExit(f"missing elevation tiles in scene/data: {', '.join(missing)}")
     rows = [[load_tile(ROOT / "data" / f"{tile_name(a, o)}.tif") for o in lons] for a in reversed(lats)]
     dem = np.vstack([np.hstack(row) for row in rows]).astype(np.float64)
-    per_degree = rows[0][0].shape[0]
-    z = resample(dem, (lats[-1] + 1 - lat) * per_degree - 0.5, 0)
-    z = resample(z, (lon - lons[0]) * per_degree - 0.5, 1)
+    # From 50 degrees north on, a tile has fewer columns than rows.
+    per_lat, per_lon = rows[0][0].shape
+    z = resample(dem, (lats[-1] + 1 - lat) * per_lat - 0.5, 0)
+    z = resample(z, (lon - lons[0]) * per_lon - 0.5, 1)
     x, y = np.meshgrid(xs, ys)
     return x, y, z
 
@@ -242,6 +248,25 @@ def depth_of(x, y, water):
     return np.clip(far, 0, 1) * water
 
 
+def fields(x, y):
+    """The patchwork of a farmed lowland: a tone for every field, and how far each point is from its edge."""
+    c, s = math.cos(0.5), math.sin(0.5)
+    u, v = (x * c + y * s) / 330, (y * c - x * s) / 200
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    tables = np.random.default_rng(41).random((3, 256, 256))
+    first, second, tone = np.full(x.shape, 9.0), np.full(x.shape, 9.0), np.zeros(x.shape)
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            a, b = (i + di) % 256, (j + dj) % 256
+            # Square distances make fields with straight sides rather than cells.
+            away = np.maximum(np.abs(u - i - di - tables[0, a, b]), np.abs(v - j - dj - tables[1, a, b]))
+            closer = away < first
+            second = np.where(closer, first, np.minimum(second, away))
+            tone = np.where(closer, tables[2, a, b], tone)
+            first = np.minimum(first, away)
+    return tone, second - first
+
+
 def classify(x, y, z, broad, water):
     """Rock and forest shares of every grid point, the rest is meadow; how well snow stays, and how open the sky is."""
     gy, gx = np.gradient(z, STEP)
@@ -259,6 +284,12 @@ def classify(x, y, z, broad, water):
     clearing = clearing + 0.13 * smooth(0.0, 0.06, blur(water, 50))     # and they come down to the lakes
     valley = smooth(1150, 900, z) * smooth(16, 7, slope)        # flat valley floor: fields
     forest = treeline * (1 - rock) * smooth(0.37, 0.47, clearing) * (1 - valley * smooth(0.60, 0.48, clearing))
+    if LOWLAND:
+        # Woods on the hills, copses here and there, and hedges or alleys along some edges of the fields.
+        woods = smooth(8, 14, slope + (clearing - 0.5) * 18)
+        copse = smooth(0.66, 0.72, fractal(x, y, 380, 5, 41))
+        hedge = (fields(x, y)[1] < 0.07) * (fractal(x, y, 700, 3, 43) > 0.55)
+        forest = np.maximum.reduce([woods, copse, 0.8 * hedge]) * (1 - rock)
     # Waves keep a strip of gravel bare along the shore, here wide, there none.
     beach = smooth(0.02, 0.2, blur(water, 10)) * smooth(0.35, 0.65, fractal(x, y, 110, 4, 32))
     rock = np.maximum(rock, 0.6 * beach)
@@ -482,6 +513,8 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
     luck = rng.random(px.shape)
     leaves = smooth(1350, 850, pz) * (0.06 + 0.75 * smooth(0.48, 0.66, stand))
     larches = smooth(1150, 1600, pz) * (0.08 + 0.6 * smooth(0.5, 0.68, stand))
+    if LOWLAND:
+        leaves = 0.75 + 0.25 * smooth(0.4, 0.6, stand)
     kind = np.select([luck < leaves, luck < leaves + larches, rng.random(px.shape) < 0.25], [3, 2, 1], 0)
     for number, (name, meshes) in enumerate(kinds.items()):
         variant = rng.integers(len(meshes), size=px.shape)
@@ -624,6 +657,8 @@ def materials(kind, classes, lie):
                 split = m.math("SUBTRACT", 1, cracks(m, position))
                 tone = m.math("SUBTRACT", tone, m.math("MULTIPLY", m.math("MULTIPLY", split, split), m.math("MULTIPLY", rock, 0.35)))
                 hold = m.math("ADD", hold, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(position, 1 / 16, 5, 0.65), 0.5), 0.7))
+                if LOWLAND:
+                    tone = m.math("MULTIPLY", m.math("SUBTRACT", tone, 0.5), 0.1)
                 tone = m.math("ADD", m.math("MULTIPLY", tone, m.math("SUBTRACT", 1, water)), deep)
                 m.emit(m.math("MULTIPLY", near.outputs["AO"], sky), tone, hold)
         else:
@@ -822,7 +857,9 @@ def build(name):
     z = erode(x, y, z, water)
     forest_share, rock, hold, sky = classify(x, y, z, broad, water)
     classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
-    lie = make_image("lie", np.stack([hold, on_grid(sky, z), depth_of(x, y, water)], axis=-1))
+    # A lowland has no lake, so the place of its depth takes the tone of the fields.
+    deep = fields(x, y)[0] if LOWLAND else depth_of(x, y, water)
+    lie = make_image("lie", np.stack([hold, on_grid(sky, z), deep], axis=-1))
 
     passes = {kind: materials(kind, classes, lie) for kind in ("normal", "data", "shadow", "relief")}
     suns()
@@ -859,8 +896,10 @@ def build(name):
         preview(name, paths)
     else:
         (OUT / f"{name}.json").write_text(json.dumps({
-            "name": SCENES[name][0], "country": COUNTRIES[name], "heading": HEADING, "fov": FOV,
+            "name": SCENES[name][0], "country": COUNTRIES[name],
+            "latitude": CAMERA_LAT, "longitude": CAMERA_LON, "heading": HEADING, "fov": FOV,
             "horizon": HORIZON, "height": round(camera.location.z),
+            **({"fields": True} if name in LOWLANDS else {}),
             **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
         }, indent=2) + "\n", encoding="utf-8", newline="\n")
 

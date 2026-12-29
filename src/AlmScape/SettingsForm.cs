@@ -146,6 +146,7 @@ internal sealed partial class SettingsForm : Form
             weather = _settings.Weather,
             provider = _settings.Provider,
             sunAndMoon = _settings.SunAndMoonOnEveryView,
+            iceAtTheView = _settings.IceAtTheView,
             forecastCard = _settings.ForecastCard,
             forecastView = _settings.ForecastView,
             cardTransparency = _settings.CardTransparency,
@@ -311,6 +312,8 @@ internal sealed partial class SettingsForm : Form
                 return Switch(value, on => _settings.LowerOnBattery = on);
             case "sunAndMoon":
                 return Switch(value, on => _settings.SunAndMoonOnEveryView = on);
+            case "iceAtTheView":
+                return Switch(value, on => _settings.IceAtTheView = on);
             case "reflections":
                 return Switch(value, on => _settings.Reflections = on);
             case "precipitation":
