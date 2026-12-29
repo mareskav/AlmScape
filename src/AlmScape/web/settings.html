@@ -62,8 +62,10 @@
         <div class="field">
           <input type="text" maxlength="2000" autocomplete="off" spellcheck="false" data-save="customAddress" data-t-label="Weather source">
           <button class="button" data-send="customAddress" data-t="Save"></button>
+          <button class="button" data-forget="customAddress" data-has="shownAddress" data-t="Remove"></button>
         </div>
         <p class="error" data-error="customAddress" role="alert"></p>
+        <p class="note" id="shownAddress" data-has="shownAddress"></p>
         <p class="note" data-t="{latitude}, {longitude} and {key} in the address are filled in."></p>
         <h2 data-t="Its key, if it wants one"></h2>
         <div class="field">

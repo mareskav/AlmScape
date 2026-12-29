@@ -166,7 +166,7 @@ internal sealed partial class SettingsForm : Form
             followLocation = _settings.FollowLocation,
             lookUpPlaceNames = _settings.LookUpPlaceNames,
             hasOpenWeatherMapKey = _settings.OpenWeatherMapKey.Length > 0,
-            customAddress = _settings.CustomAddress,
+            shownAddress = _settings.CustomAddress.Length > 0 ? Masked(_settings.CustomAddress) : null,
             hasCustomKey = _settings.CustomKey.Length > 0,
             sensors = _settings.TmepSensors.Select(Masked),
         });
@@ -336,11 +336,12 @@ internal sealed partial class SettingsForm : Form
                 {
                     case "openWeatherMapKey": _settings.OpenWeatherMapKey = ""; return true;
                     case "customKey": _settings.CustomKey = ""; return true;
+                    case "customAddress": _settings.CustomAddress = ""; return true;
                     default: return false;
                 }
             case "customAddress":
                 var address = value.GetString()!.Trim();
-                if (address.Length > 0 && !IsAddress(address)) return RefuseAddress("customAddress");
+                if (!IsAddress(address)) return RefuseAddress("customAddress");
                 _settings.CustomAddress = address;
                 return true;
             case "addSensor":

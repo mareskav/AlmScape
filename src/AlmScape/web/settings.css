@@ -76,6 +76,7 @@ select { min-width: 210px; padding: 6px 10px; border: 1px solid var(--strong); b
 #locate { margin-top: 10px; }
 .error { color: var(--warn); margin-top: 6px; }
 .error:empty { display: none; }
+#shownAddress { overflow-wrap: anywhere; user-select: text; }
 .apart { margin-top: 18px; }
 .row output { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
 .row input[type="range"] { width: 210px; accent-color: var(--accent); }

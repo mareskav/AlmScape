@@ -23,15 +23,20 @@ internal sealed partial class SettingsForm
 
     private void Done(string? at) => Post(new { answer = "done", at });
 
-    /// <summary>An address as the page may show it. Its query can hold a key, so only a sensor's number stays.</summary>
+    /// <summary>An address as the page may show it. Its query can hold a key, so of the values only a sensor's
+    /// number and the places to fill in stay.</summary>
     private static string Masked(string address)
     {
         var uri = new Uri(address);
         var query = string.Join('&', uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => part.Split('=') is [var name, var value] ? $"{name}={(name == "id" ? value : "…")}" : "…"));
+            .Select(part => part.Split('=') is [var name, var value]
+                ? $"{name}={(name == "id" || IsPlaceholder(Uri.UnescapeDataString(value)) ? Uri.UnescapeDataString(value) : "…")}"
+                : "…"));
         var shown = uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped);
         return query.Length > 0 ? $"{shown}?{query}" : shown;
     }
+
+    private static bool IsPlaceholder(string value) => value is "{latitude}" or "{longitude}" or "{key}";
 
     private static bool SecretText(JsonElement value, Action<string> take)
     {
@@ -73,6 +78,7 @@ internal sealed partial class SettingsForm
         catch (Exception error)
         {
             Log.Write($"settings window: search, {error.GetType().Name}");
+            if (search != _search) return;
             Say("place", T("That did not work, see the log."));
         }
     }

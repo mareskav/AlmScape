@@ -125,6 +125,7 @@ function showTyped() {
   }
   for (const part of document.querySelectorAll('[data-provider]')) part.hidden = state.provider !== part.dataset.provider;
   for (const element of document.querySelectorAll('[data-has]')) element.hidden = !state[element.dataset.has];
+  $('shownAddress').textContent = state.shownAddress ?? '';
 
   $('sensors').hidden = !state.sensors.length;
   choices($('sensors'), state.sensors.map(shown => [shown, t('Remove')]), ([shown, text], index) => {
@@ -165,7 +166,7 @@ function answer({ answer: kind, at, text, places, tab }) {
 
 for (const input of fields) {
   const key = input.dataset.save;
-  const send = () => { if (input.value.trim() || key === 'customAddress') set(key, input.value); };
+  const send = () => { if (input.value.trim()) set(key, input.value); };
   input.oninput = () => {
     input.dataset.typed = '1';
     complain(key, '');
