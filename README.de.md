@@ -4,7 +4,7 @@
 
 Ein lebendiges Hintergrundbild für Windows: die Alpen, die Hohe Tatra und das Böhmische Mittelgebirge hinter den Desktopsymbolen, mit Tageszeit, Wetter und Jahreszeit des Augenblicks.
 
-![Die Zugspitze über dem Eibsee an einem Sommernachmittag](docs/images/hero.jpg)
+![AlmScape: Zugspitze, Milešovka, Štrbské pleso, Matterhorn](docs/images/demo.webp)
 
 ## Installation
 

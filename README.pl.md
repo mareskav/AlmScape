@@ -4,7 +4,7 @@
 
 Żywa tapeta dla Windows: Alpy, Tatry Wysokie i Średniogórze Czeskie za ikonami pulpitu, z porą dnia, pogodą i porą roku z danej chwili.
 
-![Zugspitze nad jeziorem Eibsee w letnie popołudnie](docs/images/hero.jpg)
+![AlmScape: Zugspitze, Milešovka, Štrbské pleso, Matterhorn](docs/images/demo.webp)
 
 ## Instalacja
 
