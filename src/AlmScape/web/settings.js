@@ -105,10 +105,94 @@ function show() {
   }
   for (const row of document.querySelectorAll('[data-custom]')) row.hidden = state.quality !== 'custom';
   $('battery').hidden = !state.loweredOnBattery;
-  $('source').hidden = !['openweathermap', 'custom'].includes(state.provider);
+  showTyped();
   $('update').hidden = !state.newer;
   if (state.newer) $('update').firstElementChild.textContent = t('Download AlmScape {0}…').replace('{0}', state.newer);
 }
+
+const fields = [...document.querySelectorAll('[data-save]')];
+const field = key => fields.find(input => input.dataset.save === key);
+const complain = (at, text) => {
+  for (const line of document.querySelectorAll(`[data-error="${at}"]`)) line.textContent = text;
+};
+
+/** The tabs with things to type: the place, the sensors, and what a weather source needs. */
+function showTyped() {
+  $('place').textContent = state.place ? filled('Location: {0}', state.place) : t('Location: at these coordinates');
+  for (const input of fields) {
+    // What is being typed stays until it is saved or given up.
+    if (!input.dataset.typed) input.value = state[input.dataset.save] ?? '';
+  }
+  for (const part of document.querySelectorAll('[data-provider]')) part.hidden = state.provider !== part.dataset.provider;
+  for (const element of document.querySelectorAll('[data-has]')) element.hidden = !state[element.dataset.has];
+
+  $('sensors').hidden = !state.sensors.length;
+  choices($('sensors'), state.sensors.map(shown => [shown, t('Remove')]), ([shown, text], index) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.textContent = shown;
+    const remove = document.createElement('button');
+    Object.assign(remove, { className: 'button', textContent: text, onclick: () => set('removeSensor', index, { shown }) });
+    row.append(name, remove);
+    return row;
+  });
+}
+
+function showFound(places) {
+  $('found').hidden = !places.length;
+  $('found').replaceChildren(...places.map((name, index) => {
+    const button = document.createElement('button');
+    Object.assign(button, { className: 'row found', textContent: name,
+      onclick: () => host.postMessage({ type: 'pick', index }) });
+    return button;
+  }));
+}
+
+/** What the program says about one request, apart from how things stand. */
+function answer({ answer: kind, at, text, places, tab }) {
+  if (kind === 'tab') open(tabs.findIndex(one => one.id === `t-${tab}`), true);
+  if (kind === 'error') complain(at, text);
+  if (kind === 'found') showFound(places);
+  if (kind !== 'done') return;
+  complain(at, '');
+  if (at === 'place') showFound([]);
+  const input = field(at === 'place' ? 'coordinates' : at);
+  if (!input) return;
+  delete input.dataset.typed;
+  input.value = state[input.dataset.save] ?? '';
+}
+
+for (const input of fields) {
+  const key = input.dataset.save;
+  const send = () => { if (input.value.trim() || key === 'customAddress') set(key, input.value); };
+  input.oninput = () => {
+    input.dataset.typed = '1';
+    complain(key, '');
+  };
+  input.onkeydown = event => {
+    if (event.key === 'Enter') send();
+    if (event.key !== 'Escape') return;
+    delete input.dataset.typed;
+    input.value = state[key] ?? '';
+    complain(key, '');
+  };
+  document.querySelector(`[data-send="${key}"]`).onclick = send;
+}
+for (const button of document.querySelectorAll('[data-forget]')) {
+  button.onclick = () => set('forget', button.dataset.forget);
+}
+const search = () => {
+  complain('place', '');
+  showFound([]);
+  if ($('search').value.trim()) host.postMessage({ type: 'search', text: $('search').value.trim() });
+};
+$('find').onclick = search;
+$('search').onkeydown = event => { if (event.key === 'Enter') search(); };
+$('locate').onclick = () => {
+  complain('place', '');
+  host.postMessage({ type: 'locate' });
+};
 
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const selected = () => tabs.findIndex(tab => tab.ariaSelected === 'true');
@@ -155,6 +239,10 @@ for (const button of document.querySelectorAll('[data-open]')) {
 }
 
 host.addEventListener('message', event => {
+  if (event.data.answer) {
+    answer(event.data);
+    return;
+  }
   state = event.data;
   show();
 });

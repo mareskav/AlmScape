@@ -129,5 +129,14 @@
   "Custom": "Personalizada",
   "Frame rate": "Fotogramas por segundo",
   "Resolution": "Resolución",
-  "Stop the picture when windows cover this much of the screen": "Detener la imagen cuando las ventanas cubran esta parte de la pantalla"
+  "Stop the picture when windows cover this much of the screen": "Detener la imagen cuando las ventanas cubran esta parte de la pantalla",
+  "Location": "Ubicación",
+  "Apply": "Aplicar",
+  "Save": "Guardar",
+  "Remove": "Quitar",
+  "Add": "Añadir",
+  "TMEP sensors": "Sensores TMEP",
+  "A key is saved. It is not shown.": "Hay una clave guardada. No se muestra.",
+  "Address of the JSON export of a sensor, starting with https:// or http://": "Dirección de la exportación JSON de un sensor, que empieza por https:// o http://",
+  "The address has to start with https:// or http://.": "La dirección debe empezar por https:// o http://."
 }

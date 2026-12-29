@@ -67,6 +67,15 @@ p { margin: 0; }
 .row small { display: block; color: var(--dim); }
 select { min-width: 210px; padding: 6px 10px; border: 1px solid var(--strong); border-radius: 6px; background: var(--panel); }
 
+.field { display: flex; gap: 8px; }
+.field input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--strong); border-radius: 6px; background: var(--panel); user-select: text; }
+#found, #sensors { margin: 8px 0; }
+#sensors span { overflow-wrap: anywhere; user-select: text; }
+.found { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.found:hover { background: var(--tint); }
+#locate { margin-top: 10px; }
+.error { color: var(--warn); margin-top: 6px; }
+.error:empty { display: none; }
 .apart { margin-top: 18px; }
 .row output { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
 .row input[type="range"] { width: 210px; accent-color: var(--accent); }

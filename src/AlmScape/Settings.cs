@@ -2,11 +2,12 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace AlmScape;
 
 /// <summary>User settings, kept outside the repository in %LOCALAPPDATA%\AlmScape.</summary>
-internal sealed class Settings
+internal sealed partial class Settings
 {
     // A neutral default in the Bavarian Alps, not anybody's home.
     public string Language { get; set; } = "auto";   // of Texts.Languages
@@ -183,8 +184,8 @@ internal sealed class Settings
         Provider = Known(Provider, WeatherService.Providers, defaults.Provider);
         OpenWeatherMapKey ??= "";
         CustomKey ??= "";
-        CustomAddress = TmepDialog.IsAddress(CustomAddress) ? CustomAddress : "";
-        TmepSensors = [.. (TmepSensors ?? []).Where(TmepDialog.IsAddress)];
+        CustomAddress = IsAddress(CustomAddress) ? CustomAddress : "";
+        TmepSensors = [.. (TmepSensors ?? []).Where(IsAddress)];
         MonitorViews = (MonitorViews ?? []).Where(pair => Views.All.Any(view => view.Id == pair.Value)).ToDictionary();
     }
 
@@ -194,6 +195,26 @@ internal sealed class Settings
         Log.Write($"settings: \"{id}\" is not known, using \"{fallback}\"");
         return fallback;
     }
+
+    public static bool IsAddress(string? text) =>
+        Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+
+    /// <summary>Accepts what maps copy, "47.42, 10.98", and decimal commas, "47,42; 10,98".</summary>
+    public static bool TryParseCoordinates(string text, out double latitude, out double longitude)
+    {
+        latitude = longitude = 0;
+        var match = CoordinatePair().Match(text);
+        return match.Success
+            && TryNumber(match.Groups[1].Value, 90, out latitude)
+            && TryNumber(match.Groups[2].Value, 180, out longitude);
+    }
+
+    private static bool TryNumber(string text, double limit, out double value) =>
+        double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+        && Math.Abs(value) <= limit;
+
+    [GeneratedRegex(@"^\s*([+-]?\d+(?:[.,]\d+)?)(?:\s*[,;]\s*|\s+)([+-]?\d+(?:[.,]\d+)?)\s*$")]
+    private static partial Regex CoordinatePair();
 
     /// <summary>A clock time as the renderer takes it, such as 7:05 or 17:30.</summary>
     public static bool IsClock(string? time) =>

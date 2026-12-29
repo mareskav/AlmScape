@@ -7,9 +7,10 @@ namespace AlmScape;
 
 /// <summary>
 /// The settings window: a page in WebView2. The page only asks; what may be changed, and to what, is decided
-/// here. Its messages are never logged, because later tabs send keys and private addresses through them.
+/// here. Its messages are never logged, because keys and private addresses come through them. A saved key is
+/// never sent to the page, only that there is one.
 /// </summary>
-internal sealed class SettingsForm : Form
+internal sealed partial class SettingsForm : Form
 {
     private const string Page = "https://almscape.invalid/settings.html";
 
@@ -21,6 +22,7 @@ internal sealed class SettingsForm : Form
         Dock = DockStyle.Fill, DefaultBackgroundColor = SystemColors.Control, AllowExternalDrop = false,
     };
     private bool _ready;
+    private string? _wantedTab; // until the page can be told
 
     /// <summary>A setting or Paused has been changed in the window.</summary>
     public event Action? Changed;
@@ -90,6 +92,15 @@ internal sealed class SettingsForm : Form
         core.Navigate(Page);
     }
 
+    /// <summary>Brings the page to one of its tabs.</summary>
+    public void ShowTab(string? tab)
+    {
+        _wantedTab = tab ?? _wantedTab;
+        if (!_ready || _wantedTab is null) return;
+        Post(new { answer = "tab", tab = _wantedTab });
+        _wantedTab = null;
+    }
+
     /// <summary>Tells the page how things stand. It shows nothing else.</summary>
     public void Push()
     {
@@ -97,7 +108,7 @@ internal sealed class SettingsForm : Form
         Text = T("AlmScape settings");
         var screens = Screen.AllScreens;
         var shown = screens.Select(screen => _settings.ViewFor(screen.DeviceName)).Distinct().ToArray();
-        var state = JsonSerializer.Serialize(new
+        Post(new
         {
             language = Texts.Language,
             words = Texts.Words,
@@ -150,10 +161,23 @@ internal sealed class SettingsForm : Form
             lightning = _settings.Lightning,
             birds = _settings.Birds,
             movingTrees = _settings.MovingTrees,
+            place = _settings.Place is { } place ? T(place) : null,
+            coordinates = _settings.Coordinates,
+            followLocation = _settings.FollowLocation,
+            lookUpPlaceNames = _settings.LookUpPlaceNames,
+            hasOpenWeatherMapKey = _settings.OpenWeatherMapKey.Length > 0,
+            customAddress = _settings.CustomAddress,
+            hasCustomKey = _settings.CustomKey.Length > 0,
+            sensors = _settings.TmepSensors.Select(Masked),
         });
+    }
+
+    private void Post(object message)
+    {
+        if (!_ready || IsDisposed) return;
         try
         {
-            _view.CoreWebView2.PostWebMessageAsJson(state);
+            _view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
         }
         // The browser process is gone, and its event has not come yet.
         catch (Exception error) when (error is InvalidOperationException or COMException)
@@ -199,10 +223,29 @@ internal sealed class SettingsForm : Form
             case "ready":
                 _ready = true;
                 Push();
+                ShowTab(null);
                 break;
             case "set":
-                if (Set(message.GetProperty("key").GetString(), message.GetProperty("value"), message)) Changed?.Invoke();
-                else Log.Write("settings window: change refused");
+                var key = message.GetProperty("key").GetString();
+                if (!Set(key, message.GetProperty("value"), message))
+                {
+                    Log.Write("settings window: change refused");
+                    break;
+                }
+                Changed?.Invoke();
+                // What was typed is saved, so its field may show the saved value again.
+                Done(key);
+                // Switched on by hand: find the position at once, which also tells when Windows does not allow it.
+                if (key == "followLocation" && _settings.FollowLocation) _ = LocateAsync(following: true);
+                break;
+            case "search":
+                _ = SearchAsync(message.GetProperty("text").GetString());
+                break;
+            case "pick":
+                Pick(message.GetProperty("index").GetInt32());
+                break;
+            case "locate":
+                _ = LocateAsync(following: false);
                 break;
             case "open":
                 Open(message.GetProperty("what").GetString());
@@ -240,14 +283,7 @@ internal sealed class SettingsForm : Form
             case "weather":
                 return One(WeatherService.Modes, value, id => _settings.Weather = id);
             case "provider":
-                return One(WeatherService.Providers, value, id =>
-                {
-                    _settings.Provider = id;
-                    // These two need something typed in first. Asked for later, outside the page's message.
-                    if ((id == "openweathermap" && _settings.OpenWeatherMapKey.Length == 0)
-                        || (id == "custom" && _settings.CustomAddress.Length == 0))
-                        BeginInvoke(_menu.AskSource);
-                });
+                return One(WeatherService.Providers, value, id => _settings.Provider = id);
             case "forecastCard":
                 return One(Settings.Corners, value, id => _settings.ForecastCard = id);
             case "forecastView":
@@ -284,6 +320,40 @@ internal sealed class SettingsForm : Form
                 return Switch(value, on => Autostart.Set(on));
             case "checkForUpdates":
                 return Switch(value, on => _settings.CheckForUpdates = on);
+            case "coordinates":
+                return SetCoordinates(value.GetString());
+            case "followLocation":
+                return Switch(value, on => _settings.FollowLocation = on);
+            case "lookUpPlaceNames":
+                return Switch(value, on => _settings.LookUpPlaceNames = on);
+            // An empty field leaves a saved key alone; "forget" removes it.
+            case "openWeatherMapKey":
+                return SecretText(value, hidden => _settings.OpenWeatherMapKey = hidden);
+            case "customKey":
+                return SecretText(value, hidden => _settings.CustomKey = hidden);
+            case "forget":
+                switch (value.GetString())
+                {
+                    case "openWeatherMapKey": _settings.OpenWeatherMapKey = ""; return true;
+                    case "customKey": _settings.CustomKey = ""; return true;
+                    default: return false;
+                }
+            case "customAddress":
+                var address = value.GetString()!.Trim();
+                if (address.Length > 0 && !IsAddress(address)) return RefuseAddress("customAddress");
+                _settings.CustomAddress = address;
+                return true;
+            case "addSensor":
+                var sensor = value.GetString()!.Trim();
+                if (!IsAddress(sensor)) return RefuseAddress("addSensor");
+                if (!_settings.TmepSensors.Contains(sensor)) _settings.TmepSensors = [.. _settings.TmepSensors, sensor];
+                return true;
+            case "removeSensor":
+                // The list may have changed since the page showed it, so the text has to match too.
+                if (!value.TryGetInt32(out var index) || index < 0 || index >= _settings.TmepSensors.Count
+                    || Masked(_settings.TmepSensors[index]) != message.GetProperty("shown").GetString()) return false;
+                _settings.TmepSensors = [.. _settings.TmepSensors.Where((_, i) => i != index)];
+                return true;
             default:
                 return false;
         }
@@ -297,7 +367,6 @@ internal sealed class SettingsForm : Form
             case "settingsFile": TrayMenu.EditSettings(_settings); break;
             case "log": TrayMenu.Open(Log.FilePath); break;
             case "licences": TrayMenu.OpenLicences(); break;
-            case "source": BeginInvoke(_menu.AskSource); break;
             case "download" when _updates.Newer is not null: TrayMenu.Browse(_updates.Page); break;
         }
     }

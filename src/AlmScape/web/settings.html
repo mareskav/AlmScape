@@ -18,6 +18,7 @@
     <div role="tablist" aria-orientation="vertical" data-t-label="Settings">
       <button role="tab" id="t-view" aria-controls="p-view" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 6l5 9 3-4 5 8z"/></svg><span data-t="View"></span></button>
       <button role="tab" id="t-time" aria-controls="p-time" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="4"/><path d="M9 2v1M2 9h1M4 4l1 1M14 4l-1 1M9 20h9a3 3 0 0 0 0-6 5 5 0 0 0-9 1 3 3 0 0 0 0 5z"/></svg><span data-t="Time and weather"></span></button>
+      <button role="tab" id="t-place" aria-controls="p-place" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-t="Location"></span></button>
       <button role="tab" id="t-card" aria-controls="p-card" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="13" y="7" width="6" height="6"/></svg><span data-t="Forecast card"></span></button>
       <button role="tab" id="t-quality" aria-controls="p-quality" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg><span data-t="Quality and effects"></span></button>
       <button role="tab" id="t-app" aria-controls="p-app" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span data-t="Program"></span></button>
@@ -44,9 +45,59 @@
       <div class="chips" role="radiogroup" data-group="weather" data-t-label="Weather"></div>
       <div class="rows apart">
         <label class="row"><span data-t="Weather source"></span><select data-list="provider" data-set="provider"></select></label>
-        <div class="row" id="source"><span></span><button class="button" data-open="source" data-t="Key and own source…"></button></div>
         <label class="row"><span data-t="Sun and Moon on every view"></span><input class="switch" type="checkbox" role="switch" data-set="sunAndMoon"></label>
       </div>
+      <div data-provider="openweathermap">
+        <h2 data-t="OpenWeatherMap API key"></h2>
+        <div class="field">
+          <input type="password" maxlength="200" autocomplete="off" spellcheck="false" data-save="openWeatherMapKey" data-t-label="OpenWeatherMap API key">
+          <button class="button" data-send="openWeatherMapKey" data-t="Save"></button>
+          <button class="button" data-forget="openWeatherMapKey" data-has="hasOpenWeatherMapKey" data-t="Remove"></button>
+        </div>
+        <p class="note" data-has="hasOpenWeatherMapKey" data-t="A key is saved. It is not shown."></p>
+        <p class="note" data-t="Keys are stored encrypted for your Windows account."></p>
+      </div>
+      <div data-provider="custom">
+        <h2 data-t="Address of an own source that answers like Open-Meteo, starting with https:// or http://"></h2>
+        <div class="field">
+          <input type="text" maxlength="2000" autocomplete="off" spellcheck="false" data-save="customAddress" data-t-label="Weather source">
+          <button class="button" data-send="customAddress" data-t="Save"></button>
+        </div>
+        <p class="error" data-error="customAddress" role="alert"></p>
+        <p class="note" data-t="{latitude}, {longitude} and {key} in the address are filled in."></p>
+        <h2 data-t="Its key, if it wants one"></h2>
+        <div class="field">
+          <input type="password" maxlength="200" autocomplete="off" spellcheck="false" data-save="customKey" data-t-label="Its key, if it wants one">
+          <button class="button" data-send="customKey" data-t="Save"></button>
+          <button class="button" data-forget="customKey" data-has="hasCustomKey" data-t="Remove"></button>
+        </div>
+        <p class="note" data-has="hasCustomKey" data-t="A key is saved. It is not shown."></p>
+        <p class="note" data-t="Keys are stored encrypted for your Windows account."></p>
+      </div>
+    </section>
+
+    <section role="tabpanel" id="p-place" aria-labelledby="t-place" hidden>
+      <h1 data-t="Location"></h1>
+      <p id="place"></p>
+      <h2 data-t="Town or place"></h2>
+      <div class="field">
+        <input type="search" id="search" maxlength="100" autocomplete="off" spellcheck="false" data-t-label="Town or place">
+        <button class="button" id="find" data-t="Search"></button>
+      </div>
+      <div class="rows" id="found" hidden></div>
+      <p><button class="button" id="locate" data-t="Use my location"></button></p>
+      <p class="error" data-error="place" role="alert"></p>
+      <h2 data-t="GPS latitude, longitude, for example 47.4212, 10.9853"></h2>
+      <div class="field">
+        <input type="text" maxlength="60" autocomplete="off" spellcheck="false" data-save="coordinates" data-t-label="Location">
+        <button class="button" data-send="coordinates" data-t="Apply"></button>
+      </div>
+      <p class="error" data-error="coordinates" role="alert"></p>
+      <div class="rows apart">
+        <label class="row"><span data-t="Keep following this computer's location"></span><input class="switch" type="checkbox" role="switch" data-set="followLocation"></label>
+        <label class="row"><span data-t="Look up place names"></span><input class="switch" type="checkbox" role="switch" data-set="lookUpPlaceNames"></label>
+      </div>
+      <p class="note" data-t="Place names: GeoNames, © OpenStreetMap contributors"></p>
     </section>
 
     <section role="tabpanel" id="p-card" aria-labelledby="t-card" hidden>
@@ -57,6 +108,15 @@
       <div class="rows apart">
         <label class="row"><span data-t="Card transparency"></span><input type="range" min="0" max="100" step="5" data-set="cardTransparency" data-unit=" %"><output></output></label>
       </div>
+      <h2 data-t="TMEP sensors"></h2>
+      <div class="rows" id="sensors" hidden></div>
+      <div class="field">
+        <input type="text" maxlength="2000" autocomplete="off" spellcheck="false" data-save="addSensor" data-t-label="TMEP sensors">
+        <button class="button" data-send="addSensor" data-t="Add"></button>
+      </div>
+      <p class="error" data-error="addSensor" role="alert"></p>
+      <p class="note" data-t="Address of the JSON export of a sensor, starting with https:// or http://"></p>
+      <p class="note" data-t="Shown on the forecast card. The addresses stay in the settings file on this computer."></p>
     </section>
 
     <section role="tabpanel" id="p-quality" aria-labelledby="t-quality" hidden>

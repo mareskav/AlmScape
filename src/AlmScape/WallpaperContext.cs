@@ -27,9 +27,6 @@ internal sealed class WallpaperContext : ApplicationContext
     private Task<CoreWebView2Environment>? _environment;
     private SettingsForm? _settingsForm;
     private bool _locked;
-    private LocationDialog? _locationDialog;
-    private TmepDialog? _tmepDialog;
-    private SourceDialog? _sourceDialog;
     private readonly TmepService _tmep;
     private Action? _balloonClicked;
     private string? _nameAsked;
@@ -55,10 +52,7 @@ internal sealed class WallpaperContext : ApplicationContext
         };
         _menu = new TrayMenu(_settings, _weather, _updates);
         _menu.Changed += SaveChange;
-        _menu.SettingsWanted += () => _ = ShowSettingsAsync();
-        _menu.LocationWanted += AskLocation;
-        _menu.SensorsWanted += AskSensors;
-        _menu.SourceWanted += AskSource;
+        _menu.SettingsWanted += tab => _ = ShowSettingsAsync(tab);
         _menu.ExitWanted += ExitThread;
         _tray = new NotifyIcon { Icon = AppInfo.Icon(SystemInformation.SmallIconSize), ContextMenuStrip = _menu, Visible = true };
         _tray.MouseClick += (_, e) =>
@@ -71,7 +65,7 @@ internal sealed class WallpaperContext : ApplicationContext
         ShowState();
         _ = NamePlaceAsync();
         if (_settings.FirstRun)
-            Tell(T("The menu of this icon has the views and settings. Click here to set your location."), ToolTipIcon.Info, AskLocation);
+            Tell(T("The menu of this icon has the views and settings. Click here to set your location."), ToolTipIcon.Info, () => _ = ShowSettingsAsync("place"));
         TellIfBroken();
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -131,6 +125,7 @@ internal sealed class WallpaperContext : ApplicationContext
             _settings.SetPlace(name ?? "");
             _settings.Save();
             ShowState();
+            _settingsForm?.Push();
         }
         // Without an answer the coordinates stay; the next start asks again.
         catch (Exception error)
@@ -139,70 +134,11 @@ internal sealed class WallpaperContext : ApplicationContext
         }
     }
 
-    private void AskLocation()
-    {
-        if (_locationDialog is not null)
-        {
-            _locationDialog.Activate();
-            return;
-        }
-        var dialog = _locationDialog = new LocationDialog(_settings);
-        dialog.FormClosed += (_, _) => _locationDialog = null;
-        dialog.Accepted += () =>
-        {
-            _settings.Latitude = dialog.Latitude;
-            _settings.Longitude = dialog.Longitude;
-            _settings.FollowLocation = dialog.Follow;
-            _locateAt = default;
-            if (dialog.PlaceName is { } name) _settings.SetPlace(name);
-            _settings.Save();
-            SettingsChanged();
-        };
-        dialog.Show();
-        dialog.Activate();
-    }
-
-    private void AskSensors()
-    {
-        if (_tmepDialog is not null)
-        {
-            _tmepDialog.Activate();
-            return;
-        }
-        var dialog = _tmepDialog = new TmepDialog(_settings.TmepSensors);
-        dialog.FormClosed += (_, _) => _tmepDialog = null;
-        dialog.Accepted += () =>
-        {
-            _settings.TmepSensors = dialog.Addresses;
-            _settings.Save();
-            SettingsChanged();
-        };
-        dialog.Show();
-        dialog.Activate();
-    }
-
-    private void AskSource()
-    {
-        if (_sourceDialog is not null)
-        {
-            _sourceDialog.Activate();
-            return;
-        }
-        var dialog = _sourceDialog = new SourceDialog(_settings);
-        dialog.FormClosed += (_, _) => _sourceDialog = null;
-        dialog.Accepted += () =>
-        {
-            _settings.Save();
-            SettingsChanged();
-        };
-        dialog.Show();
-        dialog.Activate();
-    }
-
-    private async Task ShowSettingsAsync()
+    private async Task ShowSettingsAsync(string? tab = null)
     {
         if (_settingsForm is { } open)
         {
+            open.ShowTab(tab);
             if (open.WindowState == FormWindowState.Minimized) open.WindowState = FormWindowState.Normal;
             open.Activate();
             return;
@@ -210,6 +146,7 @@ internal sealed class WallpaperContext : ApplicationContext
         var form = _settingsForm = new SettingsForm(_settings, _menu, _updates);
         form.FormClosed += (_, _) => _settingsForm = null;
         form.Changed += SaveChange;
+        form.ShowTab(tab);
         form.Show();
         form.Activate();
         try
@@ -442,7 +379,6 @@ internal sealed class WallpaperContext : ApplicationContext
         _timer.Stop();
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
-        _locationDialog?.Close();
         _settingsForm?.Close();
         CloseWindows();
         _power.Dispose();

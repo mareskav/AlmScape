@@ -15,14 +15,9 @@ internal sealed class TrayMenu : ContextMenuStrip
 
     /// <summary>A setting or Paused has changed.</summary>
     public event Action? Changed;
-    public event Action? SettingsWanted;
-    public event Action? LocationWanted;
-    public event Action? SensorsWanted;
-    public event Action? SourceWanted;
+    /// <summary>With the tab to show, or null for whichever is open.</summary>
+    public event Action<string?>? SettingsWanted;
     public event Action? ExitWanted;
-
-    /// <summary>The dialog for a key or an own source, which the settings window has no fields for yet.</summary>
-    public void AskSource() => SourceWanted?.Invoke();
 
     public TrayMenu(Settings settings, WeatherService weather, UpdateService updates)
     {
@@ -40,11 +35,11 @@ internal sealed class TrayMenu : ContextMenuStrip
 
         Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
         if (_updates.Newer is { } newer) Items.Add(Command(T("Download AlmScape {0}…", newer), () => Browse(_updates.Page)));
-        Items.Add(Command("Settings…", () => SettingsWanted?.Invoke()));
+        Items.Add(Command("Settings…", () => SettingsWanted?.Invoke(null)));
         Items.Add(new ToolStripSeparator());
         // What the picture shows.
         Items.Add(ViewMenu());
-        Items.Add(Command(T("Location: {0}…", T(_settings.Place ?? _settings.Coordinates).Replace("&", "&&")), () => LocationWanted?.Invoke()));
+        Items.Add(Command(T("Location: {0}…", T(_settings.Place ?? _settings.Coordinates).Replace("&", "&&")), () => SettingsWanted?.Invoke("place")));
         Items.Add(TimeMenu());
         Items.Add(Choice("Season", Settings.Seasons, _settings.Season, id => _settings.Season = id));
         var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
@@ -56,15 +51,15 @@ internal sealed class TrayMenu : ContextMenuStrip
             // These two need something typed in first.
             if ((id == "openweathermap" && _settings.OpenWeatherMapKey.Length == 0)
                 || (id == "custom" && _settings.CustomAddress.Length == 0))
-                SourceWanted?.Invoke();
+                SettingsWanted?.Invoke("time");
         });
         source.DropDownItems.Add(new ToolStripSeparator());
-        source.DropDownItems.Add(Command("Key and own source…", () => SourceWanted?.Invoke()));
+        source.DropDownItems.Add(Command("Key and own source…", () => SettingsWanted?.Invoke("time")));
         Items.Add(source);
         Items.Add(Choice("Forecast card", Settings.Corners, _settings.ForecastCard, id => _settings.ForecastCard = id));
         Items.Add(Choice("Forecast on the card", Settings.ForecastViews, _settings.ForecastView, id => _settings.ForecastView = id));
         Items.Add(TransparencyMenu());
-        Items.Add(Command("TMEP sensors on the card…", () => SensorsWanted?.Invoke()));
+        Items.Add(Command("TMEP sensors on the card…", () => SettingsWanted?.Invoke("card")));
         Items.Add(new ToolStripSeparator());
         // How it is drawn.
         Items.Add(QualityMenu());
