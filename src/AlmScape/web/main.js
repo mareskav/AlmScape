@@ -5,11 +5,11 @@ import { deerAt, packDeer } from './deer.js';
 import { due } from './pace.js';
 import { seasonAt } from './seasons.js';
 import {
-  ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, sailFragment, sailVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
+  ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, sailFragment, sailVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
-import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed } from './weather.js';
+import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed, swell } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -67,6 +67,8 @@ let textures = [];
 let woods;                // the program that draws the trees
 let herd;                 // and the deer
 let wheels;               // and the sails of windmills
+let beacon;               // and the lamp of a lighthouse
+let swelling = null;      // the swell of the sea, see swell
 const sheets = new Map(); // their sprites by sheet: {layout, textures}, null until they are there
 let standing = null;      // the trees on the screen, see treesOf
 let leaving = null;       // those they take the place of, since a moment
@@ -120,7 +122,7 @@ function use({ program, uniforms }, values) {
 function setUp() {
   scenery = build(vertex, fragment);
   lakes = build(lakeVertex, lakeFragment);
-  starlight = woods = herd = wheels = null;
+  starlight = woods = herd = wheels = beacon = null;
   textures = [];
   sheets.clear();
   standing = leaving = null;
@@ -331,6 +333,8 @@ function draw(now) {
   // Heavy sails take a while to follow the wind.
   spin += (sailSpeed(weather) - spin) * (1 - Math.exp(-since / 4));
   turned += since * spin;
+  // The sea takes minutes to rise and longer to calm down.
+  swelling = paused || swelling === null ? swell(weather) : swelling + (swell(weather) - swelling) * (1 - Math.exp(-since / 90));
   drawnAt = now;
   const above = skyWeather();
   const values = {
@@ -341,9 +345,12 @@ function draw(now) {
     uCloudBase: camera.cloudBase ?? camera.horizon,
     uRooms: camera.rooms?.slice(0, 4) ?? [0, 0, 0, 0],
     uLean: camera.rooms?.slice(4) ?? [0, 0],
-    uFrozen: camera.water ? frozen(iceWeather(), sky.season.winter, camera.lake) : 0,
+    // The open sea does not freeze.
+    uFrozen: camera.water && !camera.sea ? frozen(iceWeather(), sky.season.winter, camera.lake) : 0,
     uShore: camera.water ? camera.horizon : 0,
     uWater: camera.water ?? [0.015, 0.07, 0.085],
+    uSea: camera.sea ? [swelling, camera.sea.shelf, camera.sea.surf] : [0, 1, 0],
+    uShallow: camera.sea?.shallow ?? [0, 0, 0],
     uLake: camera.lake ?? camera.height - 100,
     uHeading: camera.heading,
     uCameraZ: camera.height,
@@ -398,13 +405,23 @@ function draw(now) {
     use(starlight, values);
     gl.bindVertexArray(starArray);
     gl.blendFunc(gl.ONE, gl.ONE);
-    gl.drawArraysInstanced(gl.POINTS, 0, catalogue.byteLength / STAR_BYTES, effects.reflections ? 2 : 1);
+    gl.drawArraysInstanced(gl.POINTS, 0, catalogue.byteLength / STAR_BYTES, effects.reflections && !camera.sea ? 2 : 1);   // no star is mirrored in waves
     gl.bindVertexArray(null);
   }
+  drawLamp(values);
   drawSails(values);
   drawTrees(values, now);
   drawDeer(values, now);
   gl.disable(gl.BLEND);
+}
+
+/** The lamp of the view's lighthouse, from dusk to dawn and in thick weather. */
+function drawLamp(values) {
+  if (!camera.lamp || (sky.sun.altitude > 4 && Math.max(values.uFog, values.uStorm) < 0.3)) return;
+  beacon ??= build(vertex, lampFragment);
+  use(beacon, { ...values, uLamp: camera.lamp });
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 /** The sails of the view's windmills, and then their mirror images in the water. */

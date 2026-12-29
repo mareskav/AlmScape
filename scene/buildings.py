@@ -1,9 +1,9 @@
 """The few buildings that belong to a view; the elevation data knows nothing about them.
 
 A building is a list of parts (role, vertices, faces) in metres around its own foot: x to the right and y away as
-the camera sees it, z up. The role says what it is made of: "dark" wood and roofing, "light" concrete and metal,
+the camera sees it, z up. The role says what it is made of: "dark" wood and roofing, "light" concrete and metal, "white" paint,
 "gold" the trim of a roof, "red" painted wood, "brick", "thatch", "window" glass that is lit at night. "sails" is no body but the hub of a wheel
-and the tip of an arm of it, which the wallpaper draws turning.
+and the tip of an arm of it, which the wallpaper draws turning; "lamp" is the light of a lighthouse, a single point.
 """
 import math
 from random import Random
@@ -394,15 +394,100 @@ def kinderdijk():
     return found
 
 
+def before_camera(x, y, heading):
+    """Metres to the right of the camera and ahead of it."""
+    c, s = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+    return x * c - y * s, x * s + y * c
+
+
+# The coast at Portland Head as the camera sees it: metres ahead and to the right, the land lies left of the line;
+# the rocks before it, to the right, ahead and their radius; and the lighthouse, to the right, ahead and its ground.
+SHORE = ((-200, 30), (0, 14), (22, 5), (40, -7), (58, -13), (76, -24), (90, -18), (100, 4), (108, 24), (122, 38), (140, 40), (160, 30),
+         (190, 8), (240, -14), (330, -34), (480, -90), (700, -130), (1300, -330))
+SKERRIES = ((50, 121, 4.5), (62, 134, 3.0), (47, 104, 2.5), (-4, 66, 2.2), (5, 84, 2.0))
+LIGHTHOUSE = (6.0, 128.0, 13.5)
+
+
+def lighthouse():
+    """The white tower of Portland Head with its black lantern."""
+    def ring(role, low, high, r0, r1, sides=32):
+        return loft(role, [(0, 0, r0, r0, low), (0, 0, r1, r1, high)], sides)
+
+    parts = [loft("white", [(0, 0, r, r, z) for r, z in ((4.2, -2.0), (4.05, 1.0), (3.75, 6.0), (3.4, 12.0), (3.1, 17.0), (3.05, 17.6), (3.5, 18.3), (3.5, 18.6))], 40),
+             ring("dark", 18.6, 18.85, 3.85, 3.85), ring("white", 18.85, 21.0, 2.15, 2.1), ring("dark", 21.0, 21.25, 2.75, 2.75),
+             ring("dark", 21.25, 21.8, 1.65, 1.65, 12), ring("window", 21.8, 23.7, 1.45, 1.45, 12),
+             loft("dark", [(0, 0, r, r, z) for r, z in ((2.0, 23.7), (1.95, 24.0), (1.45, 24.6), (0.75, 25.1), (0.3, 25.4), (0.3, 25.9), (0.05, 26.0), (0.04, 27.8))], 16)]
+    for i in range(12):
+        a = 2 * math.pi * (i + 0.5) / 12
+        x, y = 1.5 * math.cos(a), 1.5 * math.sin(a)
+        parts.append(box("dark", x - 0.05, x + 0.05, y - 0.05, y + 0.05, 21.8, 23.7))
+    # Railings around the galleries.
+    for radius, floor, posts in ((3.75, 18.85, 24), (2.65, 21.25, 18)):
+        at = [(radius * math.cos(2 * math.pi * i / posts), radius * math.sin(2 * math.pi * i / posts)) for i in range(posts + 1)]
+        for a, b in zip(at, at[1:]):
+            parts.append(box("dark", a[0] - 0.04, a[0] + 0.04, a[1] - 0.04, a[1] + 0.04, floor, floor + 1.1))
+            parts += [beam("dark", (*a, floor + up), (*b, floor + up), 0.06, 0.06) for up in (0.55, 1.05)]
+    for z, r in ((5.0, 3.81), (11.0, 3.46), (15.5, 3.2)):
+        parts += [box("dark", -0.45, 0.45, -r - 0.05, -r + 0.5, z, z + 1.3)]
+    return parts + [("lamp", [(0.0, 0.0, 22.75)], [])]
+
+
+def white_house(long, deep, walls, roof, storeys=2, chimneys=0):
+    """A clapboard house under a red roof: windows with dark panes in two rows and in the gable."""
+    parts = [({"light": "white", "dark": "red"}[role], v, f) for role, v, f in house(long, deep, walls, roof, 0)]
+    x, y = long / 2, deep / 2
+    parts += [box("white", -x - 0.35, -x - 0.05, -y - 0.55, y + 0.55, walls - 0.35, walls), box("white", x + 0.05, x + 0.35, -y - 0.55, y + 0.55, walls - 0.35, walls),
+              box("white", -x, x, -y - 0.6, -y - 0.45, walls - 0.3, walls)]
+    many = max(round(long / 2.6), 1)
+    for floor in range(storeys):
+        z = 0.9 + floor * 2.9
+        for i in range(many):
+            at = -x + (i + 0.5) * long / many
+            parts += [box("window", at - 0.5, at + 0.5, -y - 0.06, -y, z, z + 1.6), box("white", at - 0.04, at + 0.04, -y - 0.1, -y, z, z + 1.6),
+                      box("white", at - 0.5, at + 0.5, -y - 0.1, -y, z + 0.76, z + 0.84)]
+        for side in (-1, 1):
+            for at in (-y / 2, y / 2):
+                parts.append(box("window", *sorted((side * x, side * (x + 0.06))), at - 0.5, at + 0.5, z, z + 1.6))
+    for i in range(chimneys):
+        at = (i - (chimneys - 1) / 2) * long * 0.55
+        parts += [box("brick", at - 0.5, at + 0.5, -0.45, 0.45, walls, walls + roof + 1.4), box("dark", at - 0.6, at + 0.6, -0.55, 0.55, walls + roof + 1.4, walls + roof + 1.6)]
+    return parts
+
+
+def portlandhead():
+    """The lighthouse, the keepers' house with the passage to the tower, and the fences along the edge."""
+    side, ahead, level = LIGHTHOUSE
+
+    def stand(aside, deeper, parts, yaw=0.0):
+        u, v = side + aside, ahead + deeper
+        bearing = 25.0 + math.degrees(math.atan2(u, v))
+        return bearing, math.hypot(u, v), yaw + math.degrees(math.atan2(u, v)), parts, level
+
+    found = [stand(0, 0, lighthouse()),
+             stand(-20.5, 5.0, white_house(14.0, 9.5, 6.0, 4.6, 2, 2), -14),
+             stand(-20.0, -2.6, white_house(5.0, 6.5, 5.6, 2.6, 2), 76),
+             stand(-8.3, 2.6, white_house(11.5, 4.2, 2.9, 1.9, 1), -6),
+             stand(-37.0, 14.0, white_house(8.5, 6.0, 3.2, 2.6, 1), 22),
+             stand(9.0, 6.0, [("red" if role == "dark" else "brick" if role == "light" else role, v, f) for role, v, f in house(4.6, 3.8, 2.6, 1.7, 1)], 18)]
+    fence = []
+    for (x0, y0), (x1, y1) in (((-44, -8), (-30, -11)), ((-30, -11), (-14, -11)), ((-14, -11), (-3, -9)), ((-3, -9), (6, -7.5)), ((6, -7.5), (10.5, -3)), ((10.5, -3), (12, 5))):
+        count = round(math.hypot(x1 - x0, y1 - y0) / 2.4)
+        for i in range(count):
+            x, y = x0 + (x1 - x0) * i / count, y0 + (y1 - y0) * i / count
+            fence.append(box("white", x - 0.06, x + 0.06, y - 0.06, y + 0.06, -1.5, 1.1))
+        fence += [beam("white", (x0, y0, up), (x1, y1, up), 0.05, 0.12) for up in (0.45, 0.9)]
+    return found + [stand(0, 0, fence)]
+
+
 # Where a town or a viewpoint keeps the woods away: bearing from the camera, metres, radius and how much of it is paved.
 CLEARINGS = {"fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900, 750.0, 0.75), (196, 3300, 1000.0, 0.75)]}
 # Terraces the DEM is too coarse for: bearing, metres, level above sea and radius of the flat top.
 MOUNDS = {"fuji": [(180, 80, 875.0, 14.0)]}
 
 # Metres the snow line lies higher than in the Alps: Fuji is bare in high summer.
-SNOW_RISE = {"fuji": 1400, "kinderdijk": -700}
+SNOW_RISE = {"fuji": 1400, "kinderdijk": -700, "portlandhead": -1200}
 
 # Islands of the views: where, half the length east to west and north to south, and the height, in metres.
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}
 
-VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk}
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk, "portlandhead": portlandhead}

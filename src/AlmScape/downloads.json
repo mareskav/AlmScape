@@ -197,6 +197,28 @@
       "sha256": "4f80b5ff75d8a8f9c1baf799be1ba97fdc91dbde189922ddc3b43c357f132524"
     }
   ],
+  "portlandhead": [
+    {
+      "file": "portlandhead-data.webp",
+      "size": 170812,
+      "sha256": "4c8c3c6a72a8b703b5058845df7e1fba6dc33e0fb05ce501883200a7914555ca"
+    },
+    {
+      "file": "portlandhead-normal.webp",
+      "size": 364420,
+      "sha256": "ec2e2ad9643b44af9b8033048cfb95957a34e9aa2acf2957e59c1348776cad89"
+    },
+    {
+      "file": "portlandhead-relief.webp",
+      "size": 136782,
+      "sha256": "aa194d4a76dadffacf4d932c51835045e1721022d153d921f1dfa9e0b69e14ec"
+    },
+    {
+      "file": "portlandhead-shadow.webp",
+      "size": 144946,
+      "sha256": "e7c8cb2720485baf6b34d31f2abfcfd353960e6d019a2649a8652d9f25096091"
+    }
+  ],
   "spis": [
     {
       "file": "spis-data.webp",
