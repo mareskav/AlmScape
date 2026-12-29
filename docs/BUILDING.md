@@ -10,10 +10,10 @@ Needs the .NET 10 SDK; the WebView2 Runtime to run.
 dotnet run --project src/AlmScape -c Release
 ```
 
-Tests of the astronomy, weather, season and tree code (Node.js):
+Tests (Node.js):
 
 ```powershell
-node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/stars.test.mjs tests/trees.test.mjs
+node --test (Get-Item tests/*.test.mjs)
 ```
 
 The committed pictures below are enough to build the app. The commands that make them again use Blender
@@ -36,6 +36,15 @@ blender --background --factory-startup --python scene/build.py -- --preview eibs
 
 `--preview` writes a small lit picture to `scene/out/`; without it the real layers go to
 `src/AlmScape/web/`. Without a view name all of them are rendered.
+
+## The pictures of the views
+
+The settings window shows each view as a small picture, `web/<view>-preview.webp`, drawn by the wallpaper page
+itself in Microsoft Edge without a window. Run it after a change of the scenery; the results are committed.
+
+```powershell
+node scene/previews.mjs
+```
 
 ## The snow
 
