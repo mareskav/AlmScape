@@ -652,7 +652,7 @@ def portlandhead():
         found.append(stand(0, 0, [("shrub", [(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + random.gauss(0, 0.3), high * random.uniform(0.6, 1.2)) for u in at], [])]))
     fence = []
     # It follows the ground, so it stays well back from the edge or it would run down the rock.
-    for (x0, y0), (x1, y1) in (((-44, -6), (-30, -7)), ((-30, -7), (-14, -7)), ((-14, -7), (-3, -7)), ((-3, -7), (4, -6))):
+    for (x0, y0), (x1, y1) in (((-44, -6), (-30, -7)), ((-30, -7), (-18, -7)), ((-18, -7), (-10, -6.5))):
         count = round(math.hypot(x1 - x0, y1 - y0) / 2.4)
         posts = [(x0 + (x1 - x0) * i / count, y0 + (y1 - y0) * i / count) for i in range(count + 1)]
         for (x, y), after in zip(posts, posts[1:]):

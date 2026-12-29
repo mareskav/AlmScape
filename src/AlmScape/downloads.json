@@ -24,45 +24,55 @@
   "bled": [
     {
       "file": "bled-data.webp",
-      "size": 901184,
-      "sha256": "6861dff5023a090b5d86ecb8d79d2ad1f0ba68f91aa5a6a452e649a6495ae546"
+      "size": 904844,
+      "sha256": "9a4e270b34b077daab82b3e14752f6dd2ae742b3560a9679c2f6e24a5bc2e872"
     },
     {
       "file": "bled-normal.webp",
-      "size": 326322,
-      "sha256": "cbe81bb538c3e5fa7bf3cbf4c54923e134b832faf717a95950900294804d0275"
+      "size": 327476,
+      "sha256": "27fd6dc8243f66635c38c75696f19a30a8f97d91454d2ecf963da4e74fd003fa"
+    },
+    {
+      "file": "bled-paint.webp",
+      "size": 24426,
+      "sha256": "6e7326597f3ecdd616c7705bac5ff93511108d0a7f4dcff6527912a1385ca538"
     },
     {
       "file": "bled-relief.webp",
-      "size": 318754,
-      "sha256": "a4dc456519e519584817027b4f22b803afd85e66ce6c8730726cb795f5eb7b5f"
+      "size": 321116,
+      "sha256": "f7dcedb787e110bd4a657dc789216221b6d8aaaa169d2bd7c9d0d93d65e27ba4"
     },
     {
       "file": "bled-shadow.webp",
-      "size": 437358,
-      "sha256": "fa1cb05d962a1486821262cfdd6bff649b86c21a910b4deea7eec866428c75f5"
+      "size": 436884,
+      "sha256": "5112f776ac3aa258b4d4a821135211d4e280554d1bb07760a694bf6d5e40e387"
     }
   ],
   "fuji": [
     {
       "file": "fuji-data.webp",
-      "size": 915634,
-      "sha256": "531c2c49cf6dea6e30b295d8df8b15b81937a35e2bf73941e094624725f63424"
+      "size": 950076,
+      "sha256": "b1e84ce07f935739e8c1349cda79f779c5d8dfa3c9ee32114d115882c38666b7"
     },
     {
       "file": "fuji-normal.webp",
-      "size": 392920,
-      "sha256": "fe95d587b78cedc6a8021017f12347f74bb887d1445da643253de3e0ff8f1cab"
+      "size": 442038,
+      "sha256": "d64a761f1b959fb1cae49157a64887fbf6feb6d69ae384c9168286ae78e9f394"
+    },
+    {
+      "file": "fuji-paint.webp",
+      "size": 250044,
+      "sha256": "55afb0a764bc829752cfbec584efc0c8d8ba23761d45bf865b033e6d662bf279"
     },
     {
       "file": "fuji-relief.webp",
-      "size": 404888,
-      "sha256": "a2bddac8e1f0844762ad0bdc69cd8688d3302ed8bbd4749ac8907aaf364953af"
+      "size": 479216,
+      "sha256": "fb1f8e249e459f14e7a4633ccc064528a8570c67ea1d4239b9d82d6949e79b62"
     },
     {
       "file": "fuji-shadow.webp",
-      "size": 403326,
-      "sha256": "2de3584decc3e34b68f2dde0622ff86710aa0ff1d88bb849fce2c82d17699f08"
+      "size": 447204,
+      "sha256": "fe0067d957259e49db0c9530a15afc6ca57d43d5ea5638012e16495165a23292"
     }
   ],
   "hallstatt": [
@@ -134,23 +144,28 @@
   "kinderdijk": [
     {
       "file": "kinderdijk-data.webp",
-      "size": 438398,
-      "sha256": "660e15e4f4a6a58d001c00c91adf695e4e021fd38c0d2391e4fa0e77982687b5"
+      "size": 437734,
+      "sha256": "4e264bcb6d4cbafb8cbd7cedbe52c883f39f021bc7d66de188ebe562af21942b"
     },
     {
       "file": "kinderdijk-normal.webp",
-      "size": 221176,
-      "sha256": "9e3bf319628eee64c3295ae6c6cf97a36851a398b3ec1f929428bdbf55e6b202"
+      "size": 227710,
+      "sha256": "bab62fcd27c08327eeb4327eb55552ebbdbed79a1b899039d14b031900b9f1d3"
+    },
+    {
+      "file": "kinderdijk-paint.webp",
+      "size": 33210,
+      "sha256": "079a45eec2a9d33509ac0c551e861eab5c151659d0463d27b7e2d21aad338958"
     },
     {
       "file": "kinderdijk-relief.webp",
-      "size": 185322,
-      "sha256": "66d7a28eb4c6f4743741a07627ba3507c98f8c0989ceaa212ec2e9e9821ebcec"
+      "size": 184834,
+      "sha256": "b52dc7b9e5f1bb93f118de023c7e54bf99fbff36bff902197fa0c51f212bde4e"
     },
     {
       "file": "kinderdijk-shadow.webp",
-      "size": 292310,
-      "sha256": "743bbcf7ea4a4e4eb6d884f7d160b881cfb6ab2b0b0de1f09e465a8513037851"
+      "size": 293942,
+      "sha256": "36f940f312957c16003884b3410c2f21ab6a55ff337f0b962b7222252cbf5f04"
     }
   ],
   "matterhorn": [
@@ -178,23 +193,28 @@
   "milesovka": [
     {
       "file": "milesovka-data.webp",
-      "size": 625798,
-      "sha256": "230d618e4ba8e0c1b02249b04a2a76da953057bc3195c74b9890df3b278a2274"
+      "size": 624404,
+      "sha256": "57a7f0cd31730aaa35ff6b8113f261fcc23c3283084999ded08acf1f82f9f114"
     },
     {
       "file": "milesovka-normal.webp",
-      "size": 430060,
-      "sha256": "39f71ba4133094d36736b2db1559962784f8e6ff299b33571efc2a8563886061"
+      "size": 419366,
+      "sha256": "e54452eabd6def7662f419c8a657d8feb112606bda6c6c1b578a72a9da99ccec"
+    },
+    {
+      "file": "milesovka-paint.webp",
+      "size": 14572,
+      "sha256": "fa1786b797e409d82c05bceb5343bf19cac671c1cdc25ac0aa262712fc1cd309"
     },
     {
       "file": "milesovka-relief.webp",
-      "size": 463284,
-      "sha256": "c3e3b620d5097ab096793175141ac949cc21ae32b72abc2c82ce8dd8da158397"
+      "size": 463760,
+      "sha256": "603c592ea131edabeda03ad1579f5458d61d8bc491aaee783cc2ad4d79d561d0"
     },
     {
       "file": "milesovka-shadow.webp",
-      "size": 420966,
-      "sha256": "552ebf69849d83c5146095ae7c2dfe4269617ecaf6ac795f664d2c45f307e650"
+      "size": 421882,
+      "sha256": "00c718b6ae273449364a331a900ff5fabcb8ff22307dddca06d23ce7d8a78aad"
     }
   ],
   "montblanc": [
@@ -244,67 +264,82 @@
   "portlandhead": [
     {
       "file": "portlandhead-data.webp",
-      "size": 170812,
-      "sha256": "4c8c3c6a72a8b703b5058845df7e1fba6dc33e0fb05ce501883200a7914555ca"
+      "size": 157280,
+      "sha256": "d13db6de3f8bdb4ac2f4569d7c59a3442051a0be3b8849e281826e354dc84205"
     },
     {
       "file": "portlandhead-normal.webp",
-      "size": 364420,
-      "sha256": "ec2e2ad9643b44af9b8033048cfb95957a34e9aa2acf2957e59c1348776cad89"
+      "size": 365300,
+      "sha256": "856034645e1369a94aa484e96fb2a7c24ffdef4621ba854e92a8e042b176ac37"
+    },
+    {
+      "file": "portlandhead-paint.webp",
+      "size": 49810,
+      "sha256": "670edb32358214f8854763cf2b5e0a1691589fb1f5d63ef05b38b272b95c2646"
     },
     {
       "file": "portlandhead-relief.webp",
-      "size": 136782,
-      "sha256": "aa194d4a76dadffacf4d932c51835045e1721022d153d921f1dfa9e0b69e14ec"
+      "size": 139642,
+      "sha256": "c67469d7639a8f246c700b439363dd728b9371f9ff63f4ca59c31fc34a99a7c1"
     },
     {
       "file": "portlandhead-shadow.webp",
-      "size": 144946,
-      "sha256": "e7c8cb2720485baf6b34d31f2abfcfd353960e6d019a2649a8652d9f25096091"
+      "size": 142800,
+      "sha256": "d95bdc26017dd8446a6f121d5e0fdc7e062ff85f440e3954c586b069815260c7"
     }
   ],
   "spis": [
     {
       "file": "spis-data.webp",
-      "size": 261828,
-      "sha256": "b756393bd283222695c0ce3158aac8b3a62bddfac9af1988f08fc229ddfdfe78"
+      "size": 289376,
+      "sha256": "001ee0100990cda6e20482c136da300c113d2b7c9424b6c506e9113ecb1f476b"
     },
     {
       "file": "spis-normal.webp",
-      "size": 250798,
-      "sha256": "c56b8ab202ca724cd3d8ca2c08290213f86b2a90246245ee92002cca07d3c156"
+      "size": 263152,
+      "sha256": "85ea0b30c29c5d7c36016a7f9a437ce2dd2233f4e4d8f9a4a70ea5825d6ab403"
+    },
+    {
+      "file": "spis-paint.webp",
+      "size": 82018,
+      "sha256": "a3138198dabfc2fd21eebac0e286cfbac78855cd7ff2e9b6ec9e856d2b8018a1"
     },
     {
       "file": "spis-relief.webp",
-      "size": 180462,
-      "sha256": "d2bf06dac27c326e0100a9b97e3cac858c17275f193ef12b4057d88f226007cc"
+      "size": 196670,
+      "sha256": "24f22d6c0f1f4e373b46165aaf8a939d90fdafdd0fe30984075949663fa78365"
     },
     {
       "file": "spis-shadow.webp",
-      "size": 286226,
-      "sha256": "8ae5ab9b16b8afae3850596058c231fc83cd6a60f9f788fb20d8d30b4fc171ff"
+      "size": 314658,
+      "sha256": "dfb0319dc54814be95b383d6192a8c0718ea69dd3d421ada7723eb61ab39607a"
     }
   ],
   "strbskepleso": [
     {
       "file": "strbskepleso-data.webp",
-      "size": 757454,
-      "sha256": "f2d601499dcecb28edf5d3b920708dc1620e4549647363c2cd298aa50b94f59d"
+      "size": 783974,
+      "sha256": "e4b1ed593683243347ac97634643739d00c279b22ddd7c068635a1bb352cbbf9"
     },
     {
       "file": "strbskepleso-normal.webp",
-      "size": 315216,
-      "sha256": "cf198654b0e4eb4ec89725241d4234650182ee697ff728a2f1159ed837006813"
+      "size": 320100,
+      "sha256": "587ac4eabbeb561a7645945819eb2659c5e8f0b475db227318ce51eebbb0b622"
+    },
+    {
+      "file": "strbskepleso-paint.webp",
+      "size": 31074,
+      "sha256": "d1e914500450ebbe8369203c512b5c27eca25d7e7ab17d00c8434b7779c66fca"
     },
     {
       "file": "strbskepleso-relief.webp",
-      "size": 262356,
-      "sha256": "f7b82d16d9ad6af6ff62e881e7920101858ffc792cf6385ff2eb620dc96d8376"
+      "size": 264238,
+      "sha256": "d5054ece565745c6be16289bab3874562f3e7227f74705a5e2aa08c87c0f256f"
     },
     {
       "file": "strbskepleso-shadow.webp",
-      "size": 415474,
-      "sha256": "9a24a704e1213171106e681779faeb0f281c6ba256a94b0f914771e099da41a1"
+      "size": 419568,
+      "sha256": "58c75ef03f3fad0a845556d175d79dbc8531cd6f9a1bd6b01fa36267cf2cda45"
     }
   ],
   "watzmann": [
