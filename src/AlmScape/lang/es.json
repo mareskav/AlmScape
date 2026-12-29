@@ -123,5 +123,11 @@
   "Once a day on GitHub. Nothing is downloaded by itself.": "Una vez al día en GitHub. No se descarga nada por sí solo.",
   "Files": "Archivos",
   "Changes saved in the file show here within a few seconds.": "Los cambios guardados en el archivo aparecen aquí en unos segundos.",
-  "The settings window could not be opened.": "No se pudo abrir la ventana de configuración."
+  "The settings window could not be opened.": "No se pudo abrir la ventana de configuración.",
+  "Time and weather": "Hora y tiempo",
+  "Quality and effects": "Calidad y efectos",
+  "Custom": "Personalizada",
+  "Frame rate": "Fotogramas por segundo",
+  "Resolution": "Resolución",
+  "Stop the picture when windows cover this much of the screen": "Detener la imagen cuando las ventanas cubran esta parte de la pantalla"
 }

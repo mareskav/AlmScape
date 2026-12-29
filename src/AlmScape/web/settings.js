@@ -59,6 +59,28 @@ function showViews() {
   check($('views'), chosenMonitor ? monitors.find(m => m.id === chosenMonitor).view : state.view);
 }
 
+/** The slider's own number beside it, in its unit. */
+const said = slider => { slider.nextElementSibling.value = `${slider.value}${slider.dataset.unit}`; };
+
+let dragged; // the slider being dragged, which the program's state must not move
+
+function showGroups() {
+  for (const box of document.querySelectorAll('[data-group]')) {
+    const key = box.dataset.group;
+    let items = state.lists[key];
+    // A clock time is chosen by its own button, which shows the field for it.
+    const clock = key === 'timeOfDay' && /^\d/.test(state.timeOfDay);
+    if (key === 'timeOfDay') items = [...items, { id: 'clock', name: t('Clock time') }];
+    choices(box, items, ({ id, name }) => choice('chip', key, id, name, value => {
+      set(key, value === 'clock' ? $('clock').value || '12:00' : value);
+    }));
+    check(box, clock ? 'clock' : state[key]);
+  }
+  const clock = /^\d/.test(state.timeOfDay);
+  $('clock').hidden = !clock;
+  if (clock && document.activeElement !== $('clock')) $('clock').value = state.timeOfDay.padStart(5, '0');
+}
+
 function show() {
   document.documentElement.lang = state.language;
   for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
@@ -68,9 +90,22 @@ function show() {
   $('version').textContent = `AlmScape ${state.version}`;
   showViews();
 
-  choices($('language'), state.languages, ({ id, name }) => new Option(name, id));
-  $('language').value = state.languageChoice;
-  for (const box of document.querySelectorAll('input[data-set]')) box.checked = state[box.dataset.set];
+  showGroups();
+  const lists = { ...state.lists, language: state.languages };
+  const chosen = { provider: state.provider, language: state.languageChoice };
+  for (const select of document.querySelectorAll('select')) {
+    choices(select, lists[select.dataset.list], ({ id, name }) => new Option(name, id));
+    select.value = chosen[select.dataset.list];
+  }
+  for (const box of document.querySelectorAll('input[type="checkbox"]')) box.checked = state[box.dataset.set];
+  for (const slider of document.querySelectorAll('input[type="range"]')) {
+    if (slider === dragged) continue;
+    slider.value = state[slider.dataset.set];
+    said(slider);
+  }
+  for (const row of document.querySelectorAll('[data-custom]')) row.hidden = state.quality !== 'custom';
+  $('battery').hidden = !state.loweredOnBattery;
+  $('source').hidden = !['openweathermap', 'custom'].includes(state.provider);
   $('update').hidden = !state.newer;
   if (state.newer) $('update').firstElementChild.textContent = t('Download AlmScape {0}…').replace('{0}', state.newer);
 }
@@ -106,8 +141,15 @@ addEventListener('keydown', event => {
 
 $('continue').onclick = () => set('paused', false);
 for (const control of document.querySelectorAll('[data-set]')) {
-  control.onchange = () => set(control.dataset.set, control.type === 'checkbox' ? control.checked : control.value);
+  // A slider says its number while it moves and is saved when it is let go.
+  if (control.type === 'range') control.oninput = () => { dragged = control; said(control); };
+  control.onchange = () => {
+    dragged = undefined;
+    const value = { checkbox: control.checked, range: Number(control.value) }[control.type];
+    set(control.dataset.set, value ?? control.value);
+  };
 }
+$('clock').onchange = () => { if ($('clock').value) set('timeOfDay', $('clock').value); };
 for (const button of document.querySelectorAll('[data-open]')) {
   button.onclick = () => host.postMessage({ type: 'open', what: button.dataset.open });
 }

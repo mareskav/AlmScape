@@ -21,6 +21,9 @@ internal sealed class TrayMenu : ContextMenuStrip
     public event Action? SourceWanted;
     public event Action? ExitWanted;
 
+    /// <summary>The dialog for a key or an own source, which the settings window has no fields for yet.</summary>
+    public void AskSource() => SourceWanted?.Invoke();
+
     public TrayMenu(Settings settings, WeatherService weather, UpdateService updates)
     {
         (_settings, _weather, _updates) = (settings, weather, updates);

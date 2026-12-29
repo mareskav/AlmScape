@@ -17,6 +17,9 @@
   <nav>
     <div role="tablist" aria-orientation="vertical" data-t-label="Settings">
       <button role="tab" id="t-view" aria-controls="p-view" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 6l5 9 3-4 5 8z"/></svg><span data-t="View"></span></button>
+      <button role="tab" id="t-time" aria-controls="p-time" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="4"/><path d="M9 2v1M2 9h1M4 4l1 1M14 4l-1 1M9 20h9a3 3 0 0 0 0-6 5 5 0 0 0-9 1 3 3 0 0 0 0 5z"/></svg><span data-t="Time and weather"></span></button>
+      <button role="tab" id="t-card" aria-controls="p-card" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="13" y="7" width="6" height="6"/></svg><span data-t="Forecast card"></span></button>
+      <button role="tab" id="t-quality" aria-controls="p-quality" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg><span data-t="Quality and effects"></span></button>
       <button role="tab" id="t-app" aria-controls="p-app" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span data-t="Program"></span></button>
     </div>
     <div id="version"></div>
@@ -30,11 +33,58 @@
       <p class="note" data-t="The pictures show spring on a sunny day. The wallpaper itself follows the time and weather."></p>
     </section>
 
+    <section role="tabpanel" id="p-time" aria-labelledby="t-time" hidden>
+      <h1 data-t="Time and weather"></h1>
+      <h2 data-t="Time of day"></h2>
+      <div class="chips" role="radiogroup" data-group="timeOfDay" data-t-label="Time of day"></div>
+      <input type="time" id="clock" data-t-label="Clock time" hidden>
+      <h2 data-t="Season"></h2>
+      <div class="chips" role="radiogroup" data-group="season" data-t-label="Season"></div>
+      <h2 data-t="Weather"></h2>
+      <div class="chips" role="radiogroup" data-group="weather" data-t-label="Weather"></div>
+      <div class="rows apart">
+        <label class="row"><span data-t="Weather source"></span><select data-list="provider" data-set="provider"></select></label>
+        <div class="row" id="source"><span></span><button class="button" data-open="source" data-t="Key and own source…"></button></div>
+        <label class="row"><span data-t="Sun and Moon on every view"></span><input class="switch" type="checkbox" role="switch" data-set="sunAndMoon"></label>
+      </div>
+    </section>
+
+    <section role="tabpanel" id="p-card" aria-labelledby="t-card" hidden>
+      <h1 data-t="Forecast card"></h1>
+      <div class="screen" role="radiogroup" data-group="forecastCard" data-t-label="Forecast card"></div>
+      <h2 data-t="Forecast on the card"></h2>
+      <div class="chips" role="radiogroup" data-group="forecastView" data-t-label="Forecast on the card"></div>
+      <div class="rows apart">
+        <label class="row"><span data-t="Card transparency"></span><input type="range" min="0" max="100" step="5" data-set="cardTransparency" data-unit=" %"><output></output></label>
+      </div>
+    </section>
+
+    <section role="tabpanel" id="p-quality" aria-labelledby="t-quality" hidden>
+      <h1 data-t="Quality and effects"></h1>
+      <div class="chips" role="radiogroup" data-group="quality" data-t-label="Quality"></div>
+      <p class="note" id="battery" data-t="Quality: Low (on battery)"></p>
+      <div class="rows apart">
+        <label class="row" data-custom><span data-t="Frame rate"></span><input type="range" min="1" max="60" step="1" data-set="fps" data-unit=" fps"><output></output></label>
+        <label class="row" data-custom><span data-t="Resolution"></span><input type="range" min="25" max="100" step="5" data-set="renderScale" data-unit=" %"><output></output></label>
+        <label class="row"><span data-t="Low while on battery"></span><input class="switch" type="checkbox" role="switch" data-set="lowerOnBattery"></label>
+        <label class="row"><span data-t="Stop the picture when windows cover this much of the screen"></span><input type="range" min="5" max="100" step="5" data-set="pauseWhenCovered" data-unit=" %"><output></output></label>
+      </div>
+      <h2 data-t="Effects"></h2>
+      <div class="rows">
+        <label class="row"><span data-t="Water reflections"></span><input class="switch" type="checkbox" role="switch" data-set="reflections"></label>
+        <label class="row"><span data-t="Rain and snow"></span><input class="switch" type="checkbox" role="switch" data-set="precipitation"></label>
+        <label class="row"><span data-t="Mist"></span><input class="switch" type="checkbox" role="switch" data-set="mist"></label>
+        <label class="row"><span data-t="Lightning"></span><input class="switch" type="checkbox" role="switch" data-set="lightning"></label>
+        <label class="row"><span data-t="Birds"></span><input class="switch" type="checkbox" role="switch" data-set="birds"></label>
+        <label class="row"><span data-t="Moving trees"></span><input class="switch" type="checkbox" role="switch" data-set="movingTrees"></label>
+      </div>
+    </section>
+
     <section role="tabpanel" id="p-app" aria-labelledby="t-app" hidden>
       <h1 data-t="Program"></h1>
       <div class="rows">
         <label class="row"><span data-t="Start with Windows"></span><input class="switch" type="checkbox" role="switch" data-set="autostart"></label>
-        <label class="row"><span data-t="Language"></span><select id="language" data-set="language"></select></label>
+        <label class="row"><span data-t="Language"></span><select data-list="language" data-set="language"></select></label>
         <label class="row"><span><span data-t="Check for updates"></span><small data-t="Once a day on GitHub. Nothing is downloaded by itself."></small></span><input class="switch" type="checkbox" role="switch" data-set="checkForUpdates"></label>
       </div>
       <p id="update" hidden><button class="button main" data-open="download"></button></p>
