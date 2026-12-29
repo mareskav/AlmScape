@@ -42,6 +42,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
         if (_settings.Weather == "live") if (!_weather.HasReport) weather.Text = T("Weather: Live (no report yet)");
         Items.Add(weather);
+        Items.Add(QualityMenu());
         Items.Add(Toggle("Pause", Paused, on => Paused = on));
         Items.Add(new ToolStripSeparator());
         Items.Add(Command("Exit", () => ExitWanted?.Invoke()));
@@ -117,6 +118,15 @@ internal sealed class TrayMenu : ContextMenuStrip
         }
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(clock);
+        return menu;
+    }
+
+    private ToolStripMenuItem QualityMenu()
+    {
+        var menu = Choice("Quality", Quality.Levels, _settings.Quality, id => _settings.Quality = id);
+        if (_settings.LowerOnBattery && Quality.OnBattery) menu.Text = T("Quality: Low (on battery)");
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add(Toggle("Low while on battery", _settings.LowerOnBattery, on => _settings.LowerOnBattery = on));
         return menu;
     }
 

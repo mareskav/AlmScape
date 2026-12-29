@@ -53,7 +53,7 @@ on undocumented Explorer behaviour, so a Windows update may break it.
 - **A view of its own for each monitor.**
 
 **Settings…** in the menu of the tray icon opens a window with everything, and pictures of the views. The menu
-itself keeps what you may change on a whim: view, time of day, weather and pause. Changes apply at once.
+itself keeps what you may change on a whim: view, time of day, weather, quality and pause. Changes apply at once.
 
 The app and the installer speak **English, Czech, German, French, Polish and Spanish**, following the language of Windows;
 the **Program** tab of the settings window chooses one.
