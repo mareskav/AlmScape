@@ -1,9 +1,10 @@
 import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition } from './astro.js';
 import { showCard } from './card.js';
 import { arcAt, momentAt } from './daytime.js';
+import { deerAt, packDeer } from './deer.js';
 import { seasonAt } from './seasons.js';
 import {
-  ACROSS, fragment, HIGH, lakeFragment, lakeVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
+  ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
@@ -14,7 +15,7 @@ const number = (name, fallback) => {
   const value = Number.parseFloat(query.get(name));
   return Number.isFinite(value) ? value : fallback;
 };
-// Sent by the host; in a browser ?fps=, ?scale= and ?off=reflections,precipitation,mist,lightning,birds,sway.
+// Sent by the host; in a browser ?fps=, ?scale= and ?off=reflections,precipitation,mist,lightning,birds,deer,sway.
 let frameInterval;
 let renderScale;
 let effects;
@@ -22,7 +23,7 @@ let everyView;   // the Sun by day and the Moon by night on every view, wherever
 function setOptions(options) {
   frameInterval = 1000 / Math.min(Math.max(options.fps, 1), 60);
   renderScale = Math.min(Math.max(options.scale, 0.25), 1);
-  effects = Object.fromEntries(['reflections', 'precipitation', 'mist', 'lightning', 'birds', 'sway']
+  effects = Object.fromEntries(['reflections', 'precipitation', 'mist', 'lightning', 'birds', 'deer', 'sway']
     .map(name => [name, options[name] === false ? 0 : 1]));
   everyView = options.everyView === true;
 }
@@ -34,6 +35,8 @@ setOptions({
 });
 // For trying out other moments in a browser: ?time=2026-06-21T20:00:00Z
 const fixedTime = query.has('time') ? new Date(query.get('time')) : null;
+// ?deer=20 shows the deer that many seconds into a visit.
+const visit = number('deer', null);
 // Which view, place, season and time of day: {view, latitude, longitude, season, daytime}. Sent by the host.
 // The pictures and camera data of the views are made by scene/build.py, the season is "auto" or a name from
 // seasons.js, the time "auto", a name from daytime.js or HH:MM.
@@ -60,6 +63,7 @@ let camera;
 let pictures;
 let textures = [];
 let woods;                // the program that draws the trees
+let herd;                 // and the deer
 const sheets = new Map(); // their sprites by sheet: {layout, textures}, null until they are there
 let standing = null;      // the trees on the screen, see treesOf
 let leaving = null;       // those they take the place of, since a moment
@@ -111,7 +115,7 @@ function use({ program, uniforms }, values) {
 function setUp() {
   scenery = build(vertex, fragment);
   lakes = build(lakeVertex, lakeFragment);
-  starlight = woods = null;
+  starlight = woods = herd = null;
   textures = [];
   sheets.clear();
   standing = leaving = null;
@@ -359,6 +363,7 @@ function draw(now) {
     gl.bindVertexArray(null);
   }
   drawTrees(values, now);
+  drawDeer(values, now);
   gl.disable(gl.BLEND);
 }
 
@@ -379,6 +384,36 @@ function drawTrees(values, now) {
   }
   if (leaving) drawStand(leaving, values, 2 - 2 * change);
   if (standing) drawStand(standing, values, 2 * change);
+}
+
+/** In front of the trees: they come nearer than any of them. */
+function drawDeer(values, now) {
+  if (!effects.deer) return;
+  const [width, height] = values.uSize;
+  const animals = deerAt((performance.timeOrigin + now) / 1000, scene.view, {
+    sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm, spring: sky.season.spring,
+  }, width / height, visit);
+  if (!animals.length) return;
+  herd ??= build(deerVertex, deerFragment);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  for (const animal of animals) {
+    const { left, foot, size, facing } = animal;
+    const { ends, looks, count } = packDeer(animal);
+    const [from, below, wide, tall] = DEER_BOX;
+    use(herd, {
+      ...values,
+      uBox: [(left + facing * from * size) * height / width, foot + below * size, facing * wide * size * height / width, tall * size],
+      uParts: count,
+      uMuzzle: animal.muzzle,
+      uEye: animal.eye,
+      uRump: animal.rump,
+      uPixel: 1 / (size * height),
+      uFacing: facing,
+    });
+    gl.uniform4fv(herd.uniforms['uEnds[0]'], ends);
+    gl.uniform4fv(herd.uniforms['uLooks[0]'], looks);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
 }
 
 function drawStand(trees, values, shown) {

@@ -119,6 +119,13 @@
       <p class="error" data-error="addSensor" role="alert"></p>
       <p class="note" data-t="Address of the JSON export of a sensor, starting with https:// or http://"></p>
       <p class="note" data-t="Shown on the forecast card. The addresses stay in the settings file on this computer."></p>
+      <h2 data-t="Shown of each sensor"></h2>
+      <div class="rows">
+        <label class="row"><span data-t="Temperature"></span><input class="switch" type="checkbox" role="switch" data-set="sensorTemperature"></label>
+        <label class="row"><span data-t="Humidity"></span><input class="switch" type="checkbox" role="switch" data-set="sensorHumidity"></label>
+        <label class="row"><span data-t="Pressure"></span><input class="switch" type="checkbox" role="switch" data-set="sensorPressure"></label>
+        <label class="row"><span data-t="CO₂"></span><input class="switch" type="checkbox" role="switch" data-set="sensorCo2"></label>
+      </div>
     </section>
 
     <section role="tabpanel" id="p-quality" aria-labelledby="t-quality" hidden>
@@ -138,6 +145,7 @@
         <label class="row"><span data-t="Mist"></span><input class="switch" type="checkbox" role="switch" data-set="mist"></label>
         <label class="row"><span data-t="Lightning"></span><input class="switch" type="checkbox" role="switch" data-set="lightning"></label>
         <label class="row"><span data-t="Birds"></span><input class="switch" type="checkbox" role="switch" data-set="birds"></label>
+        <label class="row"><span data-t="Deer"></span><input class="switch" type="checkbox" role="switch" data-set="deer"></label>
         <label class="row"><span data-t="Moving trees"></span><input class="switch" type="checkbox" role="switch" data-set="movingTrees"></label>
       </div>
     </section>

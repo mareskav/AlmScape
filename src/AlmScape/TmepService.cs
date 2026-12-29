@@ -51,7 +51,7 @@ internal sealed class TmepService(Settings settings)
         // The address can hold a key, so the log names the sensor by its number only.
         try
         {
-            var answer = JsonNode.Parse(await Http.GetStringAsync(address)) as JsonObject;
+            var answer = JsonNode.Parse(await Http.GetStringAsync(Extended(address))) as JsonObject;
             if (answer?["teplota"] is null) throw new JsonException("no temperature");
             var reading = new JsonObject();
             foreach (var key in Kept)
@@ -65,6 +65,12 @@ internal sealed class TmepService(Settings settings)
             Log.Write($"tmep sensor {number}: {why}");
         }
     }
+
+    // The export of tmep.cz leaves out pressure, which is also where CO2 comes, unless asked for more.
+    private static string Extended(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Host == "tmep.cz"
+            && uri.AbsolutePath == "/vystup-json.php" && !uri.Query.Contains("extended=")
+            ? address + "&extended=1" : address;
 
     private static HttpClient CreateClient()
     {

@@ -47,7 +47,8 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   source that answers like Open-Meteo. Only Open-Meteo and a source of your own report lying snow.
 - **Seasons** follow the date (reversed south of the equator): snow line, meadows, larches. Snow lying at your
   location covers the landscape.
-- **Movement:** birds on dry days, trees swaying with the wind.
+- **Movement:** birds on dry days, trees swaying with the wind, and now and then red deer grazing in front of the
+  Eibsee, Watzmann, Hallstatt and Oeschinensee views, mostly around sunrise and sunset.
 - **Light on the PC:** quality levels, switches for single effects, lower quality on battery, and no rendering
   while windows cover the desktop, the session is locked or the display is off.
 - **A view of its own for each monitor.**
@@ -94,7 +95,7 @@ hand switches it off.
 | `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |
 | `LowerOnBattery` | use `low` while running on battery | `true` |
 | `Fps`, `RenderScale` | frame rate limit (1–60) and render resolution (0.25–1) with `custom` | 24, 0.75 |
-| `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `MovingTrees` | effects | `true` |
+| `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `Deer`, `MovingTrees` | effects | `true` |
 | `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every view, wherever they really are | `false` |
 | `MonitorViews` | views by monitor device name where they differ from `View` | `{}` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |

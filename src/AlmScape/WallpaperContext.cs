@@ -299,6 +299,13 @@ internal sealed class WallpaperContext : ApplicationContext
             },
             ["forecast"] = forecast,
             ["sensors"] = _tmep.Readings,
+            ["shows"] = new JsonObject
+            {
+                ["temperature"] = _settings.SensorTemperature,
+                ["humidity"] = _settings.SensorHumidity,
+                ["pressure"] = _settings.SensorPressure,
+                ["co2"] = _settings.SensorCo2,
+            },
         }.ToJsonString();
     }
 
