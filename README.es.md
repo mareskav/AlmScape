@@ -4,7 +4,7 @@
 
 Un fondo de pantalla animado para Windows: los Alpes, el Alto Tatra y los montes de Bohemia detrás de los iconos, con la hora, el tiempo y la estación del momento.
 
-![El Zugspitze sobre el Eibsee una tarde de verano](docs/images/hero.jpg)
+![AlmScape: Zugspitze, Milešovka, Štrbské pleso, Matterhorn](docs/images/demo.webp)
 
 ## Instalación
 

@@ -4,7 +4,7 @@
 
 A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills behind your desktop icons, with the time, weather and season of the moment.
 
-![The Zugspitze above the Eibsee on a summer afternoon](docs/images/hero.jpg)
+![AlmScape: Zugspitze, Milešovka, Štrbské pleso, Matterhorn](docs/images/demo.webp)
 
 | | |
 |---|---|

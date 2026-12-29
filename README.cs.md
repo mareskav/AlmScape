@@ -4,7 +4,7 @@
 
 Živá tapeta pro Windows: Alpy, Vysoké Tatry a České středohoří za ikonami na ploše, s denní dobou, počasím a ročním obdobím, jaké právě jsou.
 
-![Zugspitze nad jezerem Eibsee za letního odpoledne](docs/images/hero.jpg)
+![AlmScape: Zugspitze, Milešovka, Štrbské pleso, Matterhorn](docs/images/demo.webp)
 
 ## Instalace
 
