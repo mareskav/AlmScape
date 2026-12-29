@@ -21,13 +21,13 @@ const forecast = {
   },
 };
 
-test('the card starts at the next hour of the place and the next day', () => {
+test('the card starts at the next hour of the place and its day', () => {
   // 10:30 UTC is 11:30 there.
   const card = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'));
   assert.deepEqual(card.hours.map(hour => hour.label), ['12', '13', '14', '15', '16']);
   assert.deepEqual(card.hours.map(hour => hour.rain), ['10 %', '15 %', '20 %', '25 %', '30 %']);
   const { days } = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), 'en', 'days-5');
-  assert.deepEqual(days.map(day => [day.label, day.high, day.rain]), [['Wed', '3°', ''], ['Thu', '3°', '80 %'], ['Fri', '4°', '100 %'], ['Sat', '5°', ''], ['Sun', '6°', '20 %']]);
+  assert.deepEqual(days.map(day => [day.label, day.high, day.rain]), [['today', '1°', ''], ['tomorrow', '3°', ''], ['Thursday', '3°', '80 %'], ['Friday', '4°', '100 %'], ['Saturday', '5°', '']]);
   assert.equal(card.now.temperature, '−3°');
   assert.equal(card.now.icon, 'night-partly');
 });
@@ -50,7 +50,7 @@ test('a pressure in ppm is CO2, and a silent sensor says since when', () => {
 test('the card speaks Czech when the program does', () => {
   const card = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), 'cs', 'days-5');
   assert.equal(card.now.name, 'Polojasno');
-  assert.deepEqual(card.days.map(day => day.label), ['st', 'čt', 'pá', 'so', 'ne']);
+  assert.deepEqual(card.days.map(day => day.label), ['dnes', 'zítra', 'čtvrtek', 'pátek', 'sobota']);
   const [sensor] = sensorsOf([{ teplota: 1, vlhkost: 43 }], 0, 'cs');
   assert.deepEqual([sensor.name, sensor.temperature, sensor.values], ['Čidlo', '1,0 °C', ['vlhkost 43 %']]);
 });
@@ -78,13 +78,11 @@ test('the first hour of another day says which day it is', () => {
   assert.deepEqual(at('2026-12-29T19:00Z', 3, '2026-12-29T20:30Z'), ['22', 'Wed 01', '04', '07', '10']);
 });
 
-test('the bars of the days share one scale', () => {
-  const { days } = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), 'en', 'days-5');
-  // From -4° on Wednesday to 6° on Sunday.
-  assert.deepEqual(days.map(({ bar }) => [bar.start, bar.end]), [[0, 34], [10, 30], [20, 20], [30, 10], [40, 0]]);
-  const daily = { ...forecast.daily, temperature_2m_max: [1, null, 3], temperature_2m_min: [1, 1, 3], time: forecast.daily.time.slice(0, 3) };
-  const few = forecastOf({ ...forecast, daily }, Date.parse('2026-12-29T10:30:00Z'), 'en', 'days-5').days;
-  assert.deepEqual([few[0].high, few[0].bar, few[1].bar.start], ['–', null, 100]);
+test('the days take short names where the long ones do not fit', () => {
+  const labels = language => forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), language, 'days-3').days.map(day => day.label);
+  assert.deepEqual(labels('de'), ['heute', 'morgen', 'Do']);
+  const daily = { ...forecast.daily, temperature_2m_max: [1, null, 3], time: forecast.daily.time.slice(0, 3) };
+  assert.equal(forecastOf({ ...forecast, daily }, Date.parse('2026-12-29T10:30:00Z'), 'en', 'days-3').days[1].high, '–');
 });
 
 test('a sensor silent for days gives the date', () => {

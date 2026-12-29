@@ -44,16 +44,20 @@ const degrees = value => (Number.isFinite(value) ? `${decimal(value, 0)}°` : '�
 const percent = value => (value >= 10 ? `${Math.round(value)} %` : '');
 const weekday = (date, language) => new Date(Date.parse(date.slice(0, 10)))
   .toLocaleDateString(locale(language), { weekday: 'short', timeZone: 'UTC' });
-// Blue at -10 °C, teal at freezing, green at 10 °C, yellow at 20 °C and orange from 30 °C.
-const colour = value => `hsl(${Math.round(220 - 4.6 * Math.min(40, Math.max(0, value + 10)))} 75% 66%)`;
-
-/** The bars of the days' temperatures on a scale all the days share, in percent of its width. */
-function barsOf(lows, highs) {
-  const known = [...lows, ...highs].filter(Number.isFinite);
-  const [least, most] = [Math.min(...known), Math.max(...known)];
-  const at = value => Math.round((100 * (value - least)) / Math.max(1, most - least));
-  return lows.map((low, i) => (Number.isFinite(low) && Number.isFinite(highs[i])
-    ? { start: at(low), end: 100 - at(highs[i]), colours: [colour(low), colour(highs[i])] } : null));
+/**
+ * "today", "tomorrow" and the names of the weekdays after them; the short names where the long ones or these two
+ * words would not fit a column.
+ */
+function dayNames(dates, today, language) {
+  const name = (date, length) => new Date(Date.parse(date)).toLocaleDateString(locale(language), { weekday: length, timeZone: 'UTC' });
+  const ahead = date => Math.round((Date.parse(date) - Date.parse(today)) / DAY);
+  const relative = new Intl.RelativeTimeFormat(locale(language), { numeric: 'auto' });
+  const long = dates.filter(date => ahead(date) > 1).every(date => name(date, 'long').length <= 8);
+  return dates.map(date => {
+    if (ahead(date) > 1) return name(date, long ? 'long' : 'short');
+    const word = relative.format(ahead(date), 'day');
+    return word.length <= 8 ? word : name(date, 'short');
+  });
 }
 
 /**
@@ -73,8 +77,8 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
   // A source with hours further apart than one gives what it has; the labels say which.
   const hours = unit === 'hours' ? later.slice(0, Number(count)) : [];
   const days = unit === 'days'
-    ? daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, Number(count)) : [];
-  const bars = barsOf(days.map(({ i }) => daily.temperature_2m_min[i]), days.map(({ i }) => daily.temperature_2m_max[i]));
+    ? daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date >= local.slice(0, 10)).slice(0, Number(count)) : [];
+  const names = dayNames(days.map(({ date }) => date), local.slice(0, 10), language);
   return {
     now: {
       ...weather(current.weather_code, current.is_day === 0),
@@ -92,16 +96,14 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
         newDay,
         ...weather(hourly.weather_code[i], hourly.is_day?.[i] === 0),
         temperature: degrees(hourly.temperature_2m[i]),
-        value: hourly.temperature_2m[i],
         rain: percent(hourly.precipitation_probability?.[i]),
       };
     }),
     days: days.map(({ date, i }, at) => ({
-      label: weekday(date, language),
+      label: names[at],
       ...weather(daily.weather_code[i]),
       high: degrees(daily.temperature_2m_max[i]),
       low: degrees(daily.temperature_2m_min[i]),
-      bar: bars[at],
       rain: percent(daily.precipitation_probability_max?.[i]),
     })),
   };
@@ -153,38 +155,14 @@ const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors
       ? [`${translate('silent since', language)} ${sensor.silentSince}`]
       : sensor.values.map(value => element('span', '', value)))))));
 
-/** The line of the temperatures of a row of hours, each point above the middle of its column. */
-function buildCurve(hours) {
-  const known = hours.map(({ value }) => value).filter(Number.isFinite);
-  if (hours.length < 2 || known.length < hours.length) return [];
-  const [least, most] = [Math.min(...known), Math.max(...known)];
-  // At least five degrees from the top to the bottom, so a still night does not look like a mountain range.
-  const span = Math.max(5, most - least);
-  const points = known.map((value, i) => `${(100 * (i + 0.5)) / known.length},${(3 + (24 * ((least + most + span) / 2 - value)) / span).toFixed(1)}`);
-  const holder = element('div', 'curve');
-  holder.style.padding = '0';
-  // Numbers only, computed here.
-  holder.innerHTML = '<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">'
-    + `<polyline points="${points.join(' ')}" vector-effect="non-scaling-stroke"/></svg>`;
-  return [holder];
-}
-
-function buildBar(bar) {
-  const track = element('span', 'track');
-  if (bar) {
-    const fill = element('span');
-    fill.style.inset = `0 ${bar.end}% 0 ${bar.start}%`;
-    fill.style.background = `linear-gradient(90deg, ${bar.colours})`;
-    track.append(fill);
-  }
-  return track;
-}
-
-function buildHours(hours) {
-  const column = hour => element('div', '',
-    element('span', hour.newDay ? 'new-day' : 'hour', hour.label), icon(hour.icon),
-    element('b', '', hour.temperature), element('span', 'rain', hour.rain));
-  return element('div', 'panel', element('div', 'hours', ...hours.map(column)), ...buildCurve(hours));
+/** A column to each hour or day: its name, temperatures, picture and chance of rain. */
+function buildColumns(entries) {
+  const temperatures = entry => (entry.temperature
+    ? [element('b', '', entry.temperature)]
+    : [element('span', 'low', `${entry.low} / `), element('b', '', entry.high)]);
+  return element('div', 'forecast', ...entries.map(entry => element('div', '',
+    element('span', entry.newDay ? 'new-day' : 'label', entry.label), element('span', 'temps', ...temperatures(entry)),
+    icon(entry.icon), element('span', 'rain', entry.rain))));
 }
 
 function buildForecast({ now, hours, days }, place, language) {
@@ -194,10 +172,7 @@ function buildForecast({ now, hours, days }, place, language) {
       element('span', 'about', element('b', '', place), element('span', 'temperature', now.temperature), element('span', '', now.name)),
       icon(now.icon),
       element('span', 'facts', fact('Feels like', now.feels), fact('Wind', `${now.wind} km/h`), fact('Humidity', `${now.humidity} %`))),
-    ...(hours.length ? [buildHours(hours)] : []),
-    ...(days.length ? [element('div', 'panel days', ...days.map(day => element('div', '',
-      element('span', '', day.label), icon(day.icon), element('span', 'rain', day.rain),
-      element('span', 'low', day.low), buildBar(day.bar), element('b', '', day.high))))] : []),
+    buildColumns(hours.length ? hours : days),
   ];
 }
 

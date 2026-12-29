@@ -38,7 +38,7 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   right, the Sun by day and the Moon by night.
 - **Live weather** from [Open-Meteo](https://open-meteo.com/): clouds, fog, rain and snow as heavy as they
   fall, thunderstorms with flashes and forked bolts, wind and its gusts. You can also force a kind of weather.
-- **Forecast card**, off by default: the weather now and either the next 3 to 5 hours or the next 3 to 5 days
+- **Forecast card**, off by default: the weather now and either the next 3 to 5 hours or 3 to 5 days from today
   (**Forecast on the card**; a source with three-hour steps, such as OpenWeatherMap, shows those), in the corner of your
   choice on the main monitor (**Forecast card** in the tray menu). It can also show your own [TMEP](https://tmep.cz) sensors: put the
   addresses of their JSON exports under **TMEP sensors on the card…**. A pressure in ppm is labelled as CO₂.
