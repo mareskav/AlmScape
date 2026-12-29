@@ -38,8 +38,8 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   right, the Sun by day and the Moon by night.
 - **Live weather** from [Open-Meteo](https://open-meteo.com/): clouds, fog, rain and snow as heavy as they
   fall, thunderstorms with flashes and forked bolts, wind and its gusts. You can also force a kind of weather.
-- **Forecast card**, off by default: the weather now, the next hours and five days (or a whole day hour by hour, or the five days alone:
-  **Forecast on the card**), in the corner of your
+- **Forecast card**, off by default: the weather now and either the next 3 to 5 hours or 3 to 5 days from today
+  (**Forecast on the card**; a source with three-hour steps, such as OpenWeatherMap, shows those), in the corner of your
   choice on the main monitor (**Forecast card** in the tray menu). It can also show your own [TMEP](https://tmep.cz) sensors: put the
   addresses of their JSON exports under **TMEP sensors on the card…**. A pressure in ppm is labelled as CO₂.
 - **Weather source** in the tray menu: [Open-Meteo](https://open-meteo.com) (default),
@@ -89,7 +89,8 @@ hand switches it off.
 | `CustomAddress` | address of your own source; `{latitude}`, `{longitude}` and `{key}` are filled in | empty |
 | `TmepSensors` | addresses of JSON exports of TMEP sensors, shown on the forecast card; also in the tray menu | `[]` |
 | `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are in the tray menu) | `auto` |
-| `ForecastView` | `both` (next hours and five days), `hours` (a day hour by hour) or `days`; also in the tray menu | `both` |
+| `CardTransparency` | how see-through the card's background is, `0` to `100` %; a slider in the tray menu moves it by 5 | `15` |
+| `ForecastView` | `hours-3` to `hours-5` or `days-3` to `days-5`; also in the tray menu | `hours-5` |
 | `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
 | `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |
 | `LowerOnBattery` | use `low` while running on battery, **Low while on battery** in the tray menu | `true` |

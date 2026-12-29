@@ -1,14 +1,15 @@
 // The forecast card in a corner of the wallpaper: plain HTML over the picture, redrawn when its data change
 // and as the hours pass.
 
+import { icon } from './icons.js';
 import { SOURCES, toOpenMeteo } from './providers.js';
 
-// WMO weather codes: the highest code of each group, its picture and name. Fog is asked for as a text character,
-// because its picture on Windows is a white tile that looks like a missing one.
+// WMO weather codes: the highest code of each group, its picture and name.
 const CONDITIONS = [
-  [0, '☀️', 'Clear'], [2, '🌤️', 'Partly cloudy'], [3, '☁️', 'Overcast'], [48, '🌫\uFE0E', 'Fog'], [57, '🌦️', 'Drizzle'],
-  [67, '🌧️', 'Rain'], [77, '🌨️', 'Snow'], [82, '🌧️', 'Showers'], [86, '🌨️', 'Snow showers'], [99, '⛈️', 'Thunderstorm'],
+  [0, 'clear', 'Clear'], [2, 'partly', 'Partly cloudy'], [3, 'cloudy', 'Overcast'], [48, 'fog', 'Fog'], [57, 'drizzle', 'Drizzle'],
+  [67, 'rain', 'Rain'], [77, 'snow', 'Snow'], [82, 'rain', 'Showers'], [86, 'snow', 'Snow showers'], [99, 'thunder', 'Thunderstorm'],
 ];
+const NIGHT = { clear: 'night', partly: 'night-partly' };
 
 // What the card says in other languages than English, whose text is the key: in the order of SAYS.
 const SAYS = ['Clear', 'Partly cloudy', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Snow showers', 'Thunderstorm',
@@ -28,8 +29,8 @@ export const WORDS = {
 const translate = (english, language) => WORDS[language]?.[SAYS.indexOf(english)] ?? english;
 
 export function condition(code, night = false) {
-  const [, icon, name] = CONDITIONS.find(([last]) => code <= last) ?? CONDITIONS[2];
-  return { icon: night && code <= 2 ? '🌙' : icon, name };
+  const [, picture, name] = CONDITIONS.find(([last]) => code <= last) ?? CONDITIONS[2];
+  return { icon: (night && NIGHT[picture]) || picture, name };
 }
 
 const HOUR = 3600000;
@@ -41,24 +42,24 @@ const decimal = (value, digits, language) => value.toLocaleString(locale(languag
   { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }).replace('-', '−');
 const degrees = value => (Number.isFinite(value) ? `${decimal(value, 0)}°` : '–');
 const percent = value => (value >= 10 ? `${Math.round(value)} %` : '');
-const weekday = (date, language) => new Date(Date.parse(date.slice(0, 10)))
-  .toLocaleDateString(locale(language), { weekday: 'short', timeZone: 'UTC' });
-// Blue at -10 °C, teal at freezing, green at 10 °C, yellow at 20 °C and orange from 30 °C.
-const colour = value => `hsl(${Math.round(220 - 4.6 * Math.min(40, Math.max(0, value + 10)))} 75% 66%)`;
-
-/** The bars of the days' temperatures on a scale all the days share, in percent of its width. */
-function barsOf(lows, highs) {
-  const known = [...lows, ...highs].filter(Number.isFinite);
-  const [least, most] = [Math.min(...known), Math.max(...known)];
-  const at = value => Math.round((100 * (value - least)) / Math.max(1, most - least));
-  return lows.map((low, i) => (Number.isFinite(low) && Number.isFinite(highs[i])
-    ? { start: at(low), end: 100 - at(highs[i]), colours: [colour(low), colour(highs[i])] } : null));
+const capital = (word, language) => word.charAt(0).toLocaleUpperCase(locale(language)) + word.slice(1);
+const weekday = (date, language, length = 'short') => capital(new Date(Date.parse(date.slice(0, 10)))
+  .toLocaleDateString(locale(language), { weekday: length, timeZone: 'UTC' }), language);
+/**
+ * "Today" and the names of the weekdays after it; the short names where the long ones or that word would not fit
+ * a column.
+ */
+function dayNames(dates, today, language) {
+  const long = dates.filter(date => date !== today).every(date => weekday(date, language, 'long').length <= 8);
+  const word = new Intl.RelativeTimeFormat(locale(language), { numeric: 'auto' }).format(0, 'day');
+  return dates.map(date => (date !== today ? weekday(date, language, long ? 'long' : 'short')
+    : word.length <= 8 ? capital(word, language) : weekday(date, language)));
 }
 
 /**
  * What the card shows of an Open-Meteo forecast with "current", "hourly" and "daily" blocks, their times being
- * those of the place. `now` is in milliseconds, `language` is two letters, such as "cs". `layout` is "hours" for the
- * coming day hour by hour, "days" for the next days, and anything else for the coming day by three hours and the days.
+ * those of the place. `now` is in milliseconds, `language` is two letters, such as "cs". `layout` says how far ahead
+ * the card looks: "hours-3" to "hours-5" or "days-3" to "days-5".
  */
 export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, daily }, now, language, layout) {
   const weather = (code, night) => {
@@ -68,15 +69,12 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
   // The time of the place, written as if it were UTC.
   const local = new Date(now + offset * 1000).toISOString();
   const later = hourly.time.map((time, i) => ({ time, i })).filter(({ time }) => time > local.slice(0, 16));
-  // Sources differ in how far apart their hours are; the card shows them about three hours apart, or each.
-  const everyHour = layout === 'hours';
-  const end = new Date(now + offset * 1000 + DAY).toISOString().slice(0, 16);
-  const spacing = later.length > 1 ? Date.parse(later[1].time) - Date.parse(later[0].time) : HOUR;
-  const step = Math.max(1, Math.round(((everyHour ? 1 : 3) * HOUR) / spacing));
-  const hours = layout === 'days' ? [] : later.filter(({ time }, at) => at % step === 0 && time <= end);
-  const days = everyHour ? []
-    : daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, 5);
-  const bars = barsOf(days.map(({ i }) => daily.temperature_2m_min[i]), days.map(({ i }) => daily.temperature_2m_max[i]));
+  const [, unit = 'hours', count = 5] = /^(hours|days)-([345])$/.exec(layout) ?? [];
+  // A source with hours further apart than one gives what it has; the labels say which.
+  const hours = unit === 'hours' ? later.slice(0, Number(count)) : [];
+  const days = unit === 'days'
+    ? daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date >= local.slice(0, 10)).slice(0, Number(count)) : [];
+  const names = dayNames(days.map(({ date }) => date), local.slice(0, 10), language);
   return {
     now: {
       ...weather(current.weather_code, current.is_day === 0),
@@ -98,11 +96,10 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
       };
     }),
     days: days.map(({ date, i }, at) => ({
-      label: weekday(date, language),
+      label: names[at],
       ...weather(daily.weather_code[i]),
       high: degrees(daily.temperature_2m_max[i]),
       low: degrees(daily.temperature_2m_min[i]),
-      bar: bars[at],
       rain: percent(daily.precipitation_probability_max?.[i]),
     })),
   };
@@ -148,37 +145,30 @@ const element = (tag, className, ...children) => {
 
 const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors.map(sensor =>
   element('div', sensor.silentSince ? 'silent' : '', element('span', 'name', sensor.name),
+    element('b', '', sensor.temperature),
     // What a silent sensor measured besides the temperature gives way to since when it is silent.
     element('span', 'values', ...(sensor.silentSince
       ? [`${translate('silent since', language)} ${sensor.silentSince}`]
-      : sensor.values.map(value => element('span', '', value)))),
-    element('b', '', sensor.temperature))));
+      : sensor.values.map(value => element('span', '', value)))))));
 
-function buildBar(bar) {
-  const track = element('span', 'track');
-  if (bar) {
-    const fill = element('span');
-    fill.style.inset = `0 ${bar.end}% 0 ${bar.start}%`;
-    fill.style.background = `linear-gradient(90deg, ${bar.colours})`;
-    track.append(fill);
-  }
-  return track;
+/** A column to each hour or day: its name, temperatures, picture and chance of rain. */
+function buildColumns(entries) {
+  const temperatures = entry => (entry.temperature
+    ? [element('b', '', entry.temperature)]
+    : [element('span', 'low', `${entry.low} / `), element('b', '', entry.high)]);
+  return element('div', 'forecast', ...entries.map(entry => element('div', '',
+    element('span', entry.newDay ? 'new-day' : 'label', entry.label), element('span', 'temps', ...temperatures(entry)),
+    icon(entry.icon), element('span', 'rain', entry.rain))));
 }
 
-function buildForecast({ now, hours, days }, place, source, language) {
+function buildForecast({ now, hours, days }, place, language) {
   const fact = (name, value) => element('span', '', `${translate(name, language)} `, element('b', '', value));
   return [
     element('div', 'now',
-      element('span', 'icon', now.icon),
-      element('span', 'temperature', now.temperature),
-      element('span', 'about', element('b', '', now.name), element('span', '', place), element('span', 'source', source)),
+      element('span', 'about', element('b', '', place), element('span', 'temperature', now.temperature), element('span', '', now.name)),
+      icon(now.icon),
       element('span', 'facts', fact('Feels like', now.feels), fact('Wind', `${now.wind} km/h`), fact('Humidity', `${now.humidity} %`))),
-    ...(hours.length ? [element('div', 'hours', ...hours.map(hour => element('div', '',
-      element('span', hour.newDay ? 'new-day' : 'hour', hour.label), element('span', 'icon', hour.icon),
-      element('b', '', hour.temperature), element('span', 'rain', hour.rain))))] : []),
-    ...(days.length ? [element('div', 'days', ...days.map(day => element('div', '',
-      element('span', '', day.label), element('span', 'icon', day.icon), element('span', 'rain', day.rain),
-      element('span', 'low', day.low), buildBar(day.bar), element('b', '', day.high))))] : []),
+    buildColumns(hours.length ? hours : days),
   ];
 }
 
@@ -197,23 +187,27 @@ function read(forecast, now, language, layout) {
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, place, inset = {}, forecast, sensors = [], language, layout } = shown;
+  const { corner, place, inset = {}, forecast, sensors = [], language, layout, transparency = 15 } = shown;
   const coming = read(forecast, Date.now(), language, layout);
   card.hidden = (!coming && !sensors.length) || corner === 'off';
   if (card.hidden) return;
   const [vertical, horizontal] = corner.split('-');
   card.style.inset = 'auto';
+  // How much of its background stays; the text is never see-through.
+  card.style.setProperty('--solid', 1 - transparency / 100);
   // Clear of the taskbar, which the host measures in screen pixels.
   for (const side of [vertical, horizontal]) {
     card.style[side] = `calc(2.5vh + ${(inset[side] ?? 0) / devicePixelRatio}px)`;
   }
   card.replaceChildren(
-    ...(coming ? buildForecast(coming, place, SOURCES[forecast.provider] ?? '', language) : place ? [element('div', 'place', place)] : []),
-    ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language), language)] : []));
+    ...(coming ? buildForecast(coming, place, language) : place ? [element('div', 'place', place)] : []),
+    ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language), language)] : []),
+    // Whose forecast it is: the sources ask to be named.
+    ...(coming && SOURCES[forecast.provider] ? [element('div', 'source', SOURCES[forecast.provider])] : []));
 }
 
 /** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},
- * forecast: {provider, body}, sensors, language, layout}. */
+ * forecast: {provider, body}, sensors, language, layout, transparency}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);

@@ -27,11 +27,11 @@ test('MET Norway reads as Open-Meteo', () => {
   assert.equal(body.current.rain, 0);
   assert.equal(body.current.snowfall, 0.7);
   const card = forecastOf(body, now);
-  assert.deepEqual(card.hours.map(hour => hour.label), ['09', '12', '15', '18', '21', 'Wed', '03', '06']);
-  assert.deepEqual(card.days.map(day => [day.label, day.low, day.high]), [['Wed', '0°', '23°'], ['Thu', '0°', '23°'], ['Fri', '0°', '23°'], ['Sat', '23°', '23°']]);
+  assert.deepEqual(card.hours.map(hour => hour.label), ['09', '10', '11', '12', '13']);
+  assert.deepEqual(forecastOf(body, now, 'en', 'days-5').days.map(day => [day.label, day.low, day.high]), [['Today', '0°', '22°'], ['Wed', '0°', '23°'], ['Thu', '0°', '23°'], ['Fri', '0°', '23°'], ['Sat', '23°', '23°']]);
 });
 
-test('OpenWeather reads as Open-Meteo, its three-hour steps all shown', () => {
+test('OpenWeather reads as Open-Meteo, its three-hour steps labelled as they are', () => {
   const weather = id => [{ id, icon: '10d' }];
   const body = fromOpenWeather({
     current: { weather: weather(501), main: { temp: 3, feels_like: 1, humidity: 80 }, wind: { speed: 2, deg: 90 }, clouds: { all: 75 }, rain: { '1h': 2 }, timezone: 0 },
@@ -40,7 +40,7 @@ test('OpenWeather reads as Open-Meteo, its three-hour steps all shown', () => {
   assert.equal(body.current.weather_code, 63);
   assert.equal(body.current.rain, 2);
   const card = forecastOf(body, start + HOUR);
-  assert.deepEqual(card.hours.map(hour => hour.label), ['03', '06', '09', '12', '15', '18', '21', 'Wed']);
+  assert.deepEqual(card.hours.map(hour => hour.label), ['03', '06', '09', '12', '15']);
   assert.equal(card.hours[0].rain, '50 %');
 });
 

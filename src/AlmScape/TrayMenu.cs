@@ -56,6 +56,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         Items.Add(source);
         Items.Add(Choice("Forecast card", Settings.Corners, _settings.ForecastCard, id => _settings.ForecastCard = id));
         Items.Add(Choice("Forecast on the card", Settings.ForecastViews, _settings.ForecastView, id => _settings.ForecastView = id));
+        Items.Add(TransparencyMenu());
         Items.Add(Command("TMEP sensors on the card…", () => SensorsWanted?.Invoke()));
         Items.Add(new ToolStripSeparator());
         // How it is drawn.
@@ -156,6 +157,28 @@ internal sealed class TrayMenu : ContextMenuStrip
         }
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(clock);
+        return menu;
+    }
+
+    /// <summary>A slider in steps of 5 %, the card following it as it moves.</summary>
+    private ToolStripMenuItem TransparencyMenu()
+    {
+        const int Step = 5;
+        var menu = new ToolStripMenuItem();
+        void Name() => menu.Text = $"{T("Card transparency")}: {_settings.CardTransparency} %";
+        Name();
+        var slider = new TrackBar
+        {
+            AutoSize = false, Maximum = 100 / Step, TickFrequency = 2, LargeChange = 2,
+            Value = _settings.CardTransparency / Step, BackColor = SystemColors.Window,
+        };
+        slider.ValueChanged += (_, _) =>
+        {
+            _settings.CardTransparency = slider.Value * Step;
+            Name();
+            Changed?.Invoke();
+        };
+        menu.DropDownItems.Add(new ToolStripControlHost(slider) { AutoSize = false, Size = LogicalToDeviceUnits(new Size(200, 36)) });
         return menu;
     }
 

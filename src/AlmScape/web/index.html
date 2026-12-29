@@ -7,46 +7,51 @@
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
     canvas { display: block; width: 100%; height: 100%; }
     #card {
-      --line: rgb(255 255 255 / 16%); --dim: rgb(255 255 255 / 76%);
-      position: fixed; width: 22em; padding: .9em 1.1em; border-radius: 1.1em; cursor: default; user-select: none;
+      --solid: .85; --dim: rgb(226 234 248 / 70%); --panel: rgb(255 255 255 / calc(.02 + .06 * var(--solid)));
+      position: fixed; width: 22em; padding: .75em; border-radius: 1.4em; cursor: default; user-select: none;
       font: 1.2vh/1.3 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #fff;
       /* No blur: it would be computed again with every frame of the picture. Dark enough for the text over snow instead. */
-      background: rgb(14 22 36 / 78%); border: 1px solid var(--line);
-      box-shadow: 0 .6em 2em rgb(0 0 0 / 28%); font-variant-numeric: tabular-nums;
+      background: linear-gradient(160deg, rgb(34 50 82 / var(--solid)), rgb(12 18 32 / var(--solid)));
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%), 0 .8em 2.4em rgb(0 0 0 / calc(.35 * var(--solid)));
+      /* Keeps the text readable over snow and sky with little or no background. */
+      text-shadow: 0 1px 3px rgb(0 0 0 / 65%);
+      font-variant-numeric: tabular-nums;
     }
     #card[hidden] { display: none; }
-    #card > * + * { margin-top: .6em; padding-top: .6em; border-top: 1px solid var(--line); }
+    #card > * + * { margin-top: .45em; }
     #card b { font-weight: 600; }
-    #card .place { font-weight: 600; }
-    #card .now { display: flex; flex-wrap: wrap; align-items: center; column-gap: .6em; }
-    #card .now .icon { font-size: 2.6em; line-height: 1; margin-left: -.1em; }
-    #card .now .temperature { font-size: 3em; font-weight: 300; line-height: 1.1; }
-    #card .about { flex: 1; min-width: 0; text-align: right; line-height: 1.25; }
-    #card .about > * { display: block; }
-    #card .about b { font-size: 1.2em; }
-    #card .source { font-size: .75em; color: var(--dim); }
-    #card .facts { flex-basis: 100%; display: flex; justify-content: space-between; margin-top: .4em; font-size: .9em; color: var(--dim); }
+    #card svg { display: block; }
+    #card .icon svg { width: 1em; height: 1em; margin: 0 auto; }
+    #card .place { font-weight: 600; font-size: 1.15em; padding: 0 .35em; }
+    #card .now { display: flex; flex-wrap: wrap; align-items: center; padding: 0 .35em; }
+    #card .about { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    #card .about > b { font-size: 1.15em; }
+    #card .about > :last-child { color: var(--dim); }
+    #card .temperature { font-size: 3.4em; font-weight: 200; line-height: 1; letter-spacing: -.02em; }
+    #card .now > .icon { font-size: 4.6em; line-height: 1; }
+    #card .facts { flex-basis: 100%; display: flex; flex-wrap: wrap; column-gap: 1.2em; margin-top: .3em; font-size: .9em; color: var(--dim); }
     #card .facts b { color: #fff; }
-    /* Eight to a row: a day by three hours is one row, a day hour by hour three. */
-    #card .hours { display: grid; grid-template-columns: repeat(8, 1fr); row-gap: .5em; text-align: center; }
-    #card .hours div { display: flex; flex-direction: column; white-space: nowrap; }
-    #card .hours .icon { font-size: 1.45em; line-height: 1.25; }
-    #card .hour { font-size: .85em; color: var(--dim); }
-    #card .new-day { font-size: .85em; font-weight: 600; }
-    /* The rows share their columns, so a column nobody fills takes no room. */
-    #card .days { display: grid; grid-template-columns: repeat(4, auto) 1fr auto; column-gap: .6em; align-items: center; text-align: right; }
-    #card .days div, #card .sensors div { display: contents; }
-    #card .days div > :first-child { text-align: left; }
-    #card .days .icon { font-size: 1.3em; }
-    #card .rain { color: #9fd0ff; font-size: .85em; }
+    /* The columns ruled apart. */
+    #card .forecast { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); text-align: center;
+      padding: .45em .1em .3em; background: var(--panel); border-radius: 1em; }
+    #card .forecast > div { display: flex; flex-direction: column; white-space: nowrap; }
+    #card .forecast > div + div { border-left: 1px solid rgb(255 255 255 / 28%); }
+    #card .forecast .icon { font-size: 2.5em; line-height: 1; margin-top: .05em; }
+    #card .label { font-size: .9em; }
+    #card .new-day { font-size: .9em; font-weight: 600; }
+    #card .temps { font-size: .95em; }
+    #card .rain { min-height: 1.3em; }
+    #card .rain { color: #8cc6ff; font-size: .85em; }
     #card .low { color: var(--dim); }
-    #card .track { position: relative; height: .35em; border-radius: 1em; background: rgb(255 255 255 / 14%); }
-    #card .track span { position: absolute; min-width: .35em; border-radius: inherit; }
-    #card .sensors { display: grid; grid-template-columns: 1fr auto auto; gap: .15em .8em; align-items: baseline; text-align: right; }
-    #card .name { text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    #card .values { font-size: .9em; color: var(--dim); }
-    #card .values span { display: block; }
+    /* A tile to each sensor, two beside each other; a lone one takes the row. */
+    #card .sensors { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr)); gap: .45em; }
+    #card .sensors > div { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border-radius: 1em; padding: .3em .75em .4em; }
+    #card .sensors b { font-size: 1.45em; font-weight: 300; line-height: 1.15; white-space: nowrap; }
+    #card .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9em; }
+    #card .values { font-size: .8em; color: var(--dim); }
+    #card .sensors .values span { display: block; }
     #card .silent > * { color: var(--dim); }
+    #card .source { font-size: .7em; color: var(--dim); text-align: right; line-height: 1; padding: 0 .5em; margin-top: .3em; }
   </style>
 </head>
 <body>
