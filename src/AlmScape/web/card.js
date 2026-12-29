@@ -86,9 +86,9 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
     hours: hours.map(({ time, i }, at) => {
       // The first hour of another day says which day it is; midnight needs no more than that.
       const newDay = time.slice(0, 10) !== (hours[at - 1]?.time ?? local).slice(0, 10);
-      const clock = time.slice(11, 16).replace(':00', '');
+      const clock = time.slice(11, 16).replace(/^0/, '');
       return {
-        label: newDay ? `${weekday(time, language)}${clock === '00' ? '' : ` ${clock}`}` : clock,
+        label: newDay ? `${weekday(time, language)}${clock === '0:00' ? '' : ` ${clock}`}` : clock,
         newDay,
         ...weather(hourly.weather_code[i], hourly.is_day?.[i] === 0),
         temperature: degrees(hourly.temperature_2m[i]),
