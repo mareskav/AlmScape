@@ -67,6 +67,15 @@ test('the leaves change their colour with the season, without a jump', () => {
   }
 });
 
+test('the bushes of the low fields are bare in winter, and white only when snow lies', () => {
+  const winter = season('winter');
+  const bushes = treesOf('vratno', winter);
+  const [red, green] = dressTrees(bushes, winter).colours;
+  assert.ok(bushes.green && red < 0.2 && red > green);
+  assert.equal(snowOnTrees(winter, 0, 200, bushes.green), 0);
+  assert.equal(snowOnTrees(winter, 1, 400, bushes.green), 1);
+});
+
 test('ground and rocks stay in the wind', () => {
   for (const { stand, ...trees } of everyStand()) {
     const { bends, colours } = dressTrees({ stand, ...trees }, season('summer'));

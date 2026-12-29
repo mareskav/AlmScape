@@ -10,10 +10,11 @@ Needs the .NET 10 SDK; the WebView2 Runtime to run.
 dotnet run --project src/AlmScape -c Release
 ```
 
-Tests (Node.js):
+Tests (Node.js, and one of the program itself):
 
 ```powershell
 node --test (Get-Item tests/*.test.mjs)
+dotnet run --project tests/rotation
 ```
 
 The committed pictures below are enough to build the app. The commands that make them again use Blender

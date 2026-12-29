@@ -64,22 +64,39 @@ internal sealed class WeatherService(Settings settings)
 
     private bool Wanted => settings.Weather == "live" || settings.ForecastCard != "off";
 
-    /// <summary>The source and its last answer, for the forecast card; null without a recent one.</summary>
-    public JsonObject? Forecast => HasReport
-        ? new JsonObject { ["provider"] = _report!.Provider, ["body"] = JsonNode.Parse(_report.Body) }
-        : null;
+    // Asked for twice a second, and an answer can have hundreds of kilobytes, so what was made of it is kept.
+    private (Report? Of, string Json) _forecast = (null, "null");
+    private ((Report?, string, int) Of, string Json)? _message;
+
+    /// <summary>The source and its last answer as JSON, for the forecast card; null without a recent one.</summary>
+    public string Forecast
+    {
+        get
+        {
+            if (!HasReport) return "null";
+            if (_forecast.Of != _report)
+                _forecast = (_report, new JsonObject { ["provider"] = _report!.Provider, ["body"] = JsonNode.Parse(_report.Body) }.ToJsonString());
+            return _forecast.Json;
+        }
+    }
 
     public string Message
     {
         get
         {
-            var message = new JsonObject { ["mode"] = settings.Weather };
-            if (settings.Weather != "live" || Forecast is not { } forecast) return message.ToJsonString();
-            message["provider"] = forecast["provider"]!.DeepClone();
-            message["body"] = forecast["body"]!.DeepClone();
+            var live = settings.Weather == "live" && HasReport ? _report : null;
             // A forecast covers many hours, so the renderer has to read an unchanged one again as they pass.
-            message["hour"] = DateTime.UtcNow.Hour;
-            return message.ToJsonString();
+            var of = (live, settings.Weather, live is null ? 0 : DateTime.UtcNow.Hour);
+            if (_message is { } known && known.Of == of) return known.Json;
+            var message = new JsonObject { ["mode"] = settings.Weather };
+            if (live is not null)
+            {
+                message["provider"] = live.Provider;
+                message["body"] = JsonNode.Parse(live.Body);
+                message["hour"] = of.Item3;
+            }
+            _message = (of, message.ToJsonString());
+            return _message.Value.Json;
         }
     }
 

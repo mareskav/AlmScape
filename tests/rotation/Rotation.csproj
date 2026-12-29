@@ -1,0 +1,15 @@
+<!-- Checks how the background moves on. Run by "dotnet run" with this project. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>RotationTests</AssemblyName>
+    <RootNamespace>AlmScape.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/AlmScape/AlmScape.csproj" />
+  </ItemGroup>
+</Project>

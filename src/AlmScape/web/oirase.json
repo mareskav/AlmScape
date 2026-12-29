@@ -8,5 +8,7 @@
   "horizon": 0.6,
   "height": 253,
   "paint": true,
-  "falls": true
+  "falls": true,
+  "stream": 3.0,
+  "snowRise": -1000
 }

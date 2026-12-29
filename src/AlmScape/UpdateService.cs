@@ -28,6 +28,7 @@ internal sealed class UpdateService(Settings settings)
         if (!settings.CheckForUpdates)
         {
             Newer = null;
+            _next = DateTime.MinValue;      // switched on again, it asks at once
             return;
         }
         if (!_asking && DateTime.UtcNow >= _next) _ = AskAsync();

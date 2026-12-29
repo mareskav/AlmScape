@@ -91,6 +91,8 @@ def view(box):
     for (near, high), (far, _) in zip(edges, edges[1:]):
         for i in range(len(across) - 1):
             a, b = across[i], across[i + 1]
+            if abs(high[i + 1] - high[i]) > 0.5:
+                continue        # the rock climbs from the ledges to the high drop, and no water stands on it
             h = 0.5 * (high[i] + high[i + 1])
             quad("pool", [(a, near[i], h), (b, near[i + 1], h), (b, far[i + 1] + 0.5, h), (a, far[i] + 0.5, h)])
     for number, (step, left, right) in enumerate(FALLS):
@@ -99,10 +101,13 @@ def view(box):
         away, top = barriers(xs)[step]
         below = level(xs, away - 1.0)
         out = 1.6 + 0.12 * (top - below) + 0.7 * np.sin(xs * 1.9 + number)      # thrown clear of the rock
+        middle = 0.5 * (left + right)
         lip = [1.0 - 0.6 * (i in (0, pieces)) for i in range(pieces + 1)]       # thinner at its sides
         for i in range(pieces):
             def at(j, t):
-                return xs[j], away[j] - 0.3 - out[j] * lip[j] * math.sqrt(t), top[j] + 0.25 - (top[j] + 0.25 - below[j]) * t ** 1.4
+                # It spreads as it falls, and its sides are never quite straight.
+                sway = 0.16 * t * (xs[j] - middle) + 0.45 * math.sin(7 * t + 2.3 * number + 0.8 * j) * t ** 0.5
+                return xs[j] + sway, away[j] - 0.3 - out[j] * lip[j] * math.sqrt(t), top[j] + 0.25 - (top[j] + 0.25 - below[j]) * t ** 1.4
             for k in range(5):
                 quad("fall", [at(i, (k + 1) / 5), at(i + 1, (k + 1) / 5), at(i + 1, k / 5), at(i, k / 5)])
             # The foam it beats out of the pool below.
