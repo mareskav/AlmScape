@@ -1,14 +1,15 @@
 // The forecast card in a corner of the wallpaper: plain HTML over the picture, redrawn when its data change
 // and as the hours pass.
 
+import { icon } from './icons.js';
 import { SOURCES, toOpenMeteo } from './providers.js';
 
-// WMO weather codes: the highest code of each group, its picture and name. Fog is asked for as a text character,
-// because its picture on Windows is a white tile that looks like a missing one.
+// WMO weather codes: the highest code of each group, its picture and name.
 const CONDITIONS = [
-  [0, '☀️', 'Clear'], [2, '🌤️', 'Partly cloudy'], [3, '☁️', 'Overcast'], [48, '🌫\uFE0E', 'Fog'], [57, '🌦️', 'Drizzle'],
-  [67, '🌧️', 'Rain'], [77, '🌨️', 'Snow'], [82, '🌧️', 'Showers'], [86, '🌨️', 'Snow showers'], [99, '⛈️', 'Thunderstorm'],
+  [0, 'clear', 'Clear'], [2, 'partly', 'Partly cloudy'], [3, 'cloudy', 'Overcast'], [48, 'fog', 'Fog'], [57, 'drizzle', 'Drizzle'],
+  [67, 'rain', 'Rain'], [77, 'snow', 'Snow'], [82, 'rain', 'Showers'], [86, 'snow', 'Snow showers'], [99, 'thunder', 'Thunderstorm'],
 ];
+const NIGHT = { clear: 'night', partly: 'night-partly' };
 
 // What the card says in other languages than English, whose text is the key: in the order of SAYS.
 const SAYS = ['Clear', 'Partly cloudy', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Snow showers', 'Thunderstorm',
@@ -28,8 +29,8 @@ export const WORDS = {
 const translate = (english, language) => WORDS[language]?.[SAYS.indexOf(english)] ?? english;
 
 export function condition(code, night = false) {
-  const [, icon, name] = CONDITIONS.find(([last]) => code <= last) ?? CONDITIONS[2];
-  return { icon: night && code <= 2 ? '🌙' : icon, name };
+  const [, picture, name] = CONDITIONS.find(([last]) => code <= last) ?? CONDITIONS[2];
+  return { icon: (night && NIGHT[picture]) || picture, name };
 }
 
 const HOUR = 3600000;
@@ -94,6 +95,7 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
         newDay,
         ...weather(hourly.weather_code[i], hourly.is_day?.[i] === 0),
         temperature: degrees(hourly.temperature_2m[i]),
+        value: hourly.temperature_2m[i],
         rain: percent(hourly.precipitation_probability?.[i]),
       };
     }),
@@ -148,11 +150,27 @@ const element = (tag, className, ...children) => {
 
 const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors.map(sensor =>
   element('div', sensor.silentSince ? 'silent' : '', element('span', 'name', sensor.name),
+    element('b', '', sensor.temperature),
     // What a silent sensor measured besides the temperature gives way to since when it is silent.
     element('span', 'values', ...(sensor.silentSince
       ? [`${translate('silent since', language)} ${sensor.silentSince}`]
-      : sensor.values.map(value => element('span', '', value)))),
-    element('b', '', sensor.temperature))));
+      : sensor.values.map(value => element('span', '', value)))))));
+
+/** The line of the temperatures of a row of hours, each point above the middle of its column. */
+function buildCurve(hours) {
+  const known = hours.map(({ value }) => value).filter(Number.isFinite);
+  if (hours.length < 2 || known.length < hours.length) return [];
+  const [least, most] = [Math.min(...known), Math.max(...known)];
+  // At least five degrees from the top to the bottom, so a still night does not look like a mountain range.
+  const span = Math.max(5, most - least);
+  const points = known.map((value, i) => `${(100 * (i + 0.5)) / known.length},${(3 + (24 * ((least + most + span) / 2 - value)) / span).toFixed(1)}`);
+  const holder = element('div', 'curve');
+  holder.style.padding = '0';
+  // Numbers only, computed here.
+  holder.innerHTML = '<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">'
+    + `<polyline points="${points.join(' ')}" vector-effect="non-scaling-stroke"/></svg>`;
+  return [holder];
+}
 
 function buildBar(bar) {
   const track = element('span', 'track');
@@ -165,19 +183,24 @@ function buildBar(bar) {
   return track;
 }
 
-function buildForecast({ now, hours, days }, place, source, language) {
+function buildHours(hours) {
+  const column = hour => element('div', '',
+    element('span', hour.newDay ? 'new-day' : 'hour', hour.label), icon(hour.icon),
+    element('b', '', hour.temperature), element('span', 'rain', hour.rain));
+  // One row of hours has room for the line of their temperatures; a day hour by hour is three rows without it.
+  return element('div', 'panel', element('div', 'hours', ...hours.map(column)), ...(hours.length <= 8 ? buildCurve(hours) : []));
+}
+
+function buildForecast({ now, hours, days }, place, language) {
   const fact = (name, value) => element('span', '', `${translate(name, language)} `, element('b', '', value));
   return [
     element('div', 'now',
-      element('span', 'icon', now.icon),
-      element('span', 'temperature', now.temperature),
-      element('span', 'about', element('b', '', now.name), element('span', '', place), element('span', 'source', source)),
+      element('span', 'about', element('b', '', place), element('span', 'temperature', now.temperature), element('span', '', now.name)),
+      icon(now.icon),
       element('span', 'facts', fact('Feels like', now.feels), fact('Wind', `${now.wind} km/h`), fact('Humidity', `${now.humidity} %`))),
-    ...(hours.length ? [element('div', 'hours', ...hours.map(hour => element('div', '',
-      element('span', hour.newDay ? 'new-day' : 'hour', hour.label), element('span', 'icon', hour.icon),
-      element('b', '', hour.temperature), element('span', 'rain', hour.rain))))] : []),
-    ...(days.length ? [element('div', 'days', ...days.map(day => element('div', '',
-      element('span', '', day.label), element('span', 'icon', day.icon), element('span', 'rain', day.rain),
+    ...(hours.length ? [buildHours(hours)] : []),
+    ...(days.length ? [element('div', 'panel days', ...days.map(day => element('div', '',
+      element('span', '', day.label), icon(day.icon), element('span', 'rain', day.rain),
       element('span', 'low', day.low), buildBar(day.bar), element('b', '', day.high))))] : []),
   ];
 }
@@ -208,8 +231,10 @@ function draw() {
     card.style[side] = `calc(2.5vh + ${(inset[side] ?? 0) / devicePixelRatio}px)`;
   }
   card.replaceChildren(
-    ...(coming ? buildForecast(coming, place, SOURCES[forecast.provider] ?? '', language) : place ? [element('div', 'place', place)] : []),
-    ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language), language)] : []));
+    ...(coming ? buildForecast(coming, place, language) : place ? [element('div', 'place', place)] : []),
+    ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language), language)] : []),
+    // Whose forecast it is: the sources ask to be named.
+    ...(coming && SOURCES[forecast.provider] ? [element('div', 'source', SOURCES[forecast.provider])] : []));
 }
 
 /** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},

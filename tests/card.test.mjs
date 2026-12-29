@@ -28,7 +28,7 @@ test('the card starts at the next hour of the place and the next day', () => {
   assert.deepEqual(card.hours.map(hour => hour.rain), ['10 %', '25 %', '40 %', '55 %']);
   assert.deepEqual(card.days.map(day => [day.label, day.high, day.rain]), [['Wed', '3°', ''], ['Thu', '3°', '80 %'], ['Fri', '4°', '100 %'], ['Sat', '5°', ''], ['Sun', '6°', '20 %']]);
   assert.equal(card.now.temperature, '−3°');
-  assert.equal(card.now.icon, '🌙');
+  assert.equal(card.now.icon, 'night-partly');
 });
 
 test('every weather code has a picture and a name', () => {
