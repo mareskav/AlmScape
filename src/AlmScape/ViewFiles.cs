@@ -42,7 +42,7 @@ internal sealed class ViewFiles
         if (_failed.TryGetValue(view, out var again) && DateTime.UtcNow < again) return;
         if (!Usable(view)) _current.Remove(view);
         if (_current.Contains(view)) return;
-        if (pictures.All(Matches)) _current.Add(view);
+        if (pictures.All(p => Matches(p, ""))) _current.Add(view);
         else _ = DownloadAsync(view, pictures);
     }
 
@@ -59,10 +59,12 @@ internal sealed class ViewFiles
         try
         {
             Changed?.Invoke();
-            var wanted = pictures.Where(p => !Matches(p)).ToArray();
+            var wanted = pictures.Where(p => !Matches(p, "")).ToArray();
             // All of them first, then in their places, so that old and new are not mixed for longer than that.
             foreach (var picture in wanted)
             {
+                // Left by a download that was interrupted.
+                if (Matches(picture, ".part")) continue;
                 var bytes = await Http.GetByteArrayAsync(
                     $"https://raw.githubusercontent.com/mareskav/AlmScape/v{AppInfo.Version}/src/AlmScape/web/{picture.File}");
                 if (bytes.Length != picture.Size || Convert.ToHexStringLower(SHA256.HashData(bytes)) != picture.Sha256)
@@ -91,11 +93,11 @@ internal sealed class ViewFiles
 
     private static string PathOf(Picture picture) => Path.Combine(WebAssets.Folder, picture.File);
 
-    private static bool Matches(Picture picture)
+    private static bool Matches(Picture picture, string suffix)
     {
         try
         {
-            using var file = File.OpenRead(PathOf(picture));
+            using var file = File.OpenRead(PathOf(picture) + suffix);
             return file.Length == picture.Size && Convert.ToHexStringLower(SHA256.HashData(file)) == picture.Sha256;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

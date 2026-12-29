@@ -119,6 +119,7 @@ internal sealed partial class SettingsForm : Form
             views = Views.All.Select(view => new
             {
                 id = view.Id, name = T(view.Name), country = T(view.Country), files = _files.State(view.Id),
+                favourite = _settings.Favourites.Contains(view.Id),
             }),
             view = shown.Length == 1 ? shown[0] : null,
             monitors = screens.Select((screen, i) => new
@@ -283,6 +284,11 @@ internal sealed partial class SettingsForm : Form
                 var name = monitor.GetString();
                 if (!Screen.AllScreens.Any(screen => screen.DeviceName == name)) return false;
                 _settings.MonitorViews[name!] = view!;
+                return true;
+            case "favourite":
+                var starred = value.GetString();
+                if (!Views.All.Any(known => known.Id == starred)) return false;
+                if (!_settings.Favourites.Remove(starred!)) _settings.Favourites.Add(starred!);
                 return true;
             case "language":
                 return One(Texts.Languages, value, id => _settings.Language = id);

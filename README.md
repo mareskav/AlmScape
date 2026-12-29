@@ -51,7 +51,7 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 Everything is in **Settings…** in the menu of the tray icon. Changes apply at once. The menu itself also
 switches the background, time of day, weather and quality, and pauses the wallpaper.
 
-- **Choose a background:** the **Background** tab, country first. With more monitors, pick the monitor first.
+- **Choose a background:** the **Background** tab, country first. With more monitors, pick the monitor first. Star the ones you like and the tray menu offers only those and the one shown.
 - **Set your location:** the **Location** tab. Search a town, press **Use my location** or type coordinates.
   On a laptop that travels, turn on **Keep following this computer's location**.
 - **Time, season, weather:** the **Time and weather** tab. Leave it on automatic or choose your own, and pick
@@ -166,6 +166,7 @@ hand switches it off.
 | `IceAtTheView` | lakes freeze by the temperature at their place instead of yours | `false` |
 | `CloudsAtTheView` | fog and clouds by the weather at the background's place instead of yours | `false` |
 | `MonitorViews` | backgrounds by monitor device name where they differ from `View` | `{}` |
+| `Favourites` | starred backgrounds; when there are some, the tray menu offers only these | `[]` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 
 ### Requests

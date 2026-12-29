@@ -169,5 +169,7 @@
   "Downloading…": "Descargando…",
   "Download failed": "Error al descargar",
   "Could not download the background {0}. Click here for the log.": "No se pudo descargar el fondo {0}. Haga clic aquí para ver el registro.",
-  "A background not yet on this computer is downloaded from GitHub when you choose it.": "Un fondo que aún no está en este equipo se descarga de GitHub al elegirlo."
+  "A background not yet on this computer is downloaded from GitHub when you choose it.": "Un fondo que aún no está en este equipo se descarga de GitHub al elegirlo.",
+  "Show in the tray menu": "Mostrar en el menú de la bandeja",
+  "Once you star some backgrounds, the tray menu offers only those and the one shown.": "Cuando marques fondos con una estrella, el menú de la bandeja ofrecerá solo esos y el que se ve."
 }

@@ -7,5 +7,6 @@
   "fov": 27.0,
   "horizon": 0.5,
   "height": 627,
+  "paint": true,
   "fields": true
 }

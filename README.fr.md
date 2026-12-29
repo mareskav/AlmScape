@@ -22,7 +22,7 @@ Tout se trouve dans la fenêtre **Paramètres…** du menu de l’icône. Les ch
 
 ### Choisir l’arrière-plan
 
-Dans **Arrière-plan**, choisissez un pays puis une image. Avec plusieurs écrans, choisissez d’abord l’écran ; chacun peut avoir le sien. Le menu de l’icône le permet aussi : **Arrière-plan → pays → lieu**.
+Dans **Arrière-plan**, choisissez un pays puis une image. Avec plusieurs écrans, choisissez d’abord l’écran ; chacun peut avoir le sien. Le menu de l’icône le permet aussi : **Arrière-plan → pays → lieu**. Si vous donnez une étoile à des fonds dans la fenêtre, le menu ne propose que ceux-là et celui affiché.
 
 ### Indiquer votre position
 

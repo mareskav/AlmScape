@@ -61,6 +61,7 @@ uniform sampler2D uNormal;
 uniform sampler2D uData;
 uniform sampler2D uShadow;
 uniform sampler2D uRelief;
+uniform sampler2D uPaint;     // the colours of the buildings
 uniform float uTanHalf;   // tangent of half the horizontal field of view
 uniform vec3 uWater;      // how much of the light deep water sends back
 uniform float uLake;      // metres above sea level
@@ -555,29 +556,54 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   return mix(sky, vec3(1.5, 1.55, 1.75), bolt(p, aspect));
 }
 
-// The lit land at a point of the pictures; coverage goes to alpha.
-// Palms and bushes of the pictures bend with the wind: where one is, or comes to be, the point of the pictures it has come from.
-vec2 swayed(vec2 t) {
-  vec4 here = textureLod(uData, t, 0.0);
+// Palms and bushes of the pictures bend with the wind: the point of the pictures that has come to t, if it is so far away.
+vec2 bent(vec2 t, float away) {
   float force = min(abs(uWind) + 0.5 * abs(uBreeze.y) + 0.6 * uSquall, 70.0) / 70.0;
-  float away = t.y < uShore ? (here.r < 0.02 ? 4000.0 : metres(here.r)) : here.b > 0.004 ? metres(here.r / here.b) : 60.0;
   vec2 cell = t * vec2(1.6, 1.0) * min(away, 400.0) * uTanHalf;
   float gust = noise(vec2(cell.x / 9.0 - uTime * (0.25 + 0.9 * force) * (uWind < 0.0 ? -1.0 : 1.0), uTime * 0.2));
   float flutter = noise(cell / 1.6 + vec2(uTime * (0.8 + 2.4 * force), 3.0)) - 0.5;
   float reach = 0.05 + 0.25 * force;   // metres
   vec2 off = vec2(sign(uWind) * force * (0.15 + 0.55 * gust) + reach * flutter * 1.6, reach * flutter - 0.35 * force * force * gust);
   off.x *= smoothstep(0.0, 0.06, t.x) * smoothstep(1.0, 0.94, t.x);   // there is no picture beyond its edges
-  off *= uSway / (2.0 * uTanHalf) * vec2(1.0, PICTURE);
-  vec2 from = t - off / max(away, 25.0);
-  vec4 there = textureLod(uData, from, 0.0);
-  if (t.y >= uShore && here.b <= 0.004 && there.b > 0.004) {
-    // Against the sky it has to be asked how far away the tree is.
-    from = t - off / max(metres(there.r / there.b), 25.0);
-    there = textureLod(uData, from, 0.0);
-  }
-  return here.g > 0.5 * here.b && here.b > 0.004 || there.g > 0.5 * there.b && there.b > 0.004 ? from : t;
+  return t - off * uSway / (2.0 * uTanHalf) * vec2(1.0, PICTURE) / max(away, 25.0);
 }
 
+// How far away a palm or bush is; 0 where there is none.
+float palm(vec2 t) {
+  vec4 data = textureLod(uData, t, 0.0);
+  if (data.b <= 0.004 || data.g <= 0.5 * data.b) return 0.0;
+  return metres(data.r / (t.y < uShore ? 1.0 : data.b));
+}
+
+// What stands behind a thin trunk is much farther away and would hardly move, so the trunk would get gaps where it
+// comes to be: a palm is looked for at every distance, the nearest first.
+vec2 swayed(vec2 t) {
+  for (float away = 25.0; away < 500.0; away *= 1.8) {
+    float there = palm(bent(t, away));
+    if (there == 0.0 || there > 2.0 * away) continue;
+    vec2 from = bent(t, there);
+    if (palm(from) > 0.0) return from;
+  }
+  float here = palm(t);
+  return here > 0.0 ? bent(t, here) : t;
+}
+
+// How much of a point belongs to a building, whose material is 1. Filtered, an edge between a house and the grass
+// would have the material of a tree, so the four nearest pixels are asked one by one.
+float building(vec2 t) {
+  vec2 at = t * vec2(textureSize(uData, 0)) - 0.5, part = fract(at);
+  ivec2 corner = ivec2(floor(at)), last = textureSize(uData, 0) - 1;
+  float share = 0.0;
+  for (int i = 0; i < 4; i++) {
+    ivec2 step_ = ivec2(i & 1, i >> 1);
+    vec2 found = texelFetch(uData, clamp(corner + step_, ivec2(0), last), 0).gb;
+    vec2 weight = mix(1.0 - part, part, vec2(step_));
+    if (found.x > 0.8 * found.y && found.y > 0.5) share += weight.x * weight.y;
+  }
+  return share;
+}
+
+// The lit land at a point of the pictures; coverage goes to alpha.
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uTropic > 0.0) t = swayed(t);
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
@@ -586,6 +612,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float away = metres(data.r / all);
   float material = data.g / data.b;
   vec3 n = textureGrad(uNormal, t, dx, dy).rgb / all * 2.0 - 1.0;
+  // The few buildings of a view, see scene/buildings.py: no tree or ground has a material this high.
+  float built = material > 0.2 ? building(t) : 0.0, flat_ = smoothstep(0.85, 0.96, length(n));
   vec3 shadows = textureGrad(uShadow, t, dx, dy).rgb / all;
   vec3 relief = textureGrad(uRelief, t, dx, dy).rgb / all;
   float open = relief.r, tone = clamp(relief.g, 0.0, 1.0);
@@ -593,6 +621,12 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   // The normals of trees are shorter, see materials() in scene/build.py. That gives their share of the pixel,
   // and with it what the ground beside them is.
   float grown = clamp((0.97 - length(n)) / 0.33, 0.0, 1.0) * smoothstep(0.22, 0.32, material);
+  if (built > 0.0) {
+    // Two walls that meet have a short normal in between, too: what is not built up tells whether a tree is there.
+    float rest = clamp((material - built) / max(1.0 - built, 0.05), 0.0, 1.0);
+    grown = (1.0 - built) * smoothstep(0.42, 0.58, rest);
+    material = rest;
+  }
   float floor_ = clamp((material - 0.6 * grown) / max(1.0 - grown, 0.05), 0.0, 0.4);
   // By the sea thin conifers stand against the sky, and would pass for leafy trees.
   float leafy = smoothstep(0.595, 0.625, material + (uSea.x > 0.0 && uTropic == 0.0 ? 0.0 : 0.35) * (1.0 - grown)) * grown;
@@ -615,8 +649,6 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float height = uCameraZ + away * view.z;
   vec2 ground = vec2(t.x * 900.0, t.y * 560.0);
   float close = 1.0 - smoothstep(150.0, 1400.0, away);
-  // The few buildings of a view, see scene/buildings.py: no tree or ground has a material this high.
-  float built = smoothstep(0.69, 0.76, material);
   float grain = noise(ground * 1.7) * 0.5 + noise(ground * 0.3) * 0.5;
   float wide = noise(ground * vec2(0.021, 0.06) + 7.0) * 0.65 + noise(ground * vec2(0.055, 0.15)) * 0.35;
 
@@ -649,6 +681,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   // No pasture is of one green: damp, grazed and dried parts, and all of it greyer than paint.
   meadow *= mix(vec3(0.86, 0.92, 0.97), vec3(1.14, 1.05, 0.90), noise(ground * vec2(0.006, 0.019) + 3.0));
   meadow = mix(meadow, vec3(dot(meadow, vec3(0.25, 0.65, 0.10))), 0.10);
+  // Nearer than a few kilometres it is tufts and stalks, not felt.
+  float tufts = 0.6 * noise(ground * vec2(0.75, 1.3) + 19.0) + 0.4 * noise(ground * vec2(0.22, 0.5) + 5.0);
+  meadow *= mix(vec3(1.0), mix(vec3(0.72, 0.76, 0.78), vec3(1.27, 1.22, 1.16), tufts), 0.85 * (1.0 - smoothstep(300.0, 3000.0, away)));
   if (uTropic > 0.0) meadow *= vec3(0.62, 0.80, 0.55);   // creepers and undergrowth, no pasture
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
@@ -665,7 +700,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     vec3 crop = mix(earth, lush, smoothstep(0.23, 0.27, tone));
     crop = mix(crop, dry, smoothstep(0.50, 0.54, tone));
     crop = mix(crop, ripe, smoothstep(0.73, 0.77, tone));
-    albedo = mix(albedo, crop * (0.92 + 0.16 * grain), uFields * smoothstep(0.1, 0.19, floor_) * (1.0 - smoothstep(0.22, 0.39, floor_)));
+    // The slope at one's feet is pasture, whatever grows down in the valley.
+    crop = mix(meadow, crop * (0.92 + 0.16 * grain), smoothstep(500.0, 1500.0, away));
+    albedo = mix(albedo, crop, uFields * smoothstep(0.1, 0.19, floor_) * (1.0 - smoothstep(0.22, 0.39, floor_)));
   }
 
   // Snow above the snow line of the season, and everywhere when it lies at the reported place. It comes to
@@ -701,18 +738,11 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uSea.x > 0.0) snow *= smoothstep(1.0, 4.5, above + 2.0 * (wide - 0.5));
   float window = 0.0;
   if (built > 0.0) {
-    // Dark wood and roofing, the golden trim of a roof, pale concrete, which in farmed country is weathered limestone. Snow lies on what is flat enough only.
-    vec3 own = mix(mix(vec3(0.085, 0.066, 0.052), vec3(0.62, 0.46, 0.14), smoothstep(0.83, 0.89, material)), mix(vec3(0.56, 0.57, 0.58), vec3(0.68, 0.62, 0.50) * (0.90 + 0.20 * noise(ground * vec2(0.09, 0.16))) * (0.93 + 0.14 * grain), uFields), smoothstep(0.93, 0.98, material));
-    // White paint has a high one.
-    own = mix(own, vec3(0.80, 0.79, 0.76), smoothstep(0.93, 0.98, material) * smoothstep(0.5, 0.7, tone));
-    // The edges of white paint are not to pass for windows.
-    window = built * smoothstep(uSea.x > 0.0 ? 0.78 : 0.6, uSea.x > 0.0 ? 0.95 : 0.9, tone) * (1.0 - smoothstep(0.83, 0.89, material));
-    // Painted wood has next to no tone.
-    own = mix(own, uSea.x > 0.0 ? vec3(0.255, 0.060, 0.042) * (0.72 + 0.56 * noise(vec2(ground.x * 1.1, height * 3.0))) : vec3(0.50, 0.075, 0.035), (1.0 - smoothstep(0.1, 0.2, tone)) * (1.0 - smoothstep(0.83, 0.89, material)));
-    // Thatch, weathered grey, in between; combed downwards.
-    float thatch = smoothstep(0.38, 0.46, tone) * (1.0 - smoothstep(0.54, 0.62, tone)) * (1.0 - smoothstep(0.83, 0.89, material));
-    own = mix(own, vec3(0.205, 0.178, 0.140) * (0.74 + 0.28 * noise(ground * vec2(1.9, 0.16)) + 0.32 * noise(ground * vec2(0.13, 0.21) + 5.0)), thatch);
-    albedo = mix(albedo, mix(own, vec3(0.16, 0.19, 0.23), window), built);
+    // Their colours come from a picture of their own, as square roots. Snow lies on what is flat enough only.
+    vec3 own = min(textureGrad(uPaint, t, dx, dy).rgb / all, 1.0);
+    // At an edge the tone is partly that of the grass or the depth of the water, which must not light up.
+    window = smoothstep(0.75, 1.0, built) * smoothstep(0.55, 0.9, tone) * smoothstep(0.90, 0.99, data.b);
+    albedo = mix(albedo, own * own, built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
   }
   albedo = mix(albedo, snowWhite() * (0.93 + 0.10 * tone + 0.10 * crust.z), snow);
@@ -757,7 +787,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && built + grown < 0.5) {
     // Waves run up the rocks, one after another, and drain off them.
     vec2 at = view.xy * away;
-    float run = (0.45 + 3.0 * uSea.x * uSea.z) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
+    float run = (1.1 + 2.6 * uSea.x * uSea.z) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
     float wash = lace(at + vec2(0.0, 2.0 * above), 0.80 * smoothstep(run + 0.3, run - 0.5, above), length(vec2(dx.x, dy.y)) * away * uTanHalf);
     albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5));
   }
@@ -771,6 +801,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   }
   float facing = sunFacing(n, max(snow, 0.8 * grown));   // light spreads among the needles, too
   vec3 lit = albedo * illumination(n, facing * baked, mix(0.18, 0.45, grown) + mix(0.92, 0.75, grown) * open, snow, day, dusk);
+  // The sunny ground lights up the shaded walls, or they would be too dark for what they are.
+  lit += albedo * built * sunColor() * 0.20 * open * (1.0 - abs(n.z)) * smoothstep(-2.0, 25.0, uSunAlt) * (1.0 - 0.9 * overcast());
   // Single crystals flash in the sun, close by only.
   float glint = snow * (1.0 - grown) * (1.0 - smoothstep(60.0, 500.0, away));
   if (glint > 0.0) lit += sunColor() * glint * facing * baked * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast())
@@ -778,6 +810,11 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   // Some rooms have their light on at night.
   if (window > 0.0) {
+    // By day the panes mirror the sky, each a little differently hung, or what stands before the house.
+    vec2 pane = floor(t * (uSea.x > 0.0 ? vec2(140.0, 60.0) : vec2(600.0, 380.0)));
+    vec3 way = normalize(view), back = reflect(way, normalize(n + 0.06 * (vec3(hash(pane), hash(pane + 7.0), hash(pane + 13.0)) - 0.5)));
+    vec3 mirrored = mix(vec3(0.10, 0.11, 0.09), mix(vec3(1.0), vec3(0.55, 0.72, 0.95), smoothstep(0.0, 0.7, back.z)), smoothstep(-0.05, 0.10, back.z + 0.05 * hash(pane + 3.0))) * horizonColor(day, dusk);
+    lit += mirrored * window * flat_ * (0.10 + 0.90 * pow(1.0 - clamp(-dot(way, n), 0.0, 1.0), 5.0)) * (0.4 + 0.6 * open);
     float on = step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.75;
     vec3 lamp = vec3(1.0, 0.70, 0.34);
     if (uRooms.z > 0.0) {
@@ -794,6 +831,11 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   }
 
   return vec4(veil(lit, t, away, height, day, dusk), data.b);
+}
+
+// Random from pixel to pixel, but spread evenly among neighbours, which leaves less grain than hash().
+float even(vec2 pixel) {
+  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
 }
 
 // Whether a ray mirrored in the water, away metres off and seen down the given slope, has run into the land at a point.
@@ -854,13 +896,15 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     // Mirror: walk up the picture until the reflected ray runs into something, then close in on it.
     vec2 hit = vec2(t.x, 2.0 * uHorizon - t.y);
     bool found = false;
-    float loose = 1.0 + (uReeds > 0.0 ? 0.0 : 0.045) * (hash(gl_FragCoord.xy + 3.0) - 0.5);
-    // Below a bank that is only as high as its reed the first steps have to be short ones.
-    float stride = hit.y + 0.35 - t.y, bend = uReeds > 0.0 ? 2.0 : 1.0;
-    for (int i = 1; uReflections > 0.0 && i <= 40; i++) {
-      float s = float(i) - hash(gl_FragCoord.xy), y = t.y + stride * pow(s / 40.0, bend);
+    float loose = 1.0 + (uReeds > 0.0 ? 0.0 : 0.045) * (even(gl_FragCoord.yx + 31.0) - 0.5);
+    // Below a bank that is only as high as its reed the first steps have to be short ones, and on a still canal all of
+    // them: where a ray only just clears an edge, long steps hit or miss it from pixel to pixel, which shows as grain.
+    float stride = hit.y + 0.35 - t.y, bend = uReeds > 0.0 ? 2.0 : 1.0, steps = uReeds > 0.0 ? 110.0 : 56.0;
+    float offset = even(gl_FragCoord.xy);
+    for (float i = 1.0; uReflections > 0.0 && i <= steps; i++) {
+      float s = i - offset, y = t.y + stride * pow(s / steps, bend);
       if (!meets(vec2(t.x, y), away, slope, loose)) continue;
-      float low = t.y + stride * pow(max(s - 1.0, 0.0) / 40.0, bend);
+      float low = t.y + stride * pow(max(s - 1.0, 0.0) / steps, bend);
       for (int k = 0; k < 4; k++) {
         float middle = 0.5 * (low + y);
         if (meets(vec2(t.x, middle), away, slope, loose)) y = middle; else low = middle;
@@ -910,8 +954,11 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
       float swell = uSea.x * uSea.z, wide = 5.0 + 34.0 * swell;
       float line = off / (7.0 + 9.0 * swell) + uTime / 6.0 + 1.6 * noise(place / 24.0) + 0.5 * noise(place / 6.0);
       float lull = noise(vec2(floor(line) * 7.3, 0.0) + place / 19.0);
-      float share = pow(1.0 - fract(line), 2.5) * smoothstep(wide, 0.25 * wide, off) * smoothstep(0.75 - 0.8 * swell, 1.0 - 0.6 * swell, lull + 0.25);
-      share = max(share, smoothstep(1.0 + 7.0 * swell, 0.0, off + 2.0 * noise(place / 3.0 - uTime * 0.1)) * (0.45 + 0.5 * swell));
+      // The picture has the distance from the shore in steps, which a sharp front would trace.
+      float share = pow(1.0 - fract(line), 2.5) * smoothstep(0.0, 0.16, fract(line)) * smoothstep(wide, 0.25 * wide, off) * smoothstep(0.75 - 0.8 * swell, 1.0 - 0.6 * swell, lull + 0.25);
+      // Even a calm ocean breaks on rocks.
+      float calm = uTropic > 0.0 ? 0.0 : 1.0 - swell;
+      share = max(share, smoothstep(1.0 + 7.0 * swell + 2.5 * calm, 0.0, off + 2.0 * noise(place / 3.0 - uTime * 0.1)) * (0.45 + 0.5 * swell + 0.2 * calm));
       float caps = 0.45 * uSea.x * smoothstep(0.18, 0.75, uSea.x);
       share = max(share, (uTropic > 0.0 ? 0.6 : 1.1) * smoothstep(0.24 - 0.34 * caps, 0.40 - 0.34 * caps, crest) * smoothstep(0.0, 0.1, caps));
       share = max(share, 0.35 * caps * (1.0 - seen));
@@ -1292,7 +1339,7 @@ void main() {
   color = vec4(finish(precipitation(lit, 2, 4, day, vec3(0.0)), 1.0, day), 1.0) * seen.a * uShown;
 }`;
 
-// Red deer in the foreground, see deer.js: capsules melted into one body, rounded and lit like the trees.
+// Red deer in the foreground, see deer.js: capsules, each round towards the viewer, melted into one body.
 export const DEER_BOX = [-1.05, -0.06, 2.95, 2.55];   // left, bottom, width, height around one, in shoulder heights
 export const deerVertex = `${common}
 uniform vec4 uBox;     // the same on the screen, 0..1; the width is negative when it looks to the left
@@ -1305,7 +1352,7 @@ void main() {
 
 export const deerFragment = `${common}${lighting}
 uniform vec4 uEnds[${MOST_PARTS}];    // of the capsules
-uniform vec4 uLooks[${MOST_PARTS}];   // radius at each end, material, on the far side
+uniform vec4 uLooks[${MOST_PARTS}];   // radius at each end, material, nearness
 uniform float uParts;
 uniform vec2 uMuzzle;
 uniform vec2 uEye;
@@ -1315,41 +1362,52 @@ uniform float uFacing;     // 1 to the right, -1 to the left
 in vec2 at;
 out vec4 color;
 
-float melted(float a, float b, float k) {
-  float h = max(k - abs(a - b), 0.0) / k;
-  return min(a, b) - h * h * k * 0.25;
-}
-
 void main() {
   vec2 p = at;
-  // Distance to the near side and the far side, and what the nearest part is made of.
-  vec2 body = vec2(1e3);
-  vec2 nearest = vec2(1e3);
-  vec2 made = vec2(0.0);
-  vec2 thick = vec2(0.1), sum = vec2(0.0), weights = vec2(1e-9);
+  // Every part is a height towards the viewer. The highest shows, and near the seams they blend, so that the limbs
+  // grow out of the body and overlap one another.
+  float outline = 1e3, total = 1e-20, far = 0.0, mane = 0.0, leg = 0.0, hoof = 0.0, contact = 0.0;
+  vec3 round = vec3(0.0);
+  float horn = 0.0, hornFar = 0.0, hornThick = 0.01;
+  vec3 hornRound = vec3(0.0, 0.0, 1.0);
   for (int i = 0; i < int(uParts); i++) {
     vec4 e = uEnds[i], look = uLooks[i];
     vec2 ab = e.zw - e.xy;
     float t = clamp(dot(p - e.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
     float radius = mix(look.x, look.y, t);
-    float d = length(p - e.xy - ab * t) - radius;
-    int side = look.w > 0.5 ? 1 : 0;
-    body[side] = melted(body[side], d, look.z > 0.5 ? 0.005 : 0.055);
-    if (d < nearest[side]) { nearest[side] = d; made[side] = look.z; thick[side] = radius; }
-    float weight = exp(-30.0 * d) * step(look.z, 0.5);
-    sum[side] += weight * radius;
-    weights[side] += weight;
+    vec2 off = p - e.xy - ab * t;
+    float away = length(off);
+    if (look.z == 2.0) {
+      // Tines thinner than a pixel are drawn fainter instead.
+      float drawn = max(radius, 0.6 * uPixel);
+      float share = clamp((drawn - away) / uPixel + 0.5, 0.0, 1.0) * radius / drawn;
+      if (share > 0.02 && share >= 0.7 * horn) {
+        float s = min(away / drawn, 1.0);
+        hornRound = vec3(off / max(away, 1e-5) * s, sqrt(1.0 - s * s));
+        hornFar = step(look.w, 0.0);
+        hornThick = radius;
+      }
+      horn = max(horn, share);
+      continue;
+    }
+    outline = min(outline, away - radius);
+    float s = min(away / radius, 1.0), up = sqrt(1.0 - s * s);
+    float weight = exp(26.0 * (look.w + 0.8 * radius * up - 3.0 * max(away - radius, 0.0)));
+    total += weight;
+    round += weight * vec3(off / max(away, 1e-5) * s, up);
+    far += weight * step(look.w, -0.01);
+    mane += weight * float(look.z == 3.0);
+    leg += weight * float(look.z == 4.0);
+    hoof += weight * float(look.z == 1.0);
+    if (look.z == 1.0) contact = max(contact, exp(-pow((p.x - e.x) / 0.085, 2.0) - pow((p.y - 0.03) / 0.024, 2.0)) * smoothstep(0.12, 0.05, e.y));
   }
-  // The limbs grow out of the body: taken from the nearest part alone, their shading would end at a hard line.
-  thick = mix(sum / weights, thick, step(vec2(0.5), made));
-  // Slopes of both sides, before anything is left out: a slope taken across the two, or next to nothing, is wrong.
-  vec4 slopes = vec4(dFdx(body.x) * uFacing, dFdy(body.x), dFdx(body.y) * uFacing, dFdy(body.y));
-  float edge = uPixel * 0.8;
-  // A coat has a ragged edge; hooves and antlers do not.
-  body += (noise(p * vec2(70.0, 45.0)) - 0.5) * 0.008 * step(made, vec2(0.5));
-  vec2 cover = smoothstep(vec2(edge), vec2(-edge), body);
+  far /= total; mane /= total; leg /= total; hoof /= total;
+  round = normalize(round / total + vec3(0.0, 0.0, 1e-3));
+  // A coat has a ragged edge, a mane more so.
+  outline += (noise(p * vec2(70.0, 45.0)) - 0.5) * (0.006 + 0.034 * mane);
+  float body = smoothstep(0.7 * uPixel, -0.7 * uPixel, outline);
   // Grass stands in front of the hooves.
-  float grass = 0.035 + 0.09 * noise(vec2(p.x * 23.0, 3.0)) * noise(vec2(p.x * 61.0, 7.0));
+  float grass = 0.030 + 0.09 * noise(vec2(p.x * 23.0, 3.0)) * noise(vec2(p.x * 61.0, 7.0));
   float clear = smoothstep(grass - uPixel, grass + uPixel, p.y);
   // The shadow is thrown away from the Sun, longer when it stands low, and softens under cloud.
   vec3 ahead = direction(0.0, uHeading);
@@ -1357,41 +1415,54 @@ void main() {
   float aside = dot(vec3(ahead.y, -ahead.x, 0.0), direction(max(uSunAlt, 2.0), uSunAz));
   float cast_ = -aside * uFacing * clamp(12.0 / max(uSunAlt, 12.0), 0.2, 1.0) * 0.45 * sunny;
   float shade = (0.25 + 0.20 * sunny) * exp(-pow((p.x - cast_) / (0.68 + 0.4 * abs(cast_)), 2.0) - pow((p.y - 0.03) / 0.05, 2.0));
-  float opaque = max(cover.x, cover.y) * clear;
+  shade = max(shade, 0.55 * contact);
+  float opaque = max(body, horn) * clear;
   if (max(opaque, shade) < 0.004) discard;
 
-  int side = cover.x > 0.5 || cover.y < cover.x ? 0 : 1;
-  float strands = noise(vec2(p.x * 26.0 + p.y * 14.0, p.y * 95.0 - p.x * 40.0));
-  float d = body[side];
-  // The normal leans outwards towards the edge of what is drawn, as on something round.
-  vec2 slope = side == 0 ? slopes.xy : slopes.zw;
-  slope = length(slope) > 1e-6 ? normalize(slope) : vec2(0.0, 1.0);
-  // Tines are too thin for that: their slopes from pixel to pixel would dot them.
-  float out_ = made[side] > 1.5 ? 0.35 : 1.0 - clamp(-d / max(thick[side], 0.03), 0.0, 1.0);
-  vec3 normal = normalize(vec3(ahead.y, -ahead.x, 0.0) * slope.x * out_ - ahead * sqrt(max(1.0 - out_ * out_, 0.0)) + vec3(0.0, 0.0, slope.y * out_));
+  // The far antler stands behind the head.
+  float antler = horn * (1.0 - hornFar * body);
+  bool bone = antler > 0.5 * body;
+  vec3 n = bone ? hornRound : round;
+  vec3 normal = vec3(ahead.y, -ahead.x, 0.0) * n.x * uFacing - ahead * n.z + vec3(0.0, 0.0, n.y);
 
-  // Red brown in summer, grey brown in winter; dark mane and legs, a pale rump.
-  vec3 coat = mix(vec3(0.29, 0.18, 0.105), vec3(0.22, 0.165, 0.125), max(uSeason.z, uSeason.y * 0.7));
-  float fur = strands * 0.55 + noise(p * vec2(9.0, 7.0)) * 0.45;
-  coat *= 0.66 + 0.68 * fur;
-  coat = mix(coat, coat * 0.6, smoothstep(0.36, 0.55, p.x) * smoothstep(0.62, 0.78, p.y));
-  coat = mix(coat, vec3(0.45, 0.36, 0.24), 0.55 * smoothstep(0.66, 0.50, p.y) * smoothstep(0.34, 0.52, p.y));
-  coat = mix(coat, coat * 0.42, smoothstep(0.55, 0.30, p.y) * step(p.x, 0.66));
-  coat = mix(coat, vec3(0.44, 0.35, 0.23) * (0.75 + 0.5 * fur), 0.8 * smoothstep(0.20, 0.08, length((p - uRump) * vec2(1.35, 0.85)) + 0.05 * (fur - 0.5)));
-  coat = mix(coat, vec3(0.40, 0.34, 0.27), 0.7 * smoothstep(0.10, 0.045, length(p - uMuzzle)));
-  coat = mix(coat, vec3(0.045, 0.035, 0.03), smoothstep(0.034, 0.018, length(p - uMuzzle - vec2(0.012, 0.006))));
-  coat = mix(coat, vec3(0.02, 0.015, 0.012), smoothstep(0.022 + uPixel, 0.022 - uPixel, length(p - uEye)));
-  if (made[side] > 1.5) coat = mix(vec3(0.36, 0.27, 0.17), vec3(0.70, 0.60, 0.43), smoothstep(0.016, 0.007, thick[side])) * (0.85 + 0.3 * fur);
-  else if (made[side] > 0.5) coat = vec3(0.07, 0.055, 0.045);
-  if (side == 1) coat *= 0.6;
+  // Red brown in summer, grey brown in winter, darker along the back.
+  float winter = max(uSeason.z, uSeason.y * 0.7);
+  vec3 coat = mix(vec3(0.215, 0.146, 0.092), vec3(0.182, 0.147, 0.116), winter);
+  float strands = noise(vec2(p.x * 26.0 + p.y * 14.0, p.y * 95.0 - p.x * 40.0));
+  float fur = strands * 0.5 + noise(p * vec2(9.0, 7.0)) * 0.5;
+  coat *= 0.72 + 0.56 * fur;
+  float trunk = smoothstep(0.55, 0.40, p.x) * (1.0 - leg) * (1.0 - far);
+  coat *= 1.0 - 0.30 * trunk * smoothstep(0.86, 0.98, p.y);
+  // A pale belly and inside of the thighs, a shaggy dark neck, legs of grey brown.
+  coat = mix(coat, vec3(0.36, 0.30, 0.22) * (0.8 + 0.4 * fur), 0.55 * trunk * smoothstep(0.62, 0.52, p.y) * smoothstep(-0.35, -0.75, n.y));
+  coat = mix(coat, vec3(0.115, 0.085, 0.062) * (0.6 + 0.8 * noise(vec2(p.x * 60.0 - p.y * 18.0, p.y * 16.0))), (0.62 + 0.18 * winter) * mane);
+  coat = mix(coat, vec3(0.125, 0.092, 0.066) * (0.8 + 0.4 * fur), 0.8 * leg);
+  // The cream patch on the rump has a dark border.
+  float patch_ = length((p - uRump) * vec2(1.25, 0.85)) + 0.05 * (fur - 0.5);
+  coat *= 1.0 - 0.22 * smoothstep(0.06, 0.0, abs(patch_ - 0.165)) * (1.0 - leg);
+  coat = mix(coat, vec3(0.36, 0.285, 0.185) * (0.7 + 0.6 * fur), 0.75 * smoothstep(0.155, 0.08, patch_) * (1.0 - leg));
+  // Greyer in the face, pale about the lips; the nose is black.
+  float face = length(p - mix(uEye, uMuzzle, 0.45));
+  coat = mix(coat, vec3(0.20, 0.155, 0.115) * (0.8 + 0.4 * fur), 0.6 * smoothstep(0.17, 0.08, face));
+  coat = mix(coat, vec3(0.40, 0.35, 0.28), 0.65 * smoothstep(0.085, 0.045, length(p - uMuzzle + vec2(0.01, 0.025))));
+  coat = mix(coat, vec3(0.030, 0.025, 0.022), smoothstep(0.036, 0.020, length(p - uMuzzle - vec2(0.012, 0.008))));
+  coat = mix(coat, vec3(0.012, 0.009, 0.008), smoothstep(0.014 + 0.6 * uPixel, 0.014 - 0.6 * uPixel, length(p - uEye)));
+  coat = mix(coat, vec3(0.045, 0.036, 0.030), hoof);
+  // Beams are dark and rough, the ends of the tines rubbed pale.
+  if (bone) coat = mix(vec3(0.17, 0.12, 0.080), vec3(0.50, 0.43, 0.32), smoothstep(0.010, 0.004, hornThick)) * (0.8 + 0.4 * fur) * (1.0 - 0.35 * hornFar);
+  // Little light gets in under the body and between the legs.
+  float open = bone ? 1.0 : mix(1.0, 0.45, far) * mix(1.0, 0.62, smoothstep(0.66, 0.50, p.y) * smoothstep(0.30, 0.50, p.y) * smoothstep(0.62, 0.45, abs(p.x))) * mix(0.70, 1.0, smoothstep(-0.9, 0.3, n.y));
+  // The body keeps the sun off what is under it, too.
+  float reached = bone ? 1.0 : open * open;
+  float out_ = 1.0 - n.z;
 
   float day = smoothstep(-8.0, 8.0, uSunAlt);
   float dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
   vec3 albedo = coat * (1.0 - 0.2 * uRain);
-  vec3 lit = albedo * illumination(normal, sunFacing(normal, 0.0), mix(0.42, 1.0, smoothstep(0.50, 0.82, p.y)) * mix(1.0, 0.75, smoothstep(0.6, 0.3, p.y)), 0.0, day, dusk);
+  vec3 lit = albedo * illumination(normal, sunFacing(normal, 0.25) * reached, open, 0.0, day, dusk);
   // With the Sun behind them their outline lights up.
   float behind = max(dot(ahead, direction(max(uSunAlt, 2.0), uSunAz)), 0.0);
-  lit += albedo * sunColor() * behind * behind * out_ * out_ * 0.9 * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - overcast());
+  lit += albedo * sunColor() * behind * behind * out_ * out_ * 0.8 * reached * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - overcast());
   lit = mix(lit, horizonColor(day, dusk), 0.28 * uFog);
   vec3 seen = finish(precipitation(lit, 2, 4, day, vec3(0.0)), 1.0, day);
   float alpha = opaque + (1.0 - opaque) * shade;

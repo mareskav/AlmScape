@@ -8,6 +8,7 @@
   "horizon": 0.42,
   "height": 897,
   "cloudBase": 0.365,
+  "paint": true,
   "glows": [
     [
       0.205,

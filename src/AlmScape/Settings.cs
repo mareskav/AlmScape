@@ -57,6 +57,8 @@ internal sealed partial class Settings
     public bool CloudsAtTheView { get; set; }         // fog and clouds by the weather there, too
     // Views that differ from View on a monitor, by device name.
     public Dictionary<string, string> MonitorViews { get; set; } = [];
+    // Starred in the settings window; when there are some, the tray menu offers only these.
+    public List<string> Favourites { get; set; } = [];
     public double PauseWhenCovered { get; set; } = 0.95;
 
     public static readonly (string Id, string Name)[] TimesOfDay =
@@ -200,6 +202,7 @@ internal sealed partial class Settings
         CustomAddress = IsAddress(CustomAddress) ? CustomAddress : "";
         TmepSensors = [.. (TmepSensors ?? []).Where(IsAddress)];
         MonitorViews = (MonitorViews ?? []).Where(pair => Views.All.Any(view => view.Id == pair.Value)).ToDictionary();
+        Favourites = [.. (Favourites ?? []).Where(id => Views.All.Any(view => view.Id == id)).Distinct()];
     }
 
     private static string Known(string? id, IEnumerable<(string Id, string Name)> choices, string fallback)

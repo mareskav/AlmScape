@@ -8,5 +8,6 @@
   "horizon": 0.68,
   "height": 864,
   "cloudBase": 0.584,
+  "paint": true,
   "fields": true
 }

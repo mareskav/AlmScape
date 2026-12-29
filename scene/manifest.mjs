@@ -13,7 +13,8 @@ export function manifest() {
     .map(file => file.slice(0, -'.json'.length))
     .filter(view => view !== BUILT_IN)
     .sort();
-  return Object.fromEntries(views.map(view => [view, ['data', 'normal', 'relief', 'shadow'].map(kind => {
+  const paints = view => JSON.parse(readFileSync(new URL(`${view}.json`, web), 'utf8')).paint ? ['paint'] : [];
+  return Object.fromEntries(views.map(view => [view, ['data', 'normal', ...paints(view), 'relief', 'shadow'].map(kind => {
     const bytes = readFileSync(new URL(`${view}-${kind}.webp`, web));
     return { file: `${view}-${kind}.webp`, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
   })]));

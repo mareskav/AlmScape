@@ -22,7 +22,7 @@ Todo está en la ventana **Configuración…** del menú del icono. Los cambios 
 
 ### Elegir el fondo
 
-En **Fondo** elige un país y después una imagen. Con varios monitores elige primero el monitor; cada uno puede tener su fondo. También desde el menú del icono: **Fondo → país → lugar**.
+En **Fondo** elige un país y después una imagen. Con varios monitores elige primero el monitor; cada uno puede tener su fondo. También desde el menú del icono: **Fondo → país → lugar**. Si marcas fondos con una estrella en la ventana, el menú ofrece solo esos y el que se ve.
 
 ### Poner tu ubicación
 

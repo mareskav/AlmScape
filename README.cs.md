@@ -22,7 +22,7 @@ Všechno najdeš v okně **Nastavení…**, které otevřeš z nabídky ikony u 
 
 ### Vybrat pozadí
 
-Na kartě **Pozadí** zvol stát a potom obrázek. S více monitory si nahoře nejdřív vyber monitor; každý může mít jiné pozadí. Totéž jde přímo z nabídky ikony: **Pozadí → stát → místo**.
+Na kartě **Pozadí** zvol stát a potom obrázek. S více monitory si nahoře nejdřív vyber monitor; každý může mít jiné pozadí. Totéž jde přímo z nabídky ikony: **Pozadí → stát → místo**. Pozadí můžeš v okně označit hvězdičkou; nabídka pak ukazuje jen označená a to právě zobrazené.
 
 ### Nastavit svou polohu
 

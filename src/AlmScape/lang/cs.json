@@ -169,5 +169,7 @@
   "Downloading…": "Stahuje se…",
   "Download failed": "Stažení se nezdařilo",
   "Could not download the background {0}. Click here for the log.": "Pozadí {0} se nepodařilo stáhnout. Klikněte sem pro protokol.",
-  "A background not yet on this computer is downloaded from GitHub when you choose it.": "Pozadí, které v tomto počítači ještě není, se po výběru stáhne z GitHubu."
+  "A background not yet on this computer is downloaded from GitHub when you choose it.": "Pozadí, které v tomto počítači ještě není, se po výběru stáhne z GitHubu.",
+  "Show in the tray menu": "Zobrazit v nabídce u hodin",
+  "Once you star some backgrounds, the tray menu offers only those and the one shown.": "Když některá pozadí označíš hvězdičkou, nabídka u hodin ukáže jen je a to právě zobrazené."
 }
