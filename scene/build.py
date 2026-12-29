@@ -483,12 +483,14 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
     seen = on_grid(in_sight(x, y, z, camera), z)
     chosen = []
     # As close together as crowns are; farther away, where one tree is a few pixels, somewhat fewer and larger.
+    # From a summit a crown close below the camera shows its single leaves, as big flat patches.
+    clear = 150 if LOWLAND else 12
     for near, far, spacing, larger in ((0, 900, 6.5, 1.0), (900, 2500, 5.2, 1.0), (2500, 5000, 6.5, 1.1),
                                        (5000, 9500, 9.0, 1.3), (9500, 18000, 14.0, 1.6)):
         px, py = np.meshgrid(np.arange(X_RANGE[0], X_RANGE[1], spacing), np.arange(Y_RANGE[0], Y_RANGE[1], spacing))
         ahead = px * forward[0] + py * forward[1]
         aside = px * right[0] + py * right[1]
-        keep = (ahead > 12) & (ahead >= near) & (ahead < far) & (np.abs(aside) < ahead * half + 40)
+        keep = (ahead > clear) & (ahead >= near) & (ahead < far) & (np.abs(aside) < ahead * half + 40)
         px, py = px[keep], py[keep]
         px = px + rng.uniform(-0.6, 0.6, px.shape) * spacing
         py = py + rng.uniform(-0.6, 0.6, py.shape) * spacing

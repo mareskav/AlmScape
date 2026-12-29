@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS } from '../src/AlmScape/web/weather.js';
+import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags } from '../src/AlmScape/web/weather.js';
 
 test('a thunderstorm brings rain, lightning and a closed sky', () => {
   const storm = fromOpenMeteo({ weather_code: 95, cloud_cover: 40, wind_speed_10m: 30, wind_direction_10m: 180 });
@@ -60,4 +60,12 @@ test('lakes freeze by the temperature, and by the season when there is none', ()
   assert.equal(frozen(fromOpenMeteo({ weather_code: 0, temperature_2m: 4 }), 1, 1800), 0);
   assert.equal(frozen(PRESETS.clear, 1, 1800), 1);
   assert.equal(frozen(PRESETS.clear, 1, 500), 0);
+});
+
+test('torn clouds come with cloud, rain and mornings, and vanish in thick fog', () => {
+  const noon = { altitude: 60, azimuth: 180 }, morning = { altitude: 8, azimuth: 90 };
+  assert.ok(rags(PRESETS.clear, noon) < rags(PRESETS.clear, morning));
+  assert.ok(rags(PRESETS.clear, noon) < rags(PRESETS.cloudy, noon));
+  assert.ok(rags(PRESETS.cloudy, noon) < rags(PRESETS.rain, noon));
+  assert.ok(rags(PRESETS.fog, noon) < rags(PRESETS.overcast, noon));
 });

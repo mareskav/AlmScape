@@ -77,5 +77,11 @@ export const frozen = ({ temperature }, winter, level) => (Number.isFinite(tempe
   ? clamp((1 - temperature) / 9)
   : winter * smoothstep(600, 1350, level));
 
+/** Torn cloud around the mountains, 0..1: it comes with clouds and rain, and rises on fine mornings; dense fog hides it. */
+export const rags = ({ cloud, fog, rain, snow }, sun) => {
+  const morning = sun.azimuth < 180 ? Math.exp(-(((sun.altitude - 8) / 14) ** 2)) : 0;
+  return clamp(0.15 + 0.75 * smoothstep(0.15, 0.9, cloud) + 0.3 * Math.max(rain, snow) + 0.35 * morning) * (1 - 0.7 * fog);
+};
+
 /** Wind across the picture in km/h, positive to the right, for a camera looking towards `heading`. */
 export const crosswind = ({ wind, from }, heading) => -wind * Math.sin(((from - heading) * Math.PI) / 180);

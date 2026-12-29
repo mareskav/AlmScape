@@ -8,7 +8,7 @@ import {
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
-import { crosswind, FAIR, fromMessage, frozen, PRESETS } from './weather.js';
+import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -225,6 +225,14 @@ async function load(view) {
 
 const dateOf = ({ daytime, latitude, longitude }) => momentAt(daytime, fixedTime ?? new Date(), latitude, longitude);
 
+/** Ours, with the fog and the clouds of the view's place if the host sends them. */
+function skyWeather() {
+  if (!scene.viewWeather) return weather;
+  const { cloud, fog } = fromOpenMeteo(scene.viewWeather);
+  // What falls here still needs a cloud above it.
+  return { ...weather, fog, cloud: weather.rain || weather.snow ? Math.max(cloud, weather.cloud) : cloud };
+}
+
 /** Whose temperature freezes the lake: the view's if the host sends it, otherwise ours; none in a chosen season. */
 function iceWeather() {
   if (scene.season !== 'auto') return {};
@@ -315,6 +323,7 @@ function draw(now) {
   breeze.forEach((speed, i) => { gusts[i] += (since * speed) / (weather.wind + 0.01); });
   drift += since * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
   drawnAt = now;
+  const above = skyWeather();
   const values = {
     uSize: [width, height],
     uTime: (now / 1000) % 3600,
@@ -341,8 +350,8 @@ function draw(now) {
     uSeason: [sky.season.spring, sky.season.autumn, sky.season.winter],
     uSnowLine: sky.season.snowLine,
     uGround: weather.ground,
-    uCloud: weather.cloud,
-    uFog: weather.fog,
+    uCloud: above.cloud,
+    uFog: above.fog,
     uRain: weather.rain,
     uSnow: weather.snow,
     uStorm: weather.storm,
@@ -355,6 +364,7 @@ function draw(now) {
     uReflections: effects.reflections,
     uPrecipitation: effects.precipitation,
     uMist: effects.mist,
+    uRags: effects.mist ? rags(above, sky.sun) : 0,
     uLightning: effects.lightning,
     uBirds: effects.birds,
     uSway: effects.sway,

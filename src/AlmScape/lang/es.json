@@ -150,5 +150,6 @@
   "Address of the JSON export of a sensor, starting with https:// or http://": "Dirección de la exportación JSON de un sensor, que empieza por https:// o http://",
   "The address has to start with https:// or http://.": "La dirección debe empezar por https:// o http://.",
   "Freeze lakes by the temperature at their place": "Helar los lagos según la temperatura de su lugar",
-  "Otherwise by the temperature where you are.": "Si no, según la temperatura donde estás."
+  "Fog and clouds by the weather at the background's place": "Niebla y nubes según el tiempo en el lugar del fondo",
+  "Otherwise by the weather where you are.": "Si no, según el tiempo donde estás."
 }

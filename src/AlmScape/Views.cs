@@ -10,15 +10,15 @@ internal static class Views
 
     private static readonly Lazy<IReadOnlyList<(string Id, string Name, string Country)>> Found = new(Read);
 
-    private static readonly Dictionary<string, (double Latitude, double Longitude, double Level)> Water = [];
+    private static readonly Dictionary<string, (double Latitude, double Longitude, double Level, bool Lake)> Where = [];
 
-    /// <summary>Where the views with a lake are, and how high the lake lies.</summary>
-    public static IReadOnlyDictionary<string, (double Latitude, double Longitude, double Level)> Lakes
+    /// <summary>Where each view is; the height is that of its lake, or of the viewpoint without one.</summary>
+    public static IReadOnlyDictionary<string, (double Latitude, double Longitude, double Level, bool Lake)> Places
     {
         get
         {
             _ = All; // filled while reading
-            return Water;
+            return Where;
         }
     }
 
@@ -37,9 +37,12 @@ internal static class Views
                     var id = Path.GetFileNameWithoutExtension(file);
                     views.Add((id, title, country ?? ""));
                     var root = document.RootElement;
-                    if (root.TryGetProperty("lake", out var level) && root.TryGetProperty("latitude", out var latitude)
-                        && root.TryGetProperty("longitude", out var longitude))
-                        Water[id] = (latitude.GetDouble(), longitude.GetDouble(), level.GetDouble());
+                    if (root.TryGetProperty("latitude", out var latitude) && root.TryGetProperty("longitude", out var longitude)
+                        && root.TryGetProperty("height", out var height))
+                    {
+                        var lake = root.TryGetProperty("lake", out var level);
+                        Where[id] = (latitude.GetDouble(), longitude.GetDouble(), (lake ? level : height).GetDouble(), lake);
+                    }
                 }
             }
             catch (Exception error) when (error is IOException or JsonException)

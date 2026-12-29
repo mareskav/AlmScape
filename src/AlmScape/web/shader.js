@@ -44,6 +44,7 @@ uniform float uDrift;     // how far the clouds have moved
 uniform float uReflections;
 uniform float uPrecipitation;
 uniform float uMist;
+uniform float uRags;      // how much torn cloud drifts around the mountains, 0..1
 uniform float uLightning;
 uniform float uBirds;
 uniform float uSway;         // only the trees in front move
@@ -232,6 +233,11 @@ vec3 snowGrain(vec2 q) {
   return fine + 0.8 * coarse;
 }
 
+// Height of the snow blown into drifts on a flat, around 0.5.
+float drifts(vec2 g) {
+  return 0.6 * noise(g / 55.0) + 0.27 * noise(g / 17.0 + 5.0) + 0.13 * noise(g / 5.0);
+}
+
 // Falling streaks in up to three depths, the nearest first. p is in screen heights.
 float rainfall(vec2 p, int depths) {
   float sum = 0.0;
@@ -250,25 +256,34 @@ float rainfall(vec2 p, int depths) {
   return sum;
 }
 
-// Flakes in up to five depths, from a few large ones out of focus to many small ones. p is in screen heights.
+// Flakes in up to six depths: a few large ones out of focus, then ever smaller, fainter and more of them, down to a
+// fine curtain. p is in screen heights.
 float snowfall(vec2 p, int depths) {
   float sum = 0.0;
+  // It comes in waves: thicker here, thinner there.
+  float waves = 0.55 + 0.9 * noise(p * vec2(1.6, 2.4) + vec2(-uTime * (0.05 + uWind * 0.004), uTime * 0.11));
   for (int i = 0; i < depths; i++) {
-    float f = float(i);
-    float s = 9.0 * pow(1.75, f);
+    float f = float(i), near = f / 5.0;
+    float s = 5.0 * pow(1.7, f);
     // The near ones fall faster across the picture; all of them wander with the gusts.
-    vec2 g = p * s + vec2(-uTime * uWind * 0.05 + 0.4 * sin(uTime * 0.35 + p.y * 3.0 + f * 2.0), uTime * (1.5 + 0.25 * f)) + f * 17.3;
+    vec2 g = p * s + vec2(-uTime * uWind * 0.006 * s + 0.5 * sin(uTime * 0.35 + p.y * 3.0 + f * 2.0),
+      uTime * s * mix(0.20, 0.045, near)) + f * 17.3;
     vec2 cell = floor(g);
     float h = hash(cell + f * 13.0);
-    if (h < 1.0 - uSnow * (0.22 + 0.11 * f)) continue;
+    if (h < 1.0 - uSnow * waves * mix(0.10, 0.62, sqrt(near))) continue;
     float k = hash(cell + 71.0);
-    float size = (0.05 + 0.08 * k * k) * (1.0 + 0.15 * f);
-    vec2 centre = 0.27 + 0.46 * fract(vec2(k, h) * 97.0) + vec2(0.06 * sin(uTime * (0.6 + 0.6 * k) + h * 400.0), 0.0);
+    float radius = (i == 0 ? 0.0085 : 0.0062 * pow(0.72, f - 1.0)) * (0.6 + 0.8 * k * k) * s;
+    // Each flutters in its own way.
+    vec2 centre = 0.3 + 0.4 * fract(vec2(k, h) * 97.0)
+      + 0.09 * vec2(sin(uTime * (0.7 + 1.1 * k) + h * 400.0), 0.5 * sin(uTime * (1.3 + k) + h * 170.0));
     vec2 d = g - cell - centre;
-    d.y *= 0.85;
-    // Out of focus they are larger and fainter.
-    float soft = 1.0 - smoothstep(size * mix(0.1, 0.55, min(f / 2.0, 1.0)), size, length(d));
-    sum += soft * min(0.45 + 0.25 * f, 0.95 - 0.13 * max(f - 2.0, 0.0));
+    d.y *= 0.8;   // drawn out a little by the fall
+    // Clumps of crystals: no round dots.
+    float ragged = 1.0 + 0.5 * (noise(d / radius * 1.7 + h * 90.0) - 0.5);
+    float soft = smoothstep(1.25, i == 0 ? 0.0 : 0.25, length(d) / (radius * ragged));
+    // Turning, it catches more and less light.
+    float turn = 0.78 + 0.22 * sin(uTime * (1.5 + 2.0 * k) + h * 900.0);
+    sum += soft * turn * (i == 0 ? 0.34 : i == 1 ? 0.7 : 0.92 - 0.11 * (f - 2.0));
   }
   return sum;
 }
@@ -290,7 +305,7 @@ vec3 grade(vec3 col, float land, float day) {
 vec3 precipitation(vec3 col, int streaks, int flakes, float day) {
   vec2 p = gl_FragCoord.xy / uSize.y;
   if (uPrecipitation * uRain > 0.0) col = mix(col, mix(vec3(0.25, 0.30, 0.40), vec3(0.78, 0.81, 0.85), day), min(rainfall(p, streaks), 1.0) * 0.24);
-  if (uPrecipitation * uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p, flakes), 1.0) * 0.85);
+  if (uPrecipitation * uSnow > 0.0) col = mix(col, mix(vec3(0.45, 0.50, 0.62), vec3(0.97, 0.98, 1.0), day), min(snowfall(p, flakes), 1.0) * 0.8);
   return col;
 }
 
@@ -684,12 +699,18 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   }
   if (ice > 0.0) {
     // Snow on it, in drifts along the wind, and between them bare ice, dark and smooth.
-    vec2 g = vec2(q.x * 0.35, q.y);
-    float drift = 0.65 * noise(g / 70.0) + 0.23 * noise(g / 19.0 + 5.0) + 0.12 * noise(g / 6.0);
-    float cover = smoothstep(0.18, 0.52, drift + 0.12);
-    vec3 up = normalize(vec3(0.5 * (drift - 0.5), 0.25 * (drift - 0.5), 1.0));
-    vec3 frozen = mix(vec3(0.34, 0.36, 0.36), snowWhite() * (0.92 + 0.35 * (drift - 0.5)), cover)
-      * illumination(up, sunny * sunFacing(up, cover), 1.0, cover, day, dusk);
+    vec2 g = vec2(q.x * 0.7, q.y);
+    float drift = drifts(g);
+    float cover = smoothstep(0.34, 0.50, drift + 0.12 * (noise(g / 2.3) - 0.5));
+    // Their slopes turn to the sun or away from it, and the wind has combed the surface.
+    vec2 slant = vec2(drifts(g + vec2(3.0, 0.0)), drifts(g + vec2(0.0, 3.0))) - drift;
+    float close = 1.0 - smoothstep(60.0, 600.0, away);
+    vec3 crust = close > 0.0 ? snowGrain(q * vec2(0.022, 0.05)) * close : vec3(0.0);
+    vec3 up = normalize(vec3((-slant * 3.5 - crust.xy * 0.35) * cover, 1.0));
+    // The hollows lie in the blue of the sky.
+    vec3 white = snowWhite() * mix(vec3(0.80, 0.86, 0.97), vec3(1.05), smoothstep(0.36, 0.72, drift)) * (1.0 + 0.10 * crust.z);
+    vec3 bare = vec3(0.24, 0.30, 0.33) * (0.75 + 0.5 * noise(g / 9.0 + 7.0));
+    vec3 frozen = mix(bare, white, cover) * illumination(up, sunny * sunFacing(up, cover), 1.0, cover, day, dusk);
     float glaze = (1.0 - cover) * (0.04 + 0.96 * pow(1.0 - down, 5.0));
     frozen = mix(frozen, horizonColor(day, dusk), glaze);
     // Wet and grey along its edge.
@@ -741,6 +762,27 @@ float birds(vec2 p, float horizon) {
   return min(sum, 1.0);
 }
 
+// Torn clouds that drift by: along the slopes, and in the valleys where one looks down on the land. They are sampled
+// at three distances, so that a mountain hides what is behind it and near ones pass faster than far ones.
+vec3 rags(vec3 col, vec2 t, float away, float day, float dusk) {
+  vec3 white = mix(horizonColor(day, dusk), greyColor(day) * 1.3, 0.5);
+  float low = uFields > 0.5 ? -520.0 : 40.0, high = uFields > 0.5 ? -180.0 : 750.0;
+  for (int i = 2; i >= 0; i--) {
+    float far = i == 0 ? 1400.0 : i == 1 ? 3200.0 : 7000.0;
+    if (away < far - 500.0) continue;
+    vec3 at = ray(t) * far;
+    float band = (at.z - low) / (high - low);
+    if (band <= 0.0 || band >= 1.0) continue;
+    vec2 q = vec2(at.x / 650.0 - uDrift * 3.0, at.z / 190.0) + float(i) * 17.3;
+    // They change their shape while they move.
+    q += 0.6 * vec2(noise(q * 0.7 + uTime * 0.012), noise(q * 0.7 - uTime * 0.009));
+    float from = mix(0.72, 0.42, uRags);
+    float cloud = smoothstep(from, from + 0.28, fbm(q, 5)) * smoothstep(0.0, 0.3, band) * smoothstep(1.0, 0.55, band);
+    col = mix(col, white, cloud * smoothstep(far - 500.0, far + 500.0, away) * mix(0.55, 0.9, uRags));
+  }
+  return col;
+}
+
 vec3 glows(vec2 t) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 4; i++) {
@@ -771,6 +813,11 @@ void main() {
   if (LAKES) col = lake(t, dx, dy, scale, day, dusk);
   else if (near.a < 0.999) col = skyAt(uv, day, dusk);
   col = mix(col, near.rgb, near.a);
+  if (uRags > 0.0) {
+    // The lake shows them upside down, fainter.
+    if (water > 0.5) col = mix(col, rags(col, vec2(t.x, 2.0 * uHorizon - t.y), 1e5, day, dusk), 0.4);
+    else col = rags(col, t, near.a < 0.5 ? 1e5 : away, day, dusk);
+  }
 
   vec2 p = gl_FragCoord.xy / uSize.y;
   // Birds fly by day in dry weather, in front of everything but the near trees.
@@ -782,7 +829,7 @@ void main() {
   // The air around lit buildings, and fainter in the lake before them.
   vec3 halo = LAKES ? 0.45 * glows(vec2(t.x, 2.0 * uHorizon - t.y)) : glows(t);
   col += halo * (1.0 - day) * (1.0 + uFog);
-  col = precipitation(col, 3, 5, day);
+  col = precipitation(col, 3, 6, day);
   color = vec4(finish(col, max(near.a, water), day), 1.0);
 }`;
 export const fragment = scenery(false);
