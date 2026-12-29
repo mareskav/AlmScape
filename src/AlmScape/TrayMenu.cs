@@ -9,10 +9,13 @@ internal sealed class TrayMenu : ContextMenuStrip
     private readonly WeatherService _weather;
     private readonly UpdateService _updates;
 
-    public bool Paused { get; private set; }
+    /// <summary>Set here and in the settings window; not kept in the file.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool Paused { get; set; }
 
     /// <summary>A setting or Paused has changed.</summary>
     public event Action? Changed;
+    public event Action? SettingsWanted;
     public event Action? LocationWanted;
     public event Action? SensorsWanted;
     public event Action? SourceWanted;
@@ -34,6 +37,7 @@ internal sealed class TrayMenu : ContextMenuStrip
 
         Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
         if (_updates.Newer is { } newer) Items.Add(Command(T("Download AlmScape {0}…", newer), () => Browse(_updates.Page)));
+        Items.Add(Command("Settings…", () => SettingsWanted?.Invoke()));
         Items.Add(new ToolStripSeparator());
         // What the picture shows.
         Items.Add(ViewMenu());
@@ -66,7 +70,11 @@ internal sealed class TrayMenu : ContextMenuStrip
         // The program.
         Items.Add(Toggle("Pause", Paused, on => Paused = on));
         var autostart = new ToolStripMenuItem(T("Start with Windows")) { Checked = Autostart.Enabled };
-        autostart.Click += (_, _) => Autostart.Set(!autostart.Checked);
+        autostart.Click += (_, _) =>
+        {
+            Autostart.Set(!autostart.Checked);
+            Changed?.Invoke(); // for the settings window
+        };
         Items.Add(autostart);
         var more = new ToolStripMenuItem(T("More"));
         more.DropDownItems.AddRange(
@@ -74,13 +82,9 @@ internal sealed class TrayMenu : ContextMenuStrip
             Choice("Language", Languages, _settings.Language, id => _settings.Language = id),
             Toggle("Look up place names", _settings.LookUpPlaceNames, on => _settings.LookUpPlaceNames = on),
             Toggle("Check for updates", _settings.CheckForUpdates, on => _settings.CheckForUpdates = on),
-            Command("Edit settings file", () =>
-            {
-                if (!File.Exists(Settings.FilePath)) _settings.Save();
-                Open(Settings.FilePath);
-            }),
+            Command("Edit settings file", () => EditSettings(_settings)),
             Command("Log", () => Open(Log.FilePath)),
-            Command("Licences", () => Open(Path.Combine(WebAssets.Folder, "notices.txt"))),
+            Command("Licences", OpenLicences),
         ]);
         Items.Add(more);
         Items.Add(new ToolStripSeparator());
@@ -209,6 +213,14 @@ internal sealed class TrayMenu : ContextMenuStrip
         ]);
         return menu;
     }
+
+    public static void EditSettings(Settings settings)
+    {
+        if (!File.Exists(Settings.FilePath)) settings.Save();
+        Open(Settings.FilePath);
+    }
+
+    public static void OpenLicences() => Open(Path.Combine(WebAssets.Folder, "notices.txt"));
 
     public static void Browse(string address)
     {

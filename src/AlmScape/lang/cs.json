@@ -111,5 +111,17 @@
   "Could not start the wallpaper. Click here for the log.": "Tapetu se nepodařilo spustit. Kliknutím otevřeš log.",
   "(paused)": "(pozastaveno)",
   "AlmScape is already running. Its icon is in the notification area of the taskbar.": "AlmScape už běží. Jeho ikona je v oznamovací oblasti na hlavním panelu.",
-  "To start another version, choose Exit in the menu of that icon first.": "Jinou verzi spustíš, když nejdřív v nabídce té ikony zvolíš Ukončit."
+  "To start another version, choose Exit in the menu of that icon first.": "Jinou verzi spustíš, když nejdřív v nabídce té ikony zvolíš Ukončit.",
+  "Settings…": "Nastavení…",
+  "AlmScape settings": "AlmScape – nastavení",
+  "Settings": "Nastavení",
+  "Program": "Program",
+  "Monitor": "Monitor",
+  "Continue": "Pokračovat",
+  "The wallpaper is paused, so changes show as a still picture.": "Tapeta je pozastavená, změny uvidíš jako nehybný obrázek.",
+  "The pictures show spring on a sunny day. The wallpaper itself follows the time and weather.": "Náhledy ukazují jaro za slunečného dne. Tapeta sama se řídí denní dobou a počasím.",
+  "Once a day on GitHub. Nothing is downloaded by itself.": "Jednou denně na GitHubu. Nic se samo nestahuje.",
+  "Files": "Soubory",
+  "Changes saved in the file show here within a few seconds.": "Změny uložené v souboru se během pár vteřin projeví i tady.",
+  "The settings window could not be opened.": "Okno nastavení se nepodařilo otevřít."
 }

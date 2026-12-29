@@ -1,0 +1,200 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace AlmScape;
+
+/// <summary>
+/// The settings window: a page in WebView2. The page only asks; what may be changed, and to what, is decided
+/// here. Its messages are never logged, because later tabs send keys and private addresses through them.
+/// </summary>
+internal sealed class SettingsForm : Form
+{
+    private const string Page = "https://almscape.invalid/settings.html";
+
+    private readonly Settings _settings;
+    private readonly TrayMenu _menu;
+    private readonly UpdateService _updates;
+    private readonly WebView2 _view = new()
+    {
+        Dock = DockStyle.Fill, DefaultBackgroundColor = SystemColors.Control, AllowExternalDrop = false,
+    };
+    private bool _ready;
+
+    /// <summary>A setting or Paused has been changed in the window.</summary>
+    public event Action? Changed;
+
+    public SettingsForm(Settings settings, TrayMenu menu, UpdateService updates)
+    {
+        (_settings, _menu, _updates) = (settings, menu, updates);
+        Text = T("AlmScape settings");
+        Icon = AppInfo.Icon(SystemInformation.IconSize);
+        StartPosition = FormStartPosition.CenterScreen;
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
+        Size Fit(int width, int height)
+        {
+            var size = LogicalToDeviceUnits(new Size(width, height));
+            return new Size(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
+        }
+        Size = Fit(960, 660);
+        MinimumSize = Fit(720, 520);
+        Controls.Add(_view);
+        // Autostart and the like may have been changed elsewhere meanwhile.
+        Activated += (_, _) => Push();
+    }
+
+    public async Task StartAsync(CoreWebView2Environment environment)
+    {
+        await _view.EnsureCoreWebView2Async(environment);
+        var core = _view.CoreWebView2;
+        var options = core.Settings;
+        options.AreDefaultContextMenusEnabled = false;
+        options.AreDevToolsEnabled = false;
+        options.IsStatusBarEnabled = false;
+        options.AreBrowserAcceleratorKeysEnabled = false;
+        options.AreHostObjectsAllowed = false;
+        options.IsGeneralAutofillEnabled = false;
+        options.IsPasswordAutosaveEnabled = false;
+        options.IsSwipeNavigationEnabled = false;
+        core.SetVirtualHostNameToFolderMapping("almscape.invalid",
+            WebAssets.Folder, CoreWebView2HostResourceAccessKind.Allow);
+        // The page stays where it is and opens nothing.
+        core.NavigationStarting += (_, e) => e.Cancel = e.Uri != Page;
+        core.FrameNavigationStarting += (_, e) => e.Cancel = true;
+        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+        core.DownloadStarting += (_, e) => e.Cancel = true;
+        core.WebMessageReceived += (_, e) =>
+        {
+            if (e.Source != Page) return;
+            try
+            {
+                using var message = JsonDocument.Parse(e.WebMessageAsJson);
+                Receive(message.RootElement);
+            }
+            // Every kind, and only its name: left to the general handler, its text could reach the log
+            // with a part of the message in it.
+            catch (Exception error)
+            {
+                Log.Write($"settings window: bad message, {error.GetType().Name}");
+            }
+        };
+        core.ProcessFailed += (_, failure) =>
+        {
+            Log.Write($"settings window: process failed: {failure.ProcessFailedKind}");
+            // The next "Settings…" makes it anew. Not from inside the browser's own event.
+            if (failure.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
+                or CoreWebView2ProcessFailedKind.RenderProcessExited) BeginInvoke(Close);
+        };
+        core.Navigate(Page);
+    }
+
+    /// <summary>Tells the page how things stand. It shows nothing else.</summary>
+    public void Push()
+    {
+        if (!_ready || IsDisposed) return;
+        Text = T("AlmScape settings");
+        var screens = Screen.AllScreens;
+        var shown = screens.Select(screen => _settings.ViewFor(screen.DeviceName)).Distinct().ToArray();
+        var state = JsonSerializer.Serialize(new
+        {
+            language = Texts.Language,
+            words = Texts.Words,
+            paused = _menu.Paused,
+            version = AppInfo.Version,
+            newer = _settings.CheckForUpdates ? _updates.Newer : null,
+            views = Views.All.Select(view => new { id = view.Id, name = T(view.Name) }),
+            view = shown.Length == 1 ? shown[0] : null,
+            monitors = screens.Select((screen, i) => new
+            {
+                id = screen.DeviceName,
+                number = i + 1,
+                main = screen.Primary,
+                width = screen.Bounds.Width,
+                height = screen.Bounds.Height,
+                view = _settings.ViewFor(screen.DeviceName),
+            }),
+            languages = Texts.Languages.Select(language => new { id = language.Id, name = T(language.Name) }),
+            languageChoice = _settings.Language,
+            autostart = Autostart.Enabled,
+            checkForUpdates = _settings.CheckForUpdates,
+        });
+        try
+        {
+            _view.CoreWebView2.PostWebMessageAsJson(state);
+        }
+        // The browser process is gone, and its event has not come yet.
+        catch (Exception error) when (error is InvalidOperationException or COMException)
+        {
+            Log.Write($"settings window: {error.GetType().Name}");
+        }
+    }
+
+    private void Receive(JsonElement message)
+    {
+        switch (message.GetProperty("type").GetString())
+        {
+            case "ready":
+                _ready = true;
+                Push();
+                break;
+            case "set":
+                if (Set(message.GetProperty("key").GetString(), message.GetProperty("value"), message)) Changed?.Invoke();
+                else Log.Write("settings window: change refused");
+                break;
+            case "open":
+                Open(message.GetProperty("what").GetString());
+                break;
+        }
+    }
+
+    /// <summary>Takes one setting from the page, if it is one of these and the value is one it can have.</summary>
+    private bool Set(string? key, JsonElement value, JsonElement message)
+    {
+        switch (key)
+        {
+            case "view":
+                var view = value.GetString();
+                if (!Views.All.Any(known => known.Id == view)) return false;
+                if (!message.TryGetProperty("monitor", out var monitor))
+                {
+                    _settings.View = view!;
+                    _settings.MonitorViews.Clear();
+                    return true;
+                }
+                var name = monitor.GetString();
+                if (!Screen.AllScreens.Any(screen => screen.DeviceName == name)) return false;
+                _settings.MonitorViews[name!] = view!;
+                return true;
+            case "language":
+                var language = value.GetString();
+                if (!Texts.Languages.Any(known => known.Id == language)) return false;
+                _settings.Language = language!;
+                return true;
+            case "paused":
+                _menu.Paused = value.GetBoolean();
+                return true;
+            case "autostart":
+                Autostart.Set(value.GetBoolean());
+                return true;
+            case "checkForUpdates":
+                _settings.CheckForUpdates = value.GetBoolean();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // Each a fixed thing to open: the page names it and gives no path or address.
+    private void Open(string? what)
+    {
+        switch (what)
+        {
+            case "settingsFile": TrayMenu.EditSettings(_settings); break;
+            case "log": TrayMenu.Open(Log.FilePath); break;
+            case "licences": TrayMenu.OpenLicences(); break;
+            case "download" when _updates.Newer is not null: TrayMenu.Browse(_updates.Page); break;
+        }
+    }
+}

@@ -23,6 +23,9 @@ internal static class Texts
         ? chosen
         : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
+    /// <summary>All translations of the language chosen, for the settings page.</summary>
+    public static IReadOnlyDictionary<string, string> Words => Of(Language);
+
     public static string T(string english) => Of(Language).GetValueOrDefault(english, english);
 
     public static string T(string english, params object[] values) => string.Format(CultureInfo.CurrentCulture, T(english), values);
