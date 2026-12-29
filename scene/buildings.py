@@ -119,7 +119,7 @@ def drum(role, cx, cy, radius, z0, z1, sides=16):
     return role, v, f + [tuple(range(sides, 2 * sides))]
 
 
-# Spiš Castle is traced from a photograph taken from the hills south of it: places are given as they appear in that
+# Spiš Castle is traced from a photograph taken from the hills south-east of it: places are given as they appear in that
 # picture (639 pixels of it across, 425 down from its top at 72), and how many metres nearer (-) or farther (+) than
 # the middle of the castle they stand. Heights are above the sea, as the camera looks level from EYE.
 SPIS_AWAY, SPIS_EYE, SPIS_BEARING = 600.0, 625.0, 310.0

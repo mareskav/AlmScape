@@ -894,14 +894,17 @@ def build(name):
     z, near, crag = shape(x, y, z, CLEARED)
     forest_share, rock, hold, sky = classify(x, y, z, broad, water)
     if CLEARED:
-        # Meadow around a castle, with bushes here and there; its rock stays bare.
-        bushes = 0.9 * smooth(0.52, 0.60, fractal(x, y, 55, 4, 57)) * smooth(10, 25, near) * (1 - rock)
+        # Grazed meadow around a castle, no woods; its rock stays bare.
         round_about = smooth(260, 160, near)
-        forest_share = forest_share * (1 - round_about) + bushes * round_about
+        forest_share = forest_share * (1 - round_about)
         rock = np.maximum(rock * (1 - 0.8 * smooth(30, 80, near) * round_about), crag)
     classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
     # A lowland has no lake, so the place of its depth takes the tone of the fields.
     deep = fields(x, y)[0] if LOWLAND else depth_of(x, y, water)
+    if CLEARED:
+        # Grazed grass lies round a castle hill, not crops.
+        round_about = smooth(420, 300, near)
+        deep = deep * (1 - round_about) + 0.4 * round_about
     lie = make_image("lie", np.stack([hold, on_grid(sky, z), deep], axis=-1))
 
     passes = {kind: materials(kind, classes, lie) for kind in ("normal", "data", "shadow", "relief")}
