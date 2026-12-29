@@ -28,9 +28,10 @@ const percent = value => (value >= 10 ? `${Math.round(value)} %` : '');
 
 /**
  * What the card shows of an Open-Meteo forecast with "current", "hourly" and "daily" blocks, their times being
- * those of the place. `now` is in milliseconds, `language` is "cs" or anything else for English.
+ * those of the place. `now` is in milliseconds, `language` is "cs" or anything else for English. `layout` is "hours" for the
+ * coming day hour by hour, "days" for the next days, and anything else for a few hours and the days.
  */
-export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, daily }, now, language) {
+export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, daily }, now, language, layout) {
   const weather = (code, night) => {
     const { icon, name } = condition(code, night);
     return { icon, name: translate(name, language) };
@@ -38,9 +39,12 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
   // The time of the place, written as if it were UTC.
   const local = new Date(now + offset * 1000).toISOString();
   const later = hourly.time.map((time, i) => ({ time, i })).filter(({ time }) => time > local.slice(0, 16));
-  // Sources differ in how far apart their hours are; the card shows them about three hours apart.
+  // Sources differ in how far apart their hours are; the card shows them about three hours apart,
+  // or each of those in the coming day.
+  const wholeDay = layout === 'hours';
+  const end = new Date(now + offset * 1000 + 24 * HOUR).toISOString().slice(0, 16);
   const spacing = later.length > 1 ? Date.parse(later[1].time) - Date.parse(later[0].time) : HOUR;
-  const step = Math.max(1, Math.round((3 * HOUR) / spacing));
+  const step = Math.max(1, Math.round(((wholeDay ? 1 : 3) * HOUR) / spacing));
   return {
     now: {
       ...weather(current.weather_code, current.is_day === 0),
@@ -49,7 +53,8 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
       humidity: Math.round(current.relative_humidity_2m),
       wind: Math.round(current.wind_speed_10m),
     },
-    hours: later.filter((_, at) => at % step === 0).slice(0, 4).map(({ time, i }) => {
+    hours: (layout === 'days' ? [] : later.filter(({ time }, at) => at % step === 0 && time <= end)
+      .slice(0, wholeDay ? 24 : 4)).map(({ time, i }) => {
       const hour = Number(time.slice(11, 13));
       return {
         label: time.slice(11, 16),
@@ -59,7 +64,7 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
         hour,
       };
     }),
-    days: daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, 3)
+    days: (wholeDay ? [] : daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, 5))
       .map(({ date, i }) => ({
         label: new Date(Date.parse(date)).toLocaleDateString(language === 'cs' ? 'cs-CZ' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }),
         ...weather(daily.weather_code[i]),
@@ -120,12 +125,12 @@ function buildForecast({ now, hours, days }, language) {
       element('span', 'about', element('b', '', now.name),
         element('span', '', `${translate('Feels like', language)} ${now.feels}`),
         element('span', '', `${translate('Wind', language)} ${now.wind} km/h · ${now.humidity} %`))),
-    element('div', 'hours', ...hours.map(hour => element('div', '',
+    ...(hours.length ? [element('div', 'hours', ...hours.map(hour => element('div', '',
       element('span', '', hour.label), element('span', 'icon', hour.icon),
-      element('b', '', hour.temperature), element('span', 'rain', hour.rain)))),
-    element('div', 'days', ...days.map(day => element('div', '',
+      element('b', '', hour.temperature), element('span', 'rain', hour.rain))))] : []),
+    ...(days.length ? [element('div', 'days', ...days.map(day => element('div', '',
       element('span', 'day', day.label), element('span', 'icon', day.icon), element('span', 'rain', day.rain),
-      element('span', 'low', day.low), element('b', '', day.high)))),
+      element('span', 'low', day.low), element('b', '', day.high))))] : []),
   ];
 }
 
@@ -133,10 +138,10 @@ let shown = null;
 let timer = 0;
 
 // The forecast as it stands now; one a source sent in an unexpected shape is left out.
-function read(forecast, now, language) {
+function read(forecast, now, language, layout) {
   const body = forecast && toOpenMeteo(forecast.provider, forecast.body, now);
   try {
-    return body ? forecastOf(body, now, language) : null;
+    return body ? forecastOf(body, now, language, layout) : null;
   } catch {
     return null;
   }
@@ -144,8 +149,8 @@ function read(forecast, now, language) {
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, place, inset = {}, forecast, sensors = [], language } = shown;
-  const coming = read(forecast, Date.now(), language);
+  const { corner, place, inset = {}, forecast, sensors = [], language, layout } = shown;
+  const coming = read(forecast, Date.now(), language, layout);
   card.hidden = (!coming && !sensors.length) || corner === 'off';
   if (card.hidden) return;
   const [vertical, horizontal] = corner.split('-');
@@ -161,7 +166,7 @@ function draw() {
 }
 
 /** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},
- * forecast: {provider, body}, sensors, language}. */
+ * forecast: {provider, body}, sensors, language, layout}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);

@@ -174,9 +174,9 @@ internal sealed class WeatherService(Settings settings)
                 var body = await Http.GetStringAsync($"https://api.open-meteo.com/v1/forecast?latitude={Latitude}&longitude={Longitude}"
                     + "&current=weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
                     + ",rain,showers,snowfall,snow_depth,temperature_2m,apparent_temperature,relative_humidity_2m,is_day"
-                    + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=13"
+                    + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=25"
                     + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-                    + "&forecast_days=4&timezone=auto");
+                    + "&forecast_days=6&timezone=auto");
                 Require(JsonNode.Parse(body)?["current"] is not null);
                 return (body, null, null);
             }

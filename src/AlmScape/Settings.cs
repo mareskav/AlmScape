@@ -24,6 +24,7 @@ internal sealed class Settings
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
     public string Season { get; set; } = "auto";
     public string ForecastCard { get; set; } = "off";  // or the corner of Corners it stands in
+    public string ForecastView { get; set; } = "both"; // what of the forecast, of ForecastViews
     public string Provider { get; set; } = "open-meteo"; // whose weather, of WeatherService.Providers
     public string OpenWeatherMapKey { get; set; } = "";  // encrypted, see Secret
     public string CustomAddress { get; set; } = "";      // of a source answering like Open-Meteo
@@ -48,6 +49,11 @@ internal sealed class Settings
     [
         ("auto", "Automatic"), ("dawn", "Dawn"), ("morning", "Morning"), ("noon", "Noon"),
         ("afternoon", "Afternoon"), ("sunset", "Sunset"), ("night", "Night"),
+    ];
+
+    public static readonly (string Id, string Name)[] ForecastViews =
+    [
+        ("both", "Hours and five days"), ("hours", "A day, hour by hour"), ("days", "Five days"),
     ];
 
     public static readonly (string Id, string Name)[] Corners =
@@ -166,6 +172,7 @@ internal sealed class Settings
         if (!IsClock(TimeOfDay)) TimeOfDay = Known(TimeOfDay, TimesOfDay, defaults.TimeOfDay);
         Season = Known(Season, Seasons, defaults.Season);
         ForecastCard = Known(ForecastCard, Corners, defaults.ForecastCard);
+        ForecastView = Known(ForecastView, ForecastViews, defaults.ForecastView);
         Quality = Known(Quality, AlmScape.Quality.Levels, defaults.Quality);
         Fps = Math.Clamp(Fps, 1, 60);
         RenderScale = Math.Clamp(RenderScale, 0.25, 1);

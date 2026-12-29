@@ -28,7 +28,7 @@ test('MET Norway reads as Open-Meteo', () => {
   assert.equal(body.current.snowfall, 0.7);
   const card = forecastOf(body, now);
   assert.deepEqual(card.hours.map(hour => hour.label), ['09:00', '12:00', '15:00', '18:00']);
-  assert.deepEqual(card.days.map(day => [day.label, day.low, day.high]), [['Wed', '0°', '23°'], ['Thu', '0°', '23°'], ['Fri', '0°', '23°']]);
+  assert.deepEqual(card.days.map(day => [day.label, day.low, day.high]), [['Wed', '0°', '23°'], ['Thu', '0°', '23°'], ['Fri', '0°', '23°'], ['Sat', '23°', '23°']]);
 });
 
 test('OpenWeather reads as Open-Meteo, its three-hour steps all shown', () => {

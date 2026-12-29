@@ -287,6 +287,7 @@ internal sealed class WallpaperContext : ApplicationContext
             ["corner"] = monitor.Primary ? _settings.ForecastCard : "off",
             ["place"] = T(_settings.Place ?? ""),
             ["language"] = Language,
+            ["layout"] = _settings.ForecastView,
             // What the taskbar takes.
             ["inset"] = new JsonObject
             {

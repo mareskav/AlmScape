@@ -55,6 +55,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         source.DropDownItems.Add(Command("Key and own source…", () => SourceWanted?.Invoke()));
         Items.Add(source);
         Items.Add(Choice("Forecast card", Settings.Corners, _settings.ForecastCard, id => _settings.ForecastCard = id));
+        Items.Add(Choice("Forecast on the card", Settings.ForecastViews, _settings.ForecastView, id => _settings.ForecastView = id));
         Items.Add(Command("TMEP sensors on the card…", () => SensorsWanted?.Invoke()));
         Items.Add(new ToolStripSeparator());
         // How it is drawn.
