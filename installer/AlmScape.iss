@@ -32,6 +32,10 @@ ShowLanguageDialog=no
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "cs"; MessagesFile: "compiler:Languages\Czech.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 
 [Files]
 Source: "{#Source}"; DestDir: "{app}"; DestName: "AlmScape.exe"; Flags: ignoreversion

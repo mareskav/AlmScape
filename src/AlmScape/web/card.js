@@ -10,14 +10,22 @@ const CONDITIONS = [
   [67, '🌧️', 'Rain'], [77, '🌨️', 'Snow'], [82, '🌧️', 'Showers'], [86, '🌨️', 'Snow showers'], [99, '⛈️', 'Thunderstorm'],
 ];
 
-// Czech for what the card says; the English text is the key.
-const CZECH = {
-  Clear: 'Jasno', 'Partly cloudy': 'Polojasno', Overcast: 'Zataženo', Fog: 'Mlha', Drizzle: 'Mrholení', Rain: 'Déšť',
-  Snow: 'Sněžení', Showers: 'Přeháňky', 'Snow showers': 'Sněhové přeháňky', Thunderstorm: 'Bouřka',
-  'Feels like': 'Pocitově', Wind: 'Vítr', Humidity: 'Vlhkost', humidity: 'vlhkost', Sensor: 'Čidlo',
-  'silent since': 'neozývá se od',
+// What the card says in other languages than English, whose text is the key: in the order of SAYS.
+const SAYS = ['Clear', 'Partly cloudy', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Snow showers', 'Thunderstorm',
+  'Feels like', 'Wind', 'Humidity', 'humidity', 'Sensor', 'silent since'];
+export const WORDS = {
+  cs: ['Jasno', 'Polojasno', 'Zataženo', 'Mlha', 'Mrholení', 'Déšť', 'Sněžení', 'Přeháňky', 'Sněhové přeháňky', 'Bouřka',
+    'Pocitově', 'Vítr', 'Vlhkost', 'vlhkost', 'Čidlo', 'neozývá se od'],
+  de: ['Klar', 'Wolkig', 'Bedeckt', 'Nebel', 'Nieselregen', 'Regen', 'Schneefall', 'Schauer', 'Schneeschauer', 'Gewitter',
+    'Gefühlt', 'Wind', 'Luftfeuchte', 'Luftfeuchte', 'Sensor', 'still seit'],
+  es: ['Despejado', 'Parcialmente nublado', 'Cubierto', 'Niebla', 'Llovizna', 'Lluvia', 'Nieve', 'Chubascos', 'Chubascos de nieve', 'Tormenta',
+    'Sensación', 'Viento', 'Humedad', 'humedad', 'Sensor', 'sin datos desde'],
+  fr: ['Dégagé', 'Partiellement nuageux', 'Couvert', 'Brouillard', 'Bruine', 'Pluie', 'Neige', 'Averses', 'Averses de neige', 'Orage',
+    'Ressenti', 'Vent', 'Humidité', 'humidité', 'Capteur', 'muet depuis'],
+  pl: ['Bezchmurnie', 'Częściowe zachmurzenie', 'Pochmurno', 'Mgła', 'Mżawka', 'Deszcz', 'Śnieg', 'Przelotne opady', 'Przelotny śnieg', 'Burza',
+    'Odczuwalna', 'Wiatr', 'Wilgotność', 'wilgotność', 'Czujnik', 'milczy od'],
 };
-const translate = (english, language) => (language === 'cs' && CZECH[english]) || english;
+const translate = (english, language) => WORDS[language]?.[SAYS.indexOf(english)] ?? english;
 
 export function condition(code, night = false) {
   const [, icon, name] = CONDITIONS.find(([last]) => code <= last) ?? CONDITIONS[2];
@@ -26,7 +34,8 @@ export function condition(code, night = false) {
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
-const locale = language => (language === 'cs' ? 'cs-CZ' : 'en-GB');
+const LOCALES = { cs: 'cs-CZ', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', pl: 'pl-PL' };
+const locale = language => LOCALES[language] ?? 'en-GB';
 // With a real minus sign, which a hyphen is too short for at a glance.
 const decimal = (value, digits, language) => value.toLocaleString(locale(language),
   { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }).replace('-', '−');
@@ -48,7 +57,7 @@ function barsOf(lows, highs) {
 
 /**
  * What the card shows of an Open-Meteo forecast with "current", "hourly" and "daily" blocks, their times being
- * those of the place. `now` is in milliseconds, `language` is "cs" or anything else for English. `layout` is "hours" for the
+ * those of the place. `now` is in milliseconds, `language` is two letters, such as "cs". `layout` is "hours" for the
  * coming day hour by hour, "days" for the next days, and anything else for the coming day by three hours and the days.
  */
 export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, daily }, now, language, layout) {
