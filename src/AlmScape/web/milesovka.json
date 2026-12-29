@@ -3,9 +3,10 @@
   "country": "Czechia",
   "latitude": 50.5549,
   "longitude": 13.9311,
-  "heading": 180.0,
-  "fov": 62.0,
-  "horizon": 0.44,
+  "heading": 163.0,
+  "fov": 26.0,
+  "horizon": 0.68,
   "height": 864,
+  "cloudBase": 0.584,
   "fields": true
 }

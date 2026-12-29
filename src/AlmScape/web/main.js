@@ -332,6 +332,7 @@ function draw(now) {
     uTime: (now / 1000) % 3600,
     uTanHalf: Math.tan((camera.fov * Math.PI) / 360),
     uHorizon: camera.horizon,
+    uCloudBase: camera.cloudBase ?? camera.horizon,
     uRooms: camera.rooms?.slice(0, 4) ?? [0, 0, 0, 0],
     uLean: camera.rooms?.slice(4) ?? [0, 0],
     uFrozen: camera.water ? frozen(iceWeather(), sky.season.winter, camera.lake) : 0,

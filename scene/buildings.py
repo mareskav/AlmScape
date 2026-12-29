@@ -81,7 +81,7 @@ def village(bearing, away, count, spread, seed):
 
 
 def chateau():
-    """The chateau of Milešov: a long block of three floors with a tower."""
+    """Skalka above Vlastislav: a long block of three floors with a tower."""
     parts = house(62.0, 18.0, 15.0, 8.0, 12)
     parts += [box("light", 6.0, 17.0, -12.0, -1.0, 0.0, 34.0), box("dark", 7.0, 16.0, -11.0, -2.0, 34.0, 40.0),
               box("dark", 10.0, 13.0, -8.0, -5.0, 40.0, 47.0)]
@@ -89,18 +89,18 @@ def chateau():
 
 
 def hazmburk():
-    """The two towers of the ruin, taller than they are, or nobody would see them from 15 km."""
-    return [box("light", -26.0, -15.0, -5.0, 5.0, -8.0, 44.0), box("light", 18.0, 27.0, -4.0, 4.0, -8.0, 36.0),
-            box("dark", -15.0, 18.0, -3.0, 3.0, -8.0, 9.0)]
+    """The two towers of the ruin, a little taller than they are, to be made out from 15 km."""
+    return [box("light", -42.0, -26.0, -7.0, 7.0, -8.0, 62.0), box("light", 31.0, 44.0, -6.0, 6.0, -8.0, 52.0),
+            box("dark", -26.0, 31.0, -3.0, 3.0, -8.0, 14.0)]
 
 
 def milesovka():
-    east, north = (14.0208 - 13.9311) * 111_200 * math.cos(math.radians(50.5549)), (50.4342 - 50.5549) * 111_200
+    east, north = (14.0143 - 13.9311) * 111_200 * math.cos(math.radians(50.5549)), (50.4340 - 50.5549) * 111_200
     found = [(math.degrees(math.atan2(east, north)) % 360, math.hypot(east, north), 0.0, hazmburk()),
-             (193.0, 3350.0, 12.0, chateau())]
-    # Milešov around its chateau, and villages farther out in the plain.
-    for seed, (bearing, away, count) in enumerate(((193.5, 3300, 45), (166, 4600, 30), (186, 6200, 35), (203, 7800, 30),
-                                                  (171, 9300, 40), (158, 7000, 25), (196, 12000, 40))):
+             (161.6, 6670.0, 12.0, chateau())]
+    # Vlastislav below Skalka, and villages farther out in the plain.
+    for seed, (bearing, away, count) in enumerate(((162.8, 6500, 30), (166, 4600, 30), (173, 6200, 35), (153, 8300, 30),
+                                                  (171, 9300, 40), (158, 9800, 25), (168, 12000, 40))):
         found += village(bearing, away, count, 130.0, 100 + seed)
     return found
 
