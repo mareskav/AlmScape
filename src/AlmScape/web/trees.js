@@ -13,6 +13,9 @@ const VALLEY = { spring: 'green', summer: 'green', autumn: 'green', winter: 'win
 // In spring the land up here is still under snow.
 const ALPINE = { spring: 'alpine-winter', summer: 'alpine-green', autumn: 'alpine-green', winter: 'alpine-winter' };
 
+// Palms are green all the year round.
+const TROPICS = { spring: 'tropic-green', summer: 'tropic-green', autumn: 'tropic-green', winter: 'tropic-green' };
+
 const STANDS = {
   eibsee: {
     sheets: VALLEY,
@@ -160,6 +163,28 @@ const STANDS = {
     ],
     ground: () => 0,
   },
+  // One palm leans over the beach, of another beyond the edge only the crown reaches in.
+  ansesource: {
+    sheets: TROPICS,
+    stand: [
+      right('palm', 0.74, -0.03, 0.18, true),
+      left('palm', 0.93, 0.14, 0.02),
+      left('scrub', 0.15, 0.02, -0.03),
+    ],
+    ground: () => 0,
+  },
+  kelingking: {
+    sheets: TROPICS,
+    stand: [
+      right('palm', 0.62, 0.04, -0.06, true),
+      left('palm', 0.84, 0.13, -0.05),
+      left('palm-young', 0.34, 0.155, -0.12),
+      right('scrub', 0.15, 0.10, -0.04, true),
+      left('scrub', 0.15, 0.10, -0.03),
+      right('scrub', 0.13, 0.40, -0.06),
+    ],
+    ground: () => 0,
+  },
   bled: {
     sheets: VALLEY,
     stand: [
@@ -215,10 +240,17 @@ const COLOURS = {
     autumn: [[0.33, 0.24, 0.14], [0.49, 0.34, 0.20], [0.51, 0.19, 0.13]],
   },
 };
+// Nor do they turn yellow.
+const evergreen = (...colours) => ({ spring: colours, summer: colours, autumn: colours });
+COLOURS.palm = evergreen([0.14, 0.21, 0.07], [0.30, 0.38, 0.13], [0.44, 0.45, 0.17]);
+COLOURS['palm-young'] = evergreen([0.13, 0.22, 0.07], [0.29, 0.41, 0.13], [0.40, 0.47, 0.17]);
+COLOURS.scrub = evergreen([0.12, 0.20, 0.07], [0.25, 0.36, 0.12], [0.38, 0.45, 0.17]);
 const PLAIN = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];   // nothing on it is grey
 
 // How much the wind moves them.
-const STIFF = { boulder: 0, boulders: 0, ground: 0, shrub: 0.3, 'dwarf-pine': 0.4 };
+const STIFF = { boulder: 0, boulders: 0, ground: 0, shrub: 0.3, 'dwarf-pine': 0.4, scrub: 0.4 };
+// How high in their sprites the hearts of the crowns of palms are, from which the leaves stream with the wind.
+const HUBS = { palm: 0.61, 'palm-young': 0.36 };
 
 const PICTURE = 1.6;   // as in shader.js
 
@@ -249,7 +281,7 @@ export function dressTrees({ sheet, stand }, season) {
     return by.summer.flat().map((_, i) => Object.entries(shares)
       .reduce((sum, [name, share]) => sum + (by[name].flat()[i] * share) / all, 0));
   });
-  return { bends: stand.map(({ sprite }) => STIFF[sprite] ?? 1), colours };
+  return { bends: stand.map(({ sprite }) => STIFF[sprite] ?? 1), hubs: stand.map(({ sprite }) => HUBS[sprite] ?? 0), colours };
 }
 
 /**

@@ -1,4 +1,26 @@
 {
+  "ansesource": [
+    {
+      "file": "ansesource-data.webp",
+      "size": 332186,
+      "sha256": "c27e51b730752a00ae8bb0ec1c4055507694228902a4f5553c989ff3d2241db8"
+    },
+    {
+      "file": "ansesource-normal.webp",
+      "size": 349388,
+      "sha256": "eda6f5a78aca30224e5a5e1d5a6b9ef543ba62ef4789af48c8a33bc1818fae9d"
+    },
+    {
+      "file": "ansesource-relief.webp",
+      "size": 223952,
+      "sha256": "a0dfcd01aece03df864c72c65cd4f468ab61bc4e8df6d86c2b0fc29228ea4e5a"
+    },
+    {
+      "file": "ansesource-shadow.webp",
+      "size": 178486,
+      "sha256": "f169c08467b1e272df3268a232102850304cf8a030a847c494ff8c514535d12c"
+    }
+  ],
   "bled": [
     {
       "file": "bled-data.webp",
@@ -85,6 +107,28 @@
       "file": "jungfrau-shadow.webp",
       "size": 195222,
       "sha256": "ff5c89ca6ea85db23a980c250c93809dbebacdf52bc5f074f2a5159513bb089c"
+    }
+  ],
+  "kelingking": [
+    {
+      "file": "kelingking-data.webp",
+      "size": 287812,
+      "sha256": "04a580d5e91a8fe8bec04c64531015e3149d55c91956e1458e9dcba9d75c353a"
+    },
+    {
+      "file": "kelingking-normal.webp",
+      "size": 222536,
+      "sha256": "ff0882f2771414a042d072f087fb36b871d92ae6f539782ec473f2a7215046dc"
+    },
+    {
+      "file": "kelingking-relief.webp",
+      "size": 251880,
+      "sha256": "50b17f483f6e83d2f6ce70981d3ba869757917e17f81ffa2c20467dc9d79ac3d"
+    },
+    {
+      "file": "kelingking-shadow.webp",
+      "size": 348878,
+      "sha256": "00aaf447e4a469927029d27487477d8bc891b558050ca7eb6b0e8726e88e4284"
     }
   ],
   "kinderdijk": [

@@ -7,6 +7,9 @@ const SEASONS = {
   autumn: { day: 288, snowLine: 2400, spring: 0, autumn: 1, winter: 0 },
 };
 
+/** Of a coast near the equator: always green, whatever the calendar or the user says. */
+export const EVERGREEN = { snowLine: 9000, spring: 0, autumn: 0, winter: 0 };
+
 const look = (from, to, share) => Object.fromEntries(['snowLine', 'spring', 'autumn', 'winter']
   .map(key => [key, from[key] + (to[key] - from[key]) * share]));
 

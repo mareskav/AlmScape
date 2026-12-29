@@ -485,7 +485,7 @@ CLEARINGS = {"fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900
 MOUNDS = {"fuji": [(180, 80, 875.0, 14.0)]}
 
 # Metres the snow line lies higher than in the Alps: Fuji is bare in high summer.
-SNOW_RISE = {"fuji": 1400, "kinderdijk": -700, "portlandhead": -1200}
+SNOW_RISE = {"fuji": 1400, "kinderdijk": -700, "portlandhead": -1200, "ansesource": 9000, "kelingking": 9000}
 
 # Islands of the views: where, half the length east to west and north to south, and the height, in metres.
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}

@@ -1,0 +1,37 @@
+{
+  "name": "Kelingking Beach",
+  "country": "Indonesia",
+  "latitude": -8.7521,
+  "longitude": 115.4747,
+  "heading": 262.0,
+  "fov": 62.0,
+  "horizon": 0.79,
+  "height": 125,
+  "reeds": 99,
+  "water": [
+    0.012,
+    0.15,
+    0.225
+  ],
+  "lake": 0,
+  "sea": {
+    "shallow": [
+      0.22,
+      0.64,
+      0.58
+    ],
+    "shelf": 210.0,
+    "surf": 1.8,
+    "rock": [
+      0.84,
+      0.785,
+      0.67
+    ],
+    "sand": [
+      0.82,
+      0.76,
+      0.65
+    ]
+  },
+  "snowRise": 9000
+}

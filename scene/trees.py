@@ -4,7 +4,7 @@
 
 The conifers, the rocks, the bark and the soil are scans from Poly Haven (cc0.py says which and where they go);
 the rest is grown here by rules. The sheets are in SHEETS: for the valleys and for the views near or above the tree
-line, each snowed in and green. Seasons and views share them (web/trees.js says what stands where):
+line, each snowed in and green, and for the tropics. Seasons and views share them (web/trees.js says what stands where):
 
     trees-<sheet>-color.webp  colour with the shade between the boughs, and coverage in the alpha channel
     trees-<sheet>-shape.webp  half the size: normal to the right (R) and up (G), 0..1, and lying snow (B)
@@ -54,6 +54,12 @@ ALPINE = {
     "boulders": (1108, 628, 940, 292, 190),
     "ground": (0, 924, 2048, 374, 80),
 }
+# The hearts of the crowns of palms are in the middle of the sprites, as high as HUBS in web/trees.js says.
+TROPIC = {
+    "palm": (0, 0, 1080, 1400, 129),
+    "palm-young": (1080, 0, 964, 760, 165),
+    "scrub": (1080, 764, 964, 440, 260),
+}
 LOOK_DOWN = 4.0      # degrees; shows the snow on the boughs
 ROOTS = 0.02         # height of the foot of a tree in its sprite
 
@@ -75,11 +81,11 @@ class Soup:
         self.faces += (np.asarray(faces) + self.count).tolist()
         self.count += len(self.vertices[-1])
 
-    def tube(self, points, radii, sides=6):
-        """A pipe along points; the ends stay open."""
+    def tube(self, points, radii, sides=6, beside=None):
+        """A pipe along points; the ends stay open. beside: a way that none of it goes, so that it does not twist."""
         points = np.asarray(points, dtype=float)
         along = unit(np.gradient(points, axis=0))
-        side = unit(np.cross(along, np.where(np.abs(along[:, 2:]) > 0.9, [[1.0, 0, 0]], [UP])))
+        side = unit(np.cross(along, beside if beside is not None else np.where(np.abs(along[:, 2:]) > 0.9, [[1.0, 0, 0]], [UP])))
         other = np.cross(side, along)
         angle = np.arange(sides) * 2 * math.pi / sides
         ring = side[:, None] * np.cos(angle)[None, :, None] + other[:, None] * np.sin(angle)[None, :, None]
@@ -498,6 +504,101 @@ def shrub(paint, snowy):
     show(blanket(np.array(held)).mesh("snow", paint["snow"]) if snowy else green.mesh("leaves", paint["leaf"], False))
 
 
+def frond(green, wood, straw, start, way, length, droop, dead=False):
+    """A leaf of a coconut palm: a rib that arches over, and leaflets hanging from both sides of it like a comb."""
+    steps = 26
+    side = unit(np.cross(way, UP) + 1e-6)
+    points = [start]
+    for k in range(steps):
+        way = unit(way + (-UP * droop * (0.35 + 1.9 * (k / steps) ** 1.2) + side * rng.normal(0, 0.25)) / steps)
+        points.append(points[-1] + way * length / steps)
+    points = np.array(points)
+    u = np.linspace(0, 1, steps + 1)
+    (straw if dead else wood).tube(points, 0.030 * (1.04 - u) + 0.004, 5)
+    along = unit(np.gradient(points, axis=0))
+    twist = rng.normal(0, 0.35)      # the whole leaf turns on its rib
+    count = int(length * 30)
+    for hand in (-1, 1):
+        at = np.sort(rng.uniform(0.13, 1.0, count))
+        point = np.stack([np.interp(at, u, points[:, i]) for i in range(3)], axis=1)
+        rib = unit(np.stack([np.interp(at, u, along[:, i]) for i in range(3)], axis=1))
+        across = unit(np.cross(rib, UP + side * twist)) * hand
+        above = np.cross(across, rib) * hand
+        long = length * 0.235 * np.sin(np.pi * np.clip(0.10 + 0.86 * at, 0, 1)) ** 0.55 * rng.uniform(0.82, 1.12, count)
+        out = unit(across * (1.0 - 0.45 * at)[:, None] + rib * (0.45 + 0.75 * at)[:, None] + above * rng.normal(0.16, 0.12, (count, 1)))
+        # They hang the more, the farther from the rib; some are broken.
+        hang = (rng.uniform(0.25, 0.75, count) + (0.9 if dead else 0.0) + (rng.random(count) < 0.06) * 0.9)[:, None]
+        middle = point + (out - UP * 0.25 * hang) * long[:, None] * 0.5
+        tip = middle + unit(out - UP * 1.25 * hang) * long[:, None] * 0.5
+        flat = unit(np.cross(out, np.cross(out, UP) + rng.normal(0, 0.35, (count, 3)))) * 0.5 + rib * 0.7
+        wide = flat * 0.021
+        corners = np.stack([point - wide * 0.6, point + wide * 0.6, middle + wide, middle - wide, tip], axis=1)
+        base = np.arange(count)[:, None] * 5
+        soup = straw if dead else green
+        soup.add(corners, (base + [0, 1, 2, 3]).tolist())
+        soup.faces += (base + [3, 2, 4] + soup.count - count * 5).tolist()
+
+
+def palm(name, paint, tall, foot, leaves_, length):
+    """A coconut palm whose crown is over the middle, its trunk leaning in from foot."""
+    green, wood, straw = Soup(), Soup(), Soup()
+    u = np.linspace(0, 1, 150)
+    # It leans out low down and then turns up to the light.
+    trunk = np.stack([foot * (1 - u) ** 1.7, 0.25 * np.sin(u * 2.5), tall * u ** (0.92 if foot else 1.0)], axis=1)
+    # A swollen foot, and a ring where each leaf has been.
+    radius = 0.108 * (1 - 0.30 * u) + 0.11 * np.exp(-u * tall / 0.35) + 0.006 * (np.arange(150) % 3 == 0)
+    wood.tube(trunk, radius, 14, beside=[0.0, 1.0, 0.0])
+    heart = trunk[-1]
+    for k in range(leaves_):
+        # The youngest stand upright, the oldest hang down along the trunk.
+        age = (k + 0.5) / leaves_
+        turn = k * 2.39996 + rng.normal(0, 0.15)
+        rise = math.radians(82 - 98 * age ** 1.05 + rng.normal(0, 5))
+        way = np.array([math.cos(turn) * math.cos(rise), math.sin(turn) * math.cos(rise), math.sin(rise)])
+        frond(green, wood, straw, heart + way * 0.10, way, length * (0.80 + 0.28 * math.sin(math.pi * min(age + 0.2, 1))) * rng.uniform(0.92, 1.06),
+              0.9 + 0.9 * age, dead=name == "palm" and k >= leaves_ - 2)
+    if name == "palm":
+        for k in range(11):
+            turn, down = k * 2.4, rng.uniform(0.18, 0.55)
+            centre = heart + [math.cos(turn) * 0.27, math.sin(turn) * 0.27, -down]
+            v = np.linspace(0, math.pi, 9)
+            wood.tube(centre + np.stack([0 * v, 0 * v, 0.15 * np.cos(v)], axis=1), 0.115 * np.sin(v) + 0.002, 10)
+    show(wood.mesh("wood", paint["trunk"]))
+    show(green.mesh("leaves", paint["leaf"], False))
+    show(straw.mesh("straw", paint["straw"], False))
+
+
+def scrub(paint):
+    """Beach cabbage and its kind: a low thicket with large leaves in rosettes."""
+    bark, green = Soup(), Soup()
+    for k in range(420):
+        x, y = rng.uniform(-1.75, 1.75), rng.uniform(-0.8, 0.8)
+        top = (1.32 * max(1 - (abs(x) / 1.85) ** 2.6, 0.05) ** 0.7 * (1 - 0.35 * abs(y))
+               * (0.72 + 0.36 * float(value_noise(np.array([[x * 1.0]]), np.array([[y + 5.0]]), 0.6, 4)[0, 0]) + rng.uniform(-0.22, 0.16)))
+        u = np.linspace(0, 1, 6)
+        path = np.stack([x + (u - 1) * 0.25 * x, np.full(6, y), top * u], axis=1)
+        path[1:] += rng.normal(0, 0.02, (5, 3))
+        bark.tube(path, 0.011 * (1.2 - u), 4)
+        # Down to the sand on the side one sees.
+        for level, count in ((-1, 13), (-2, 9), *(((-3, 8), (-4, 8), (-5, 6)) if y < 0.1 else ())):
+            turn = np.arange(count) * 2.4 + rng.uniform(0, 6)
+            rise = np.linspace(1.15, 0.05, count) + rng.normal(0, 0.12, count)
+            out = np.stack([np.cos(turn) * np.cos(rise), np.sin(turn) * np.cos(rise), np.sin(rise)], axis=1)
+            size = rng.uniform(0.10, 0.17, (count, 1))
+            side = unit(np.cross(out, UP)) * size * 0.24
+            root = path[level] + out * 0.02
+            corners = np.stack([root, root + out * size * 0.6 + side, root + out * size - UP * 0.015, root + out * size * 0.6 - side], axis=1)
+            green.add(corners, np.arange(count * 4).reshape(-1, 4))
+    show(bark.mesh("twigs", paint["trunk"]))
+    show(green.mesh("leaves", paint["leaf"], False))
+
+
+def tropic(name, paint, snowy):
+    if name == "scrub":
+        return scrub(paint)
+    palm(name, paint, *((6.4, -2.7, 31, 3.55) if name == "palm" else (1.55, 0.0, 21, 2.75)))
+
+
 ROCKS = [("rock_moss_set_01", f"rock0{k}") for k in range(1, 7)] + [("boulder_01", "LOD0")]
 
 
@@ -694,6 +795,7 @@ SHEETS = {
     "green": ((2048, 1888), VALLEY, valley, False),
     "alpine-winter": ((2048, 1298), ALPINE, alpine, True),
     "alpine-green": ((2048, 1298), ALPINE, alpine, False),
+    "tropic-green": ((2048, 1400), TROPIC, tropic, False),
 }
 UNCROWNED = ("ground", "boulder", "boulders")
 
@@ -701,6 +803,7 @@ UNCROWNED = ("ground", "boulder", "boulders")
 # the one of the whole crown, and how the snow dusts it.
 PARTS = {
     "bark": ((0.12, 0.098, 0.080), (0.20, 0.170, 0.145), 0.75, 0.25),
+    "trunk": ((0.20, 0.172, 0.14), (0.40, 0.355, 0.30), 0.9, 0.0),
     "needle": ((0.080, 0.090, 0.055), (0.175, 0.190, 0.115), 0.30, 0.22),
     "snow": ((0.95, 0.96, 0.96), (0.99, 0.99, 0.98), 0.80, 0.0),
     "straw": ((0.42, 0.32, 0.18), (0.58, 0.46, 0.27), 0.5, 0.0),
@@ -960,6 +1063,8 @@ def build(sheet_name):
 
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
-    cc0.check()
-    for name in [a for a in ARGS if not a.startswith("--")] or SHEETS:
+    wanted = [a for a in ARGS if not a.startswith("--")] or list(SHEETS)
+    if wanted != ["tropic-green"]:      # that one has no scans in it
+        cc0.check()
+    for name in wanted:
         build(name)
