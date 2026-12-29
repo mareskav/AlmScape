@@ -45,6 +45,10 @@ test('a pressure in ppm is CO2, and a silent sensor says since when', () => {
   ], now);
   assert.deepEqual(inside, { name: 'Room', temperature: '21.5 °C', values: ['humidity 40 %', 'CO₂ 812 ppm'], silentSince: '' });
   assert.deepEqual(outside, { name: 'Garden', temperature: '−2.5 °C', values: ['1013 hPa'], silentSince: '08:05' });
+  // Each value can be switched off; pressure and CO2 come in one field and have a switch each.
+  const shown = shows => sensorsOf([{ teplota: 1, vlhkost: 40, tlak: 812, tlak_jednotka: 'ppm' }], now, 'en', shows)[0];
+  assert.deepEqual([shown({ temperature: false, co2: false }).temperature, shown({ co2: false }).values], ['', ['humidity 40 %']]);
+  assert.deepEqual(shown({ humidity: false, pressure: false }).values, ['CO₂ 812 ppm']);
 });
 
 test('the card speaks Czech when the program does', () => {

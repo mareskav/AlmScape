@@ -161,6 +161,10 @@ internal sealed partial class SettingsForm : Form
             lightning = _settings.Lightning,
             birds = _settings.Birds,
             deer = _settings.Deer,
+            sensorTemperature = _settings.SensorTemperature,
+            sensorHumidity = _settings.SensorHumidity,
+            sensorPressure = _settings.SensorPressure,
+            sensorCo2 = _settings.SensorCo2,
             movingTrees = _settings.MovingTrees,
             place = _settings.Place is { } place ? T(place) : null,
             coordinates = _settings.Coordinates,
@@ -313,6 +317,14 @@ internal sealed partial class SettingsForm : Form
                 return Switch(value, on => _settings.Lightning = on);
             case "birds":
                 return Switch(value, on => _settings.Birds = on);
+            case "sensorTemperature":
+                return Switch(value, on => _settings.SensorTemperature = on);
+            case "sensorHumidity":
+                return Switch(value, on => _settings.SensorHumidity = on);
+            case "sensorPressure":
+                return Switch(value, on => _settings.SensorPressure = on);
+            case "sensorCo2":
+                return Switch(value, on => _settings.SensorCo2 = on);
             case "deer":
                 return Switch(value, on => _settings.Deer = on);
             case "movingTrees":

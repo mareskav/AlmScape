@@ -42,6 +42,11 @@ internal sealed partial class Settings
     public bool Lightning { get; set; } = true;
     public bool Birds { get; set; } = true;
     public bool Deer { get; set; } = true;
+    // What the card shows of each TMEP sensor, if the sensor measures it.
+    public bool SensorTemperature { get; set; } = true;
+    public bool SensorHumidity { get; set; } = true;
+    public bool SensorPressure { get; set; } = true;
+    public bool SensorCo2 { get; set; } = true;
     public bool MovingTrees { get; set; } = true;
     public bool SunAndMoonOnEveryView { get; set; }   // wherever they really are
     // Views that differ from View on a monitor, by device name.

@@ -109,7 +109,7 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
 const SILENT = HOUR;
 
 /** What the card shows of the readings of TMEP sensors, as their JSON export gives them. */
-export function sensorsOf(readings, now, language) {
+export function sensorsOf(readings, now, language, shows = {}) {
   return readings.map(reading => {
     // TMEP writes the time of the sensor's place, taken to be the computer's.
     const time = String(reading.cas ?? '').replace(' ', 'T');
@@ -122,11 +122,11 @@ export function sensorsOf(readings, now, language) {
     const age = now - Date.parse(time);
     return {
       name: String(reading.nadpis || reading.umisteni || translate('Sensor', language)),
-      temperature: temperature === null ? '–' : `${temperature} ${reading.teplota_jednotka || '°C'}`,
+      temperature: shows.temperature === false ? '' : temperature === null ? '–' : `${temperature} ${reading.teplota_jednotka || '°C'}`,
       values: [
-        humidity > 0 && `${translate('humidity', language)} ${humidity} ${reading.vlhkost_jednotka || '%'}`,
+        shows.humidity !== false && humidity > 0 && `${translate('humidity', language)} ${humidity} ${reading.vlhkost_jednotka || '%'}`,
         // TMEP has no field of its own for CO2; it comes as a pressure in ppm.
-        pressure > 0 && (unit === 'ppm' ? `CO₂ ${pressure} ppm` : `${pressure} ${unit}`),
+        shows[unit === 'ppm' ? 'co2' : 'pressure'] !== false && pressure > 0 && (unit === 'ppm' ? `CO₂ ${pressure} ppm` : `${pressure} ${unit}`),
       ].filter(Boolean),
       // An hour of some earlier day would look like one of today.
       silentSince: !(age > SILENT) ? '' : age < DAY ? time.slice(11, 16)
@@ -145,7 +145,7 @@ const element = (tag, className, ...children) => {
 
 const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors.map(sensor =>
   element('div', sensor.silentSince ? 'silent' : '', element('span', 'name', sensor.name),
-    element('b', '', sensor.temperature),
+    ...(sensor.temperature ? [element('b', '', sensor.temperature)] : []),
     // What a silent sensor measured besides the temperature gives way to since when it is silent.
     element('span', 'values', ...(sensor.silentSince
       ? [`${translate('silent since', language)} ${sensor.silentSince}`]
@@ -155,7 +155,7 @@ const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors
 function buildColumns(entries) {
   const temperatures = entry => (entry.temperature
     ? [element('b', '', entry.temperature)]
-    : [element('b', '', entry.high), element('span', 'low', entry.low)]);
+    : [element('span', 'low', `${entry.low.replace(' °C', '')} / `), element('b', '', entry.high)]);
   return element('div', 'forecast', ...entries.map(entry => element('div', '',
     element('span', entry.newDay ? 'new-day' : 'label', entry.label), element('span', 'temps', ...temperatures(entry)),
     icon(entry.icon), element('span', 'rain', entry.rain))));
@@ -187,7 +187,7 @@ function read(forecast, now, language, layout) {
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, place, inset = {}, forecast, sensors = [], language, layout, transparency = 15 } = shown;
+  const { corner, place, inset = {}, forecast, sensors = [], shows, language, layout, transparency = 15 } = shown;
   const coming = read(forecast, Date.now(), language, layout);
   card.hidden = (!coming && !sensors.length) || corner === 'off';
   if (card.hidden) return;
@@ -201,13 +201,13 @@ function draw() {
   }
   card.replaceChildren(
     ...(coming ? buildForecast(coming, place, language) : place ? [element('div', 'place', place)] : []),
-    ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language), language)] : []),
+    ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language, shows), language)] : []),
     // Whose forecast it is: the sources ask to be named.
     ...(coming && SOURCES[forecast.provider] ? [element('div', 'source', SOURCES[forecast.provider])] : []));
 }
 
 /** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},
- * forecast: {provider, body}, sensors, language, layout, transparency}. */
+ * forecast: {provider, body}, sensors, shows: {temperature, humidity, pressure, co2}, language, layout, transparency}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);
