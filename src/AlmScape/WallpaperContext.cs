@@ -52,7 +52,7 @@ internal sealed class WallpaperContext : ApplicationContext
         };
         _menu = new TrayMenu(_settings, _weather, _updates);
         _menu.Changed += SaveChange;
-        _menu.SettingsWanted += tab => _ = ShowSettingsAsync(tab);
+        _menu.SettingsWanted += () => _ = ShowSettingsAsync();
         _menu.ExitWanted += ExitThread;
         _tray = new NotifyIcon { Icon = AppInfo.Icon(SystemInformation.SmallIconSize), ContextMenuStrip = _menu, Visible = true };
         _tray.MouseClick += (_, e) =>

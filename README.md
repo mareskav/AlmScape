@@ -23,7 +23,7 @@ To update, exit AlmScape and run the newer installer. To remove it, use **Instal
 settings and the log stay in `%LOCALAPPDATA%\AlmScape` until you delete that folder.
 
 There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file where you want it and tick
-**Start with Windows** in the tray menu.
+**Start with Windows** in the settings window.
 
 **Requirements:** Windows 11 with the WebView2 Runtime (part of Windows 11), x64 or ARM64. The wallpaper relies
 on undocumented Explorer behaviour, so a Windows update may break it.
@@ -34,15 +34,14 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
   Blüemlisalp above the Oeschinensee and the Dachstein above the Hallstätter See.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
-  **Effects → Sun and Moon on every view** shows them everywhere instead: each crosses the picture from left to
+  **Sun and Moon on every view** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.
 - **Live weather** from [Open-Meteo](https://open-meteo.com/): clouds, fog, rain and snow as heavy as they
   fall, thunderstorms with flashes and forked bolts, wind and its gusts. You can also force a kind of weather.
 - **Forecast card**, off by default: the weather now and either the next 3 to 5 hours or 3 to 5 days from today
-  (**Forecast on the card**; a source with three-hour steps, such as OpenWeatherMap, shows those), in the corner of your
-  choice on the main monitor (**Forecast card** in the tray menu). It can also show your own [TMEP](https://tmep.cz) sensors: put the
-  addresses of their JSON exports under **TMEP sensors on the card…**. A pressure in ppm is labelled as CO₂.
-- **Weather source** in the tray menu: [Open-Meteo](https://open-meteo.com) (default),
+  (a source with three-hour steps, such as OpenWeatherMap, shows those), in the corner of your choice on the main
+  monitor. It can also show your own [TMEP](https://tmep.cz) sensors, added by the addresses of their JSON exports. A pressure in ppm is labelled as CO₂.
+- **Weather source** of your choice: [Open-Meteo](https://open-meteo.com) (default),
   [MET Norway](https://api.met.no) ([CC BY 4.0](https://api.met.no/doc/License)),
   [OpenWeatherMap](https://openweathermap.org) with your own API key (weather data provided by OpenWeather), or your own
   source that answers like Open-Meteo. Only Open-Meteo and a source of your own report lying snow.
@@ -53,47 +52,47 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   while windows cover the desktop, the session is locked or the display is off.
 - **A view of its own for each monitor.**
 
-Everything is in the tray menu: view, location, time of day, season, weather, quality, effects, pause and
-start with Windows. Changes apply at once.
+**Settings…** in the menu of the tray icon opens a window with everything, and pictures of the views. The menu
+itself keeps what you may change on a whim: view, time of day, weather and pause. Changes apply at once.
 
 The app and the installer speak **English, Czech, German, French, Polish and Spanish**, following the language of Windows;
-**More → Language** in the tray menu chooses one.
+the **Program** tab of the settings window chooses one.
 
 ## Settings
 
-`%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Most of it is also in the tray
-menu. Changes made in the file apply within seconds of saving it, without a restart. Unknown names in it
+`%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Most of it is also in the settings
+window. Changes made in the file apply within seconds of saving it, without a restart. Unknown names in it
 fall back to the default and numbers out of range to the nearest limit. A file with a syntax error is not
-used but copied to `settings.broken.json`; the next change in the menu writes a new one.
+used but copied to `settings.broken.json`; the next change in the program writes a new one.
 
-The location is easier to change in the tray menu under **Location…**: search a
+The location is easier to change on the **Location** tab of the settings window: search a
 place by name, take it from Windows with **Use my location** (estimated from Wi-Fi or the network on a
 PC without GPS), or type coordinates.
 
-**Keep following this computer's location** in the same window is for a PC that travels: about every ten minutes
+**Keep following this computer's location** on the same tab is for a PC that travels: about every ten minutes
 AlmScape asks Windows where it is and moves the location once it is more than 3 km away. Choosing a place by
 hand switches it off.
 
 | Key | Meaning | Default |
 |---|---|---|
 | `Latitude`, `Longitude` | location for Sun, Moon and weather | 47.5, 11.0 (Bavarian Alps) |
-| `LookUpPlaceNames` | ask Nominatim for the name of coordinates, **More → Look up place names** in the tray menu | `true` |
-| `FollowLocation` | move the location with the computer, the checkbox in **Location…** | `false` |
-| `CheckForUpdates` | ask GitHub daily for a newer release, **More → Check for updates** | `true` |
-| `Language` | `auto` (that of Windows), `en`, `cs`, `de`, `es`, `fr` or `pl`; **More → Language** in the tray menu | `auto` |
+| `LookUpPlaceNames` | ask Nominatim for the name of coordinates | `true` |
+| `FollowLocation` | move the location with the computer, a switch on the **Location** tab | `false` |
+| `CheckForUpdates` | ask GitHub daily for a newer release | `true` |
+| `Language` | `auto` (that of Windows), `en`, `cs`, `de`, `es`, `fr` or `pl` | `auto` |
 | `View` | mountain view, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
-| `ForecastCard` | `off`, or `top-left`, `top-right`, `bottom-left`, `bottom-right`; also in the tray menu | `off` |
+| `ForecastCard` | `off`, or `top-left`, `top-right`, `bottom-left`, `bottom-right` | `off` |
 | `Provider` | `open-meteo`, `met-norway`, `openweathermap` or `custom` | `open-meteo` |
-| `OpenWeatherMapKey`, `CustomKey` | API keys, stored encrypted; enter them in the tray menu | empty |
+| `OpenWeatherMapKey`, `CustomKey` | API keys, stored encrypted; enter them in the settings window | empty |
 | `CustomAddress` | address of your own source; `{latitude}`, `{longitude}` and `{key}` are filled in | empty |
-| `TmepSensors` | addresses of JSON exports of TMEP sensors, shown on the forecast card; also in the tray menu | `[]` |
-| `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are in the tray menu) | `auto` |
-| `CardTransparency` | how see-through the card's background is, `0` to `100` %; a slider in the tray menu moves it by 5 | `15` |
-| `ForecastView` | `hours-3` to `hours-5` or `days-3` to `days-5`; also in the tray menu | `hours-5` |
-| `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
+| `TmepSensors` | addresses of JSON exports of TMEP sensors, shown on the forecast card | `[]` |
+| `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are also in the tray menu) | `auto` |
+| `CardTransparency` | how see-through the card's background is, `0` to `100` % | `15` |
+| `ForecastView` | `hours-3` to `hours-5` or `days-3` to `days-5` | `hours-5` |
+| `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter` | `auto` |
 | `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |
-| `LowerOnBattery` | use `low` while running on battery, **Low while on battery** in the tray menu | `true` |
+| `LowerOnBattery` | use `low` while running on battery | `true` |
 | `Fps`, `RenderScale` | frame rate limit (1–60) and render resolution (0.25–1) with `custom` | 24, 0.75 |
 | `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `MovingTrees` | effects | `true` |
 | `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every view, wherever they really are | `false` |
@@ -102,7 +101,7 @@ hand switches it off.
 
 ## Privacy
 
-A search in **Location…** sends the typed name to `geocoding-api.open-meteo.com` (place data from
+A search on the **Location** tab sends the typed name to `geocoding-api.open-meteo.com` (place data from
 [GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` or the forecast card on, the app asks the chosen weather source every 30 minutes for the weather (`api.open-meteo.com` unless you choose another),
 sending the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With the card on, the app also asks each address entered for a TMEP sensor
 every 2 minutes; the addresses, which may hold a key, are kept in the settings file and are not logged. With
@@ -110,14 +109,14 @@ any other choice, and without a search, it makes no network requests of its own,
 update check described below, and the tray
 menu and tooltip name the location, and for coordinates that come without a name the app asks
 `nominatim.openstreetmap.org` once, with coordinates rounded to about a kilometre
-(data © OpenStreetMap contributors). **More → Look up place names** switches that off. With following switched on,
+(data © OpenStreetMap contributors). **Look up place names** on the **Location** tab switches that off. With following switched on,
 Windows is asked for the position (it may use Microsoft's location service), and each move brings a new weather
 and name request; the position is then kept rounded to about a kilometre. The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Once a day AlmScape asks `api.github.com` for the latest release, and tells you about a newer one in the tray
-menu. It downloads and installs nothing by itself. **More → Check for updates** switches it off.
+menu. It downloads and installs nothing by itself. A switch on the **Program** tab turns it off.
 
 ## Development
 

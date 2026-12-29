@@ -15,8 +15,7 @@ internal sealed class TrayMenu : ContextMenuStrip
 
     /// <summary>A setting or Paused has changed.</summary>
     public event Action? Changed;
-    /// <summary>With the tab to show, or null for whichever is open.</summary>
-    public event Action<string?>? SettingsWanted;
+    public event Action? SettingsWanted;
     public event Action? ExitWanted;
 
     public TrayMenu(Settings settings, WeatherService weather, UpdateService updates)
@@ -35,56 +34,15 @@ internal sealed class TrayMenu : ContextMenuStrip
 
         Items.Add(new ToolStripMenuItem($"AlmScape {AppInfo.Version}") { Enabled = false });
         if (_updates.Newer is { } newer) Items.Add(Command(T("Download AlmScape {0}…", newer), () => Browse(_updates.Page)));
-        Items.Add(Command("Settings…", () => SettingsWanted?.Invoke(null)));
+        Items.Add(Command("Settings…", () => SettingsWanted?.Invoke()));
         Items.Add(new ToolStripSeparator());
-        // What the picture shows.
+        // Only what is changed on a whim; the rest is in the settings window.
         Items.Add(ViewMenu());
-        Items.Add(Command(T("Location: {0}…", T(_settings.Place ?? _settings.Coordinates).Replace("&", "&&")), () => SettingsWanted?.Invoke("place")));
         Items.Add(TimeMenu());
-        Items.Add(Choice("Season", Settings.Seasons, _settings.Season, id => _settings.Season = id));
         var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
         if (_settings.Weather == "live") if (!_weather.HasReport) weather.Text = T("Weather: Live (no report yet)");
         Items.Add(weather);
-        var source = Choice("Weather source", WeatherService.Providers, _settings.Provider, id =>
-        {
-            _settings.Provider = id;
-            // These two need something typed in first.
-            if ((id == "openweathermap" && _settings.OpenWeatherMapKey.Length == 0)
-                || (id == "custom" && _settings.CustomAddress.Length == 0))
-                SettingsWanted?.Invoke("time");
-        });
-        source.DropDownItems.Add(new ToolStripSeparator());
-        source.DropDownItems.Add(Command("Key and own source…", () => SettingsWanted?.Invoke("time")));
-        Items.Add(source);
-        Items.Add(Choice("Forecast card", Settings.Corners, _settings.ForecastCard, id => _settings.ForecastCard = id));
-        Items.Add(Choice("Forecast on the card", Settings.ForecastViews, _settings.ForecastView, id => _settings.ForecastView = id));
-        Items.Add(TransparencyMenu());
-        Items.Add(Command("TMEP sensors on the card…", () => SettingsWanted?.Invoke("card")));
-        Items.Add(new ToolStripSeparator());
-        // How it is drawn.
-        Items.Add(QualityMenu());
-        Items.Add(EffectsMenu());
-        Items.Add(new ToolStripSeparator());
-        // The program.
         Items.Add(Toggle("Pause", Paused, on => Paused = on));
-        var autostart = new ToolStripMenuItem(T("Start with Windows")) { Checked = Autostart.Enabled };
-        autostart.Click += (_, _) =>
-        {
-            Autostart.Set(!autostart.Checked);
-            Changed?.Invoke(); // for the settings window
-        };
-        Items.Add(autostart);
-        var more = new ToolStripMenuItem(T("More"));
-        more.DropDownItems.AddRange(
-        [
-            Choice("Language", Languages, _settings.Language, id => _settings.Language = id),
-            Toggle("Look up place names", _settings.LookUpPlaceNames, on => _settings.LookUpPlaceNames = on),
-            Toggle("Check for updates", _settings.CheckForUpdates, on => _settings.CheckForUpdates = on),
-            Command("Edit settings file", () => EditSettings(_settings)),
-            Command("Log", () => Open(Log.FilePath)),
-            Command("Licences", OpenLicences),
-        ]);
-        Items.Add(more);
         Items.Add(new ToolStripSeparator());
         Items.Add(Command("Exit", () => ExitWanted?.Invoke()));
         ResumeLayout();
@@ -159,56 +117,6 @@ internal sealed class TrayMenu : ContextMenuStrip
         }
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(clock);
-        return menu;
-    }
-
-    /// <summary>A slider in steps of 5 %, the card following it as it moves.</summary>
-    private ToolStripMenuItem TransparencyMenu()
-    {
-        const int Step = 5;
-        var menu = new ToolStripMenuItem();
-        void Name() => menu.Text = $"{T("Card transparency")}: {_settings.CardTransparency} %";
-        Name();
-        var slider = new TrackBar
-        {
-            AutoSize = false, Maximum = 100 / Step, TickFrequency = 2, LargeChange = 2,
-            Value = _settings.CardTransparency / Step, BackColor = SystemColors.Window,
-        };
-        slider.ValueChanged += (_, _) =>
-        {
-            _settings.CardTransparency = slider.Value * Step;
-            Name();
-            Changed?.Invoke();
-        };
-        menu.DropDownItems.Add(new ToolStripControlHost(slider) { AutoSize = false, Size = LogicalToDeviceUnits(new Size(200, 36)) });
-        return menu;
-    }
-
-    private ToolStripMenuItem QualityMenu()
-    {
-        var menu = Choice("Quality", Quality.Levels, _settings.Quality, id => _settings.Quality = id);
-        if (_settings.LowerOnBattery && Quality.OnBattery) menu.Text = T("Quality: Low (on battery)");
-        menu.DropDownItems.Add(new ToolStripSeparator());
-        menu.DropDownItems.Add(Toggle("Low while on battery", _settings.LowerOnBattery, on => _settings.LowerOnBattery = on));
-        return menu;
-    }
-
-    private ToolStripMenuItem EffectsMenu()
-    {
-        var menu = new ToolStripMenuItem(T("Effects"));
-        // Stays open, to switch several at once.
-        menu.DropDown.Closing += (_, e) => e.Cancel = e.CloseReason == ToolStripDropDownCloseReason.ItemClicked;
-        menu.DropDownItems.AddRange(
-        [
-            Toggle("Water reflections", _settings.Reflections, on => _settings.Reflections = on),
-            Toggle("Rain and snow", _settings.Precipitation, on => _settings.Precipitation = on),
-            Toggle("Mist", _settings.Mist, on => _settings.Mist = on),
-            Toggle("Lightning", _settings.Lightning, on => _settings.Lightning = on),
-            Toggle("Birds", _settings.Birds, on => _settings.Birds = on),
-            Toggle("Moving trees", _settings.MovingTrees, on => _settings.MovingTrees = on),
-            new ToolStripSeparator(),
-            Toggle("Sun and Moon on every view", _settings.SunAndMoonOnEveryView, on => _settings.SunAndMoonOnEveryView = on),
-        ]);
         return menu;
     }
 
