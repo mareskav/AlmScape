@@ -43,12 +43,12 @@ SCENES = {
     "oeschinensee": ("Blüemlisalp above the Oeschinensee", 46.4985, 7.6990, 101.0, 320.0),
     "hallstatt": ("Dachstein above the Hallstätter See", 47.6000, 13.6700, 197.0, 350.0),
     "strbskepleso": ("High Tatras above Štrbské pleso", 49.1202, 20.0589, 338.0, 14.0),
-    "milesovka": ("České středohoří from Milešovka", 50.5549, 13.9311, 180.0, 30.0),
+    "milesovka": ("České středohoří from Milešovka", 50.5549, 13.9311, 163.0, 30.0),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (62.0, 0.44)}
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
@@ -67,6 +67,8 @@ WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165),
          "strbskepleso": (0.010, 0.045, 0.062)}
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
+# A long lens over a plain looks farther.
+FARTHER = {"milesovka": 24_000.0}
 
 M_PER_LAT = 111_200.0
 FAR = 25_000.0
@@ -106,7 +108,7 @@ def place(name):
     TREELINE, ROCKLINE = LOWER.get(name, LINES)
     LOWLAND = name in LOWLANDS
     M_PER_LON = M_PER_LAT * math.cos(math.radians(CAMERA_LAT))
-    edge = REACH / math.cos(math.radians(FOV / 2))
+    edge = FARTHER.get(name, REACH) / math.cos(math.radians(FOV / 2))
     points = [(0.0, 0.0)] + [(edge * math.sin(a), edge * math.cos(a))
                              for a in (math.radians(HEADING + d) for d in (-FOV / 2 - 4, 0, FOV / 2 + 4))]
     xs, ys = zip(*points)
@@ -901,6 +903,9 @@ def build(name):
             "name": SCENES[name][0], "country": COUNTRIES[name],
             "latitude": CAMERA_LAT, "longitude": CAMERA_LON, "heading": HEADING, "fov": FOV,
             "horizon": HORIZON, "height": round(camera.location.z),
+            # Where the terrain of a long view ends, over a plain some 200 m up, in pictures 1.6 times as wide as high.
+            **({"cloudBase": round(HORIZON - 1.6 * (camera.location.z - 200) / FARTHER[name] / (2 * math.tan(math.radians(FOV / 2))), 3)}
+               if name in FARTHER else {}),
             **({"fields": True} if name in LOWLANDS else {}),
             **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
         }, indent=2) + "\n", encoding="utf-8", newline="\n")

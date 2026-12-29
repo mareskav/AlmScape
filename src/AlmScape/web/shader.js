@@ -66,6 +66,7 @@ uniform float uLake;      // metres above sea level
 uniform vec2 uBreeze;     // the wind in km/h, to the right and away from the camera
 uniform vec2 uGusts;      // the way its gusts have come over the lakes
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
+uniform float uCloudBase; // where the clouds reach the land: the horizon, or lower where the far land ends under it
 uniform vec4 uRooms;      // the grid of a building's windows, see LIGHTS in scene/buildings.py
 uniform vec2 uLean;
 uniform vec4 uGlowAt[4];
@@ -114,7 +115,7 @@ float overcast() {
 
 // Drifting clouds, more and lower the more of the sky they cover. x: coverage, y: shape; q is the place in the noise.
 vec2 clouds(vec2 uv, out vec2 q) {
-  float lift = 0.55 / (0.22 + max(uv.y - uHorizon, 0.0));
+  float lift = 0.55 / (0.22 + max(uv.y - uCloudBase, 0.0));
   // They lie on a plane overhead, so they get flatter towards the horizon.
   q = vec2((uv.x - 0.5) * uSize.x / uSize.y * (0.5 + 1.5 * lift) - uDrift, lift * 2.6);
   q += 0.30 * fbm(q * 1.9 + 9.0, 3);
