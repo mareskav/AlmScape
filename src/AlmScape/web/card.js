@@ -42,22 +42,18 @@ const decimal = (value, digits, language) => value.toLocaleString(locale(languag
   { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }).replace('-', '−');
 const degrees = value => (Number.isFinite(value) ? `${decimal(value, 0)}°` : '–');
 const percent = value => (value >= 10 ? `${Math.round(value)} %` : '');
-const weekday = (date, language) => new Date(Date.parse(date.slice(0, 10)))
-  .toLocaleDateString(locale(language), { weekday: 'short', timeZone: 'UTC' });
+const capital = (word, language) => word.charAt(0).toLocaleUpperCase(locale(language)) + word.slice(1);
+const weekday = (date, language, length = 'short') => capital(new Date(Date.parse(date.slice(0, 10)))
+  .toLocaleDateString(locale(language), { weekday: length, timeZone: 'UTC' }), language);
 /**
- * "today", "tomorrow" and the names of the weekdays after them; the short names where the long ones or these two
- * words would not fit a column.
+ * "Today" and the names of the weekdays after it; the short names where the long ones or that word would not fit
+ * a column.
  */
 function dayNames(dates, today, language) {
-  const name = (date, length) => new Date(Date.parse(date)).toLocaleDateString(locale(language), { weekday: length, timeZone: 'UTC' });
-  const ahead = date => Math.round((Date.parse(date) - Date.parse(today)) / DAY);
-  const relative = new Intl.RelativeTimeFormat(locale(language), { numeric: 'auto' });
-  const long = dates.filter(date => ahead(date) > 1).every(date => name(date, 'long').length <= 8);
-  return dates.map(date => {
-    if (ahead(date) > 1) return name(date, long ? 'long' : 'short');
-    const word = relative.format(ahead(date), 'day');
-    return word.length <= 8 ? word : name(date, 'short');
-  });
+  const long = dates.filter(date => date !== today).every(date => weekday(date, language, 'long').length <= 8);
+  const word = new Intl.RelativeTimeFormat(locale(language), { numeric: 'auto' }).format(0, 'day');
+  return dates.map(date => (date !== today ? weekday(date, language, long ? 'long' : 'short')
+    : word.length <= 8 ? capital(word, language) : weekday(date, language)));
 }
 
 /**

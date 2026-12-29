@@ -27,7 +27,7 @@ test('the card starts at the next hour of the place and its day', () => {
   assert.deepEqual(card.hours.map(hour => hour.label), ['12', '13', '14', '15', '16']);
   assert.deepEqual(card.hours.map(hour => hour.rain), ['10 %', '15 %', '20 %', '25 %', '30 %']);
   const { days } = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), 'en', 'days-5');
-  assert.deepEqual(days.map(day => [day.label, day.high, day.rain]), [['today', '1°', ''], ['tomorrow', '3°', ''], ['Thursday', '3°', '80 %'], ['Friday', '4°', '100 %'], ['Saturday', '5°', '']]);
+  assert.deepEqual(days.map(day => [day.label, day.high, day.rain]), [['Today', '1°', ''], ['Wed', '3°', ''], ['Thu', '3°', '80 %'], ['Fri', '4°', '100 %'], ['Sat', '5°', '']]);
   assert.equal(card.now.temperature, '−3°');
   assert.equal(card.now.icon, 'night-partly');
 });
@@ -50,7 +50,7 @@ test('a pressure in ppm is CO2, and a silent sensor says since when', () => {
 test('the card speaks Czech when the program does', () => {
   const card = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), 'cs', 'days-5');
   assert.equal(card.now.name, 'Polojasno');
-  assert.deepEqual(card.days.map(day => day.label), ['dnes', 'zítra', 'čtvrtek', 'pátek', 'sobota']);
+  assert.deepEqual(card.days.map(day => day.label), ['Dnes', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota']);
   const [sensor] = sensorsOf([{ teplota: 1, vlhkost: 43 }], 0, 'cs');
   assert.deepEqual([sensor.name, sensor.temperature, sensor.values], ['Čidlo', '1,0 °C', ['vlhkost 43 %']]);
 });
@@ -80,7 +80,7 @@ test('the first hour of another day says which day it is', () => {
 
 test('the days take short names where the long ones do not fit', () => {
   const labels = language => forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), language, 'days-3').days.map(day => day.label);
-  assert.deepEqual(labels('de'), ['heute', 'morgen', 'Do']);
+  assert.deepEqual(labels('de'), ['Heute', 'Mi', 'Do']);
   const daily = { ...forecast.daily, temperature_2m_max: [1, null, 3], time: forecast.daily.time.slice(0, 3) };
   assert.equal(forecastOf({ ...forecast, daily }, Date.parse('2026-12-29T10:30:00Z'), 'en', 'days-3').days[1].high, '–');
 });
