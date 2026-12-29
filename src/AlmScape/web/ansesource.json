@@ -1,0 +1,37 @@
+{
+  "name": "Anse Source d'Argent",
+  "country": "Seychelles",
+  "latitude": -4.3712,
+  "longitude": 55.8272,
+  "heading": 200.0,
+  "fov": 56.0,
+  "horizon": 0.44,
+  "height": 4,
+  "reeds": 99,
+  "water": [
+    0.02,
+    0.17,
+    0.235
+  ],
+  "lake": 0,
+  "sea": {
+    "shallow": [
+      0.36,
+      0.66,
+      0.58
+    ],
+    "shelf": 170.0,
+    "surf": 0.25,
+    "rock": [
+      0.92,
+      0.795,
+      0.735
+    ],
+    "sand": [
+      0.8,
+      0.735,
+      0.635
+    ]
+  },
+  "snowRise": 9000
+}

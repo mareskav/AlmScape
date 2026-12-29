@@ -3,7 +3,7 @@ import { showCard } from './card.js';
 import { arcAt, momentAt } from './daytime.js';
 import { deerAt, packDeer } from './deer.js';
 import { due } from './pace.js';
-import { seasonAt } from './seasons.js';
+import { EVERGREEN, seasonAt } from './seasons.js';
 import {
   ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, sailFragment, sailVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
@@ -297,6 +297,15 @@ function staged(sun, moon, arc) {
 
 const columns = matrix => matrix[0].flatMap((_, i) => matrix.map(row => row[i]));
 
+/**
+ * Which of the shadows in the pictures fit the Sun, see SUNS in scene/build.py. In the tropics it goes through the
+ * zenith or passes in the north: what counts there is how far it is to the east or the west.
+ */
+function shadeOf({ altitude, azimuth }) {
+  const east = Math.cos((altitude * Math.PI) / 180) * Math.sin((azimuth * Math.PI) / 180);
+  return 180 - 75 * Math.min(Math.max(east / 0.9, -1), 1);
+}
+
 function draw(now) {
   const width = Math.round(canvas.clientWidth * devicePixelRatio * renderScale);
   const height = Math.round(canvas.clientHeight * devicePixelRatio * renderScale);
@@ -319,7 +328,7 @@ function draw(now) {
       galactic: columns(galacticMatrix(stars)),
       ...(arc ? staged(sun, moon, arc) : { sun, moon }),
       lit: moonIllumination(date),
-      season: seasonAt(date, latitude, season),
+      season: camera.sea?.sand ? EVERGREEN : seasonAt(date, latitude, season),
     };
     skyAt = now;
   }
@@ -337,6 +346,7 @@ function draw(now) {
   swelling = paused || swelling === null ? swell(weather) : swelling + (swell(weather) - swelling) * (1 - Math.exp(-since / 90));
   drawnAt = now;
   const above = skyWeather();
+  const tropic = Boolean(camera.sea?.sand);
   const values = {
     uSize: [width, height],
     uTime: (now / 1000) % 3600,
@@ -351,6 +361,10 @@ function draw(now) {
     uWater: camera.water ?? [0.015, 0.07, 0.085],
     uSea: camera.sea ? [swelling, camera.sea.shelf, camera.sea.surf] : [0, 1, 0],
     uShallow: camera.sea?.shallow ?? [0, 0, 0],
+    uTropic: tropic ? 1 : 0,
+    uRock: camera.sea?.rock ?? [0, 0, 0],
+    uSand: camera.sea?.sand ?? [0, 0, 0],
+    uShade: tropic ? shadeOf(sky.sun) : sky.sun.azimuth,
     uLake: camera.lake ?? camera.height - 100,
     uHeading: camera.heading,
     uCameraZ: camera.height,
@@ -366,11 +380,12 @@ function draw(now) {
     uGalactic: sky.galactic,
     uSeason: [sky.season.spring, sky.season.autumn, sky.season.winter],
     uSnowLine: sky.season.snowLine + (camera.snowRise ?? 0),
-    uGround: weather.ground,
+    uGround: tropic ? 0 : weather.ground,
     uCloud: above.cloud,
     uFog: above.fog,
-    uRain: weather.rain,
-    uSnow: weather.snow,
+    // Where palms grow, what falls as snow at home is rain.
+    uRain: tropic ? Math.max(weather.rain, weather.snow) : weather.rain,
+    uSnow: tropic ? 0 : weather.snow,
     uStorm: weather.storm,
     uFields: camera.fields ? 1 : 0,
     uReeds: camera.reeds ?? 0,
@@ -495,16 +510,17 @@ function drawStand(trees, values, shown) {
     gl.bindTexture(gl.TEXTURE_2D, texture);
   });
   const { places, cells } = placeTrees(trees.stand, sheet.layout, ...values.uSize);
-  const { bends, colours } = dressTrees(trees, sky.season);
+  const { bends, hubs, colours } = dressTrees(trees, sky.season);
   use(woods, {
     ...values,
-    uTreeSnow: snowOnTrees(sky.season, weather.ground, camera.height - (camera.snowRise ?? 0)),
+    uTreeSnow: camera.sea?.sand ? 0 : snowOnTrees(sky.season, weather.ground, camera.height - (camera.snowRise ?? 0)),
     uGreen: trees.green ? 1 : 0,
     uShown: Math.min(Math.max(shown, 0), 1),
   });
   gl.uniform4fv(woods.uniforms['uPlaces[0]'], places);
   gl.uniform4fv(woods.uniforms['uCells[0]'], cells);
   gl.uniform1fv(woods.uniforms['uBends[0]'], bends);
+  gl.uniform1fv(woods.uniforms['uHubs[0]'], hubs);
   gl.uniform3fv(woods.uniforms['uColours[0]'], colours);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TREE_VERTICES, trees.stand.length);

@@ -74,6 +74,10 @@ uniform vec4 uGlowAt[4];
 uniform vec3 uGlowColor[4];
 uniform vec3 uSea;        // of an open sea: its swell, 0..1 and more than 0, how many metres out its bottom is out of sight, and its surf
 uniform vec3 uShallow;    // the colour of its shallows, as uWater
+uniform float uTropic;    // 1 on a coast of sand and palms, where nothing ever freezes or turns yellow
+uniform vec3 uRock;       // the colour of the rock there
+uniform vec3 uSand;       // and of the sand
+uniform float uShade;     // the azimuth at which the shadows in the pictures are looked up, see main.js
 uniform float uFrozen;    // how much of the lake is under ice, 0..1
 uniform float uShore;     // under it what is not land is water: the horizon, or 0 where there is no lake
 uniform float uCameraZ;   // metres above sea level
@@ -364,9 +368,9 @@ float metres(float encoded) {
 
 // The share of the sunlight that the mountains let through.
 float sunlight(vec3 shadows) {
-  return uSunAz < 180.0
-    ? mix(shadows.r, shadows.g, smoothstep(105.0, 180.0, uSunAz))
-    : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uSunAz));
+  return uShade < 180.0
+    ? mix(shadows.r, shadows.g, smoothstep(105.0, 180.0, uShade))
+    : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uShade));
 }
 
 // Air, mist and fog in front of something.
@@ -552,7 +556,30 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
 }
 
 // The lit land at a point of the pictures; coverage goes to alpha.
+// Palms and bushes of the pictures bend with the wind: where one is, or comes to be, the point of the pictures it has come from.
+vec2 swayed(vec2 t) {
+  vec4 here = textureLod(uData, t, 0.0);
+  float force = min(abs(uWind) + 0.5 * abs(uBreeze.y) + 0.6 * uSquall, 70.0) / 70.0;
+  float away = t.y < uShore ? (here.r < 0.02 ? 4000.0 : metres(here.r)) : here.b > 0.004 ? metres(here.r / here.b) : 60.0;
+  vec2 cell = t * vec2(1.6, 1.0) * min(away, 400.0) * uTanHalf;
+  float gust = noise(vec2(cell.x / 9.0 - uTime * (0.25 + 0.9 * force) * (uWind < 0.0 ? -1.0 : 1.0), uTime * 0.2));
+  float flutter = noise(cell / 1.6 + vec2(uTime * (0.8 + 2.4 * force), 3.0)) - 0.5;
+  float reach = 0.05 + 0.25 * force;   // metres
+  vec2 off = vec2(sign(uWind) * force * (0.15 + 0.55 * gust) + reach * flutter * 1.6, reach * flutter - 0.35 * force * force * gust);
+  off.x *= smoothstep(0.0, 0.06, t.x) * smoothstep(1.0, 0.94, t.x);   // there is no picture beyond its edges
+  off *= uSway / (2.0 * uTanHalf) * vec2(1.0, PICTURE);
+  vec2 from = t - off / max(away, 25.0);
+  vec4 there = textureLod(uData, from, 0.0);
+  if (t.y >= uShore && here.b <= 0.004 && there.b > 0.004) {
+    // Against the sky it has to be asked how far away the tree is.
+    from = t - off / max(metres(there.r / there.b), 25.0);
+    there = textureLod(uData, from, 0.0);
+  }
+  return here.g > 0.5 * here.b && here.b > 0.004 || there.g > 0.5 * there.b && there.b > 0.004 ? from : t;
+}
+
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
+  if (uTropic > 0.0) t = swayed(t);
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
   if (data.b < 0.004) return vec4(0.0);
   float all = t.y < uShore ? 1.0 : data.b;     // what is not sky
@@ -568,7 +595,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float grown = clamp((0.97 - length(n)) / 0.33, 0.0, 1.0) * smoothstep(0.22, 0.32, material);
   float floor_ = clamp((material - 0.6 * grown) / max(1.0 - grown, 0.05), 0.0, 0.4);
   // By the sea thin conifers stand against the sky, and would pass for leafy trees.
-  float leafy = smoothstep(0.595, 0.625, material + (uSea.x > 0.0 ? 0.0 : 0.35) * (1.0 - grown)) * grown;
+  float leafy = smoothstep(0.595, 0.625, material + (uSea.x > 0.0 && uTropic == 0.0 ? 0.0 : 0.35) * (1.0 - grown)) * grown;
   if (grown > 0.0) {
     // Distant crowns are a few pixels wide and differ so little in the pictures that, in the soft light the needles
     // get, a wood looks smeared. So each is set off against the wood around it.
@@ -593,12 +620,24 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float grain = noise(ground * 1.7) * 0.5 + noise(ground * 0.3) * 0.5;
   float wide = noise(ground * vec2(0.021, 0.06) + 7.0) * 0.65 + noise(ground * vec2(0.055, 0.15)) * 0.35;
 
+  float above = height - uLake;
+  float sand = uTropic * smoothstep(0.35, 0.65, relief.b + 0.25 * (grain - 0.5)) * (1.0 - built) * (1.0 - smoothstep(0.0, 0.3, grown));
+  if (sand > 0.0) {
+    // The tone of sand says how high it lies, smoothed, for the waves would show the blocks of the picture's packing.
+    tone = textureLod(uRelief, t, 3.0).g;
+    above = mix(above, 3.0 * (1.0 - tone) * (1.0 - tone), sand);
+    tone = mix(tone, 0.5, sand);
+  }
   // Rock, from wet and dark to bleached, and yellowish here and there.
   vec3 rock = mix(vec3(0.235, 0.235, 0.24), vec3(0.525, 0.51, 0.48), tone) * mix(vec3(0.97, 0.99, 1.02), vec3(1.04, 1.0, 0.94), wide);
   // By the sea it is brown and stained, below the reach of the waves nearly black with weed.
-  float above = height - uLake;
   if (uSea.x > 0.0) rock = mix(vec3(0.135, 0.125, 0.115), vec3(0.47, 0.425, 0.365), tone) * mix(vec3(0.94, 0.97, 1.02), vec3(1.08, 1.0, 0.88), wide)
     * mix(vec3(0.40, 0.38, 0.34), vec3(1.0), smoothstep(0.4, 2.2 + 3.5 * uSea.x, above + 1.6 * (grain - 0.5) + 1.2 * (wide - 0.5)));
+  if (uTropic > 0.0) {
+    // Bleached above and stained by the rain; between the tides dark, but without the weed of cold seas.
+    rock = uRock * mix(vec3(0.34, 0.33, 0.32), vec3(1.12), tone) * mix(vec3(0.93, 0.98, 1.03), vec3(1.06, 1.0, 0.94), wide);
+    rock *= mix(vec3(0.42, 0.42, 0.40), vec3(1.0), smoothstep(0.1, 0.7 + 3.0 * uSea.x * uSea.z, above + 0.7 * (grain - 0.5) + 0.5 * (wide - 0.5)));
+  }
   float spring = uSeason.x, autumn = uSeason.y, winter = uSeason.z;
   float summer = 1.0 - spring - autumn - winter;
   float patches = clamp(0.5 + 0.9 * (tone - 0.5) + 0.7 * (wide - 0.5) + 0.35 * (grain - 0.5) * (0.4 + close), 0.0, 1.0);
@@ -610,8 +649,15 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   // No pasture is of one green: damp, grazed and dried parts, and all of it greyer than paint.
   meadow *= mix(vec3(0.86, 0.92, 0.97), vec3(1.14, 1.05, 0.90), noise(ground * vec2(0.006, 0.019) + 3.0));
   meadow = mix(meadow, vec3(dot(meadow, vec3(0.25, 0.65, 0.10))), 0.10);
+  if (uTropic > 0.0) meadow *= vec3(0.62, 0.80, 0.55);   // creepers and undergrowth, no pasture
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
+  if (sand > 0.0) {
+    // Trodden and blown about where it is dry, firm and dark where the last waves have been.
+    float wet = smoothstep(0.55 + 1.2 * uSea.x * uSea.z, 0.12, above + 0.25 * (wide - 0.5));
+    vec3 dryer = uSand * (0.80 + 0.16 * wide + 0.16 * close * (grain - 0.5));
+    albedo = mix(albedo, dryer * mix(vec3(1.0), vec3(0.62, 0.60, 0.56), max(wet, 0.8 * uRain)), sand);
+  }
   if (uFields > 0.0) {
     // The tone says what grows on a field: ploughed earth, young crops, grass or ripe grain.
     vec3 earth = vec3(0.21, 0.155, 0.105);
@@ -627,7 +673,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float snow = 0.0, load = 0.0;
   vec3 crust = vec3(0.0);
   float line = mix(uSnowLine, 0.0, uGround);
-  if (height > line - 900.0) {
+  if (height > line - 900.0 && uTropic == 0.0) {
     // Lower down on the shaded north sides than on the sunny ones.
     load = smoothstep(line - 450.0, line + 450.0, height + (wide - 0.5) * 300.0 + n.y * 200.0);
     float need = mix(1.25, 0.36, sqrt(load));
@@ -679,6 +725,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float turned = clamp(0.5 + 1.3 * (tone - 0.5) + 0.8 * (wide - 0.5), 0.0, 1.0);
     vec3 leaves = summer * mix(vec3(0.125, 0.165, 0.065), vec3(0.235, 0.275, 0.11), tone) + spring * mix(vec3(0.18, 0.24, 0.08), vec3(0.31, 0.37, 0.14), tone)
       + winter * mix(vec3(0.20, 0.175, 0.145), vec3(0.29, 0.26, 0.215), tone) + autumn * mix(vec3(0.42, 0.33, 0.12), vec3(0.36, 0.185, 0.075), turned);
+    if (uTropic > 0.0) leaves = mix(vec3(0.105, 0.165, 0.045), vec3(0.285, 0.365, 0.105), clamp(tone + 0.5 * (wide - 0.5), 0.0, 1.0));
     float lawn = uSea.x > 0.0 ? leafy : 0.0;
     // Reed dries to straw, which stands until the new blades come through it.
     if (uReeds > 0.0) {
@@ -697,7 +744,17 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
 
-  if (uSea.x > 0.0 && above < 4.0 && built + grown < 0.5) {
+  if (sand > 0.5 && above < 2.0) {
+    // Each wave runs up the beach as a thin sheet, and leaves a line of foam where it turns back.
+    // The place comes from the eye's height: the distance in the picture goes by steps, which would show here.
+    vec2 at = view.xy * min((uCameraZ - uLake - 0.3) / max(-view.z, 0.0001), 1.5 * away);
+    float beat = uTime / 7.0 + 1.3 * noise(at / 14.0), high = 0.10 + 0.6 * uSea.x * uSea.z;
+    float reach = high * (0.35 + 0.65 * noise(vec2(floor(beat) * 3.7, at.y / 25.0))) * sin(3.1416 * fract(beat)) + 0.05 * noise(at / 1.5) + 0.04 * noise(at * 2.5);
+    float sheet = smoothstep(0.05, -0.04, above - reach);
+    float edge = smoothstep(0.16, 0.0, abs(above - reach + 0.03) / high) * smoothstep(1.0, 0.5, fract(beat));
+    albedo = mix(albedo, uSand * vec3(0.60, 0.72, 0.74), 0.65 * sheet);
+    albedo = mix(albedo, vec3(0.74, 0.76, 0.76), lace(at, 0.72 * max(edge, 0.4 * sheet), length(vec2(dx.x, dy.y)) * away * uTanHalf));
+  } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && built + grown < 0.5) {
     // Waves run up the rocks, one after another, and drain off them.
     vec2 at = view.xy * away;
     float run = (0.45 + 3.0 * uSea.x * uSea.z) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
@@ -781,6 +838,9 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   if (textureLod(uData, t, 0.0).b > 0.02 && textureLod(uData, clear, 0.0).b < 0.02) depth = textureLod(uRelief, clear, 0.0).g;
   float sunny = sunlight(textureGrad(uShadow, t, dx, dy).rgb) * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast());
 
+  // Far out nothing throws a shadow, and there the pictures end.
+  if (uTropic > 0.0) sunny = mix(sunny, smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast()), smoothstep(500.0, 1100.0, away));
+
   float pixel = 2.0 * uTanHalf * dx.x * away;
   float crest = 0.0;
   vec4 wind = uSea.x > 0.0 ? swells(place, pixel / down, crest) : ripples(place, pixel / down);
@@ -828,7 +888,19 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     // Of the sea the picture has how close the shore is, as the root.
     float off = uSea.y * (1.0 - depth) * (1.0 - depth);
     // Light shines through the tops of the waves.
-    if (uSea.x > 0.0) own = mix(uShallow, uWater, 1.0 - exp(-3.5 * off / uSea.y)) + uShallow * 1.6 * max(waves, 0.0) * uSea.x;
+    if (uSea.x > 0.0) own = mix(uShallow, uWater, 1.0 - exp(-3.5 * off / uSea.y)) + uShallow * (uTropic > 0.0 ? 0.55 : 1.6) * max(waves, 0.0) * uSea.x;
+    if (uTropic > 0.0) {
+      // Clear water: at the edge the sand shows through, then coral and seagrass in dark patches between lanes of sand.
+      float shelf = off / uSea.y;
+      float reef = noise(place / vec2(31.0, 23.0) + 9.0) * 0.6 + noise(place / 9.0) * 0.28 + noise(place / 2.7) * 0.12;
+      reef = smoothstep(0.50, 0.64, reef) * smoothstep(0.08, 0.30, shelf) * smoothstep(1.0, 0.55, shelf);
+      own = mix(own, vec3(0.030, 0.135, 0.125), 0.45 * reef);
+      own = mix(own, uSand * vec3(0.66, 0.74, 0.70), exp(-off / (0.07 * uSea.y)));
+      // The ripples gather the sunlight into a net on the bottom.
+      vec2 bent = place * 2.1 + 0.9 * vec2(noise(place * 1.7 + uTime * 0.4), noise(place * 1.7 + 30.0 - uTime * 0.35));
+      float net = abs(noise(bent + vec2(uTime * 0.35, 0.0)) - noise(bent * 1.13 + vec2(4.0, -uTime * 0.3)));
+      own *= 1.0 + 0.24 * sunny * smoothstep(0.7, 0.05, shelf) * smoothstep(0.18, 0.02, pixel / down) * (smoothstep(0.22, 0.0, net) - 0.4);
+    }
     own *= illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 1.0, 0.0, day, dusk);
     // The sides of the waves of the sea that face the camera are dark, their backs shine.
     float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(down + 0.9 * tilt * (1.0 + (uSea.x > 0.0 ? 7.0 - 3.5 * rough : 4.0) * waves), 0.0, 1.0), 5.0);
@@ -841,7 +913,7 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
       float share = pow(1.0 - fract(line), 2.5) * smoothstep(wide, 0.25 * wide, off) * smoothstep(0.75 - 0.8 * swell, 1.0 - 0.6 * swell, lull + 0.25);
       share = max(share, smoothstep(1.0 + 7.0 * swell, 0.0, off + 2.0 * noise(place / 3.0 - uTime * 0.1)) * (0.45 + 0.5 * swell));
       float caps = 0.45 * uSea.x * smoothstep(0.18, 0.75, uSea.x);
-      share = max(share, 1.1 * smoothstep(0.24 - 0.34 * caps, 0.40 - 0.34 * caps, crest) * smoothstep(0.0, 0.1, caps));
+      share = max(share, (uTropic > 0.0 ? 0.6 : 1.1) * smoothstep(0.24 - 0.34 * caps, 0.40 - 0.34 * caps, crest) * smoothstep(0.0, 0.1, caps));
       share = max(share, 0.35 * caps * (1.0 - seen));
       float foam = lace(place, min(share, 1.0), pixel / down);
       col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), 0.9 * foam);
@@ -1081,6 +1153,7 @@ export const treeVertex = `${common}
 uniform vec4 uPlaces[${MOST_TREES}];   // left, bottom, width, height on the screen
 uniform vec4 uCells[${MOST_TREES}];    // the same on the sheet
 uniform float uBends[${MOST_TREES}];   // how much the wind moves them; ground and rocks stay
+uniform float uHubs[${MOST_TREES}];    // of palms: how high the heart of the crown is, 0..1, otherwise 0
 uniform vec3 uColours[${3 * MOST_TREES}];  // three for the leaves of each
 out vec2 at;              // in the sprite, 0..1
 flat out vec4 cell;
@@ -1088,6 +1161,7 @@ flat out float bends;
 flat out mat3 colours;
 flat out float swaying;
 flat out float phase;
+flat out vec2 hub;        // its height, and how wide the sprite is for its height
 
 void main() {
   vec4 place = uPlaces[gl_InstanceID];
@@ -1095,14 +1169,18 @@ void main() {
   at = vec2(gl_VertexID & 1, float(gl_VertexID / 2) / float(${TREE_STEPS}));
   phase = hash(vec2(gl_InstanceID, 77.0)) * 40.0;
   bends = uBends[gl_InstanceID];
+  hub = vec2(uHubs[gl_InstanceID], place.z * uSize.x / (place.w * uSize.y));
   colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
   // Squalls run over them from the side the wind comes from and bend them further for a moment.
   float squall = smoothstep(0.1, 0.9, sin(uTime * 0.53 - place.x * 4.0 * sign(uWind)));
   swaying = bends * uSway * (0.35 + min(abs(uWind) + uSquall * squall, 50.0) / 22.0);
+  // Also along the view the wind moves palms; in a calm they hang all but still.
+  if (hub.x > 0.0) swaying = bends * uSway * (0.08 + min(length(uBreeze) + uSquall * squall, 75.0) / 24.0);
   vec2 p = place.xy + at * place.zw;
   // The wind leans on them, and they swing around that; gusts run over them, so they swing now more, now less.
   float gust = 1.0 + 0.5 * sin(uTime * 0.37 - place.x * 5.0);
   float bend = 0.45 * sign(uWind) + gust * (0.6 * sin(uTime * 1.1 + phase) + 0.25 * sin(uTime * 2.4 + phase * 1.7));
+  if (hub.x > 0.0) bend = 0.9 * uWind / (length(uBreeze) + 8.0) + 0.45 * bend;   // slender, they give way
   p.x += swaying * bend * 0.035 * at.y * at.y * place.w * uSize.y / uSize.x;
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
@@ -1119,7 +1197,24 @@ flat in float bends;
 flat in mat3 colours;
 flat in float swaying;
 flat in float phase;
+flat in vec2 hub;
 out vec4 color;
+
+// The leaves of a palm turn away from the wind: those against it are folded back over the crown, those behind it stream
+// out, all the more towards their tips, and each beats in its own time.
+vec2 streaming(vec2 at) {
+  vec2 arm = (at - vec2(0.5, hub.x)) * vec2(hub.y, 1.0);
+  float out_ = length(arm), span = min(out_ / 0.36, 1.15);
+  float leaf = atan(arm.y, arm.x + 1e-5);
+  float wind = swaying * uWind / (length(uBreeze) + 8.0);
+  float beat = 0.6 * sin(uTime * 2.1 + phase + 2.0 * cos(leaf) + 1.5 * sin(2.0 * leaf) - 2.5 * span) + 0.4 * sin(uTime * 4.7 + phase * 1.7 + 3.0 * sin(leaf) - 4.0 * span);
+  float crown = smoothstep(-0.42, -0.10, arm.y);   // the trunk is moved elsewhere
+  vec2 blown = vec2(0.050 * wind, -0.012 * abs(wind) - 0.010 * swaying) * span * span;
+  blown += vec2(-arm.y, arm.x) / max(out_, 0.02) * span * span * 0.013 * sqrt(max(swaying, 0.0)) * beat;
+  // Nothing may be blown over the edge of the sprite, where it would be cut off.
+  vec2 within = smoothstep(0.0, 0.16, at) * smoothstep(1.0, 0.84, at);
+  return at - crown * min(within.x, mix(within.y, 1.0, step(at.y, 0.5))) * blown / vec2(hub.y, 1.0);
+}
 
 void main() {
   // The boughs nod, the more the farther out they are. Neighbours have to move almost alike: where the beat changes
@@ -1128,7 +1223,10 @@ void main() {
   float beat = phase + at.y * 2.5 + (at.x < 0.5 ? 0.0 : 2.0);
   float nod = 0.7 * sin(uTime * 2.3 + beat) + 0.3 * sin(uTime * 3.9 + beat * 1.3);
   vec2 from = at + vec2(0.25, 1.0) * min(swaying, 1.6) * reach * 0.012 * nod;   // more would tear the picture
+  if (hub.x > 0.0) from = streaming(at);
   vec2 t = cell.xy + clamp(from, 0.0, 1.0) * cell.zw;
+  // Beyond the sprite there is nothing; its edge would be drawn out into stripes.
+  if (hub.x > 0.0 && from != clamp(from, 0.0, 1.0)) discard;
   vec4 seen = texture(uColor, t, -0.6);
   if (seen.a < 0.01) discard;
 
