@@ -53,8 +53,7 @@
     #card .sensors b { font-size: 1.45em; font-weight: 300; line-height: 1.15; white-space: nowrap; }
     #card .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9em; }
     #card .values { font-size: .8em; color: var(--dim); }
-    #card .sensors .values span { white-space: nowrap; }
-    #card .sensors .values span + span::before { content: " · "; }
+    #card .sensors .values span { display: block; }
     #card .silent > * { color: var(--dim); }
     #card .source { font-size: .7em; color: var(--dim); text-align: right; line-height: 1; padding: 0 .5em; margin-top: .3em; }
   </style>
