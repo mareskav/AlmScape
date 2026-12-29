@@ -145,6 +145,38 @@ float lightning() {
   return uLightning * uStorm * step(0.45, chance) * step(0.0, since) * exp(-since * 7.0);
 }
 
+// A crooked line: straight pieces with a corner every 1 / pieces, around zero.
+float kink(float y, float pieces, float seed) {
+  float at = y * pieces;
+  return mix(hash(vec2(floor(at), seed)), hash(vec2(floor(at) + 1.0, seed)), fract(at)) - 0.5;
+}
+
+float crooked(float y, float seed) {
+  return 0.14 * kink(y, 7.0, seed) + 0.055 * kink(y, 23.0, seed + 1.0) + 0.016 * kink(y, 71.0, seed + 2.0);
+}
+
+// The channel seen in most flashes, from the clouds down behind the mountains, with a branch that dies out.
+// p: the point of the sky in heights of the picture. Returns its light, 0..1 and a faint glow around.
+float bolt(vec2 p, float aspect) {
+  float slot = floor(uTime / 7.0);
+  float flash = lightning();
+  if (flash <= 0.02 || hash(vec2(slot, 11.0)) < 0.25) return 0.0;   // the others stay inside the clouds
+  float seed = slot * 8.0;                                          // whole numbers, their own for every flash
+  float start = (0.08 + 0.84 * hash(vec2(slot, 17.0))) * aspect;
+  float trunk = abs(p.x - start - crooked(p.y, seed));
+
+  float from = 0.68 + 0.18 * hash(vec2(slot, 23.0));
+  float down = from - p.y;
+  float side = hash(vec2(slot, 29.0)) < 0.5 ? -1.0 : 1.0;
+  float fork = abs(p.x - start - crooked(from, seed) - side * 0.7 * down - crooked(p.y, seed + 3.0) + crooked(from, seed + 3.0));
+  float reach = step(0.0, down) * (1.0 - smoothstep(0.05, 0.18, down));
+
+  float pixel = 1.0 / uSize.y;
+  float line = smoothstep(2.5 * pixel, 0.5 * pixel, trunk) + 0.6 * reach * smoothstep(1.8 * pixel, 0.3 * pixel, fork);
+  float glow = 0.30 * exp(-trunk * 70.0) + 0.15 * reach * exp(-fork * 90.0);
+  return min(line + glow, 1.0) * min(3.0 * flash, 1.0) * (1.0 - smoothstep(0.9, 1.02, p.y)) * (1.0 - 0.7 * uFog);
+}
+
 vec3 horizonColor(float day, float dusk) {
   vec3 horizon = mix(vec3(0.085, 0.135, 0.240), vec3(0.70, 0.785, 0.865), day);
   horizon = mix(horizon, vec3(0.98, 0.49, 0.26), dusk * 0.85 * (1.0 - overcast()));
@@ -350,7 +382,8 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   sky = mix(sky, sunColor * 2.4, disc);
   sky = mix(sky, greyColor(day) * (0.75 + 0.5 * shape), overcast() * 0.95);
   sky = mix(sky, horizonColor(day, dusk), uFog * (1.0 - 0.5 * smoothstep(0.4, 1.0, uv.y)));
-  return sky + lightning() * vec3(0.45, 0.50, 0.65) * (0.3 + shape);
+  sky += lightning() * vec3(0.45, 0.50, 0.65) * (0.3 + shape);
+  return mix(sky, vec3(1.5, 1.55, 1.75), bolt(p, aspect));
 }
 
 // The view ray through a point of the pictures: x right, y ahead, z up.
