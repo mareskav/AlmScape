@@ -72,6 +72,8 @@ uniform vec4 uRooms;      // the grid of a building's windows, see LIGHTS in sce
 uniform vec2 uLean;
 uniform vec4 uGlowAt[4];
 uniform vec3 uGlowColor[4];
+uniform vec3 uSea;        // of an open sea: its swell, 0..1 and more than 0, how many metres out its bottom is out of sight, and its surf
+uniform vec3 uShallow;    // the colour of its shallows, as uWater
 uniform float uFrozen;    // how much of the lake is under ice, 0..1
 uniform float uShore;     // under it what is not land is water: the horizon, or 0 where there is no lake
 uniform float uCameraZ;   // metres above sea level
@@ -414,6 +416,45 @@ vec4 ripples(vec2 place, float tall) {
   }
   return vec4(waves, seen, mix(0.010, 0.055, rough), rough);
 }
+
+// The same for the open sea. The waves of the wind run over a swell that comes in from the horizon in long lines;
+// both grow with the wind. crest: where they stand highest and may break.
+vec4 swells(vec2 place, float tall, out float crest) {
+  float speed = length(uBreeze), swell = uSea.x;
+  vec2 q = downwind(place), s = vec2(dot(place, vec2(-0.34, -0.94)), dot(place, vec2(0.94, -0.34)));
+  float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 + 31.0);
+  // Their lines waver, and none runs all along the coast.
+  s.x += 9.0 * noise(s / vec2(60.0, 38.0) + uTime * 0.02) + 2.5 * noise(s / 9.0 - uTime * 0.05);
+  q.x += 2.0 * noise(q / 5.0 + 3.0);
+  float waves = 0.0, seen = 0.0;
+  crest = 0.0;
+  float whole = 0.0;
+  for (int i = 0; i < 7; i++) {
+    float size = 0.28 * pow(2.25, float(i));
+    float strength = (i < 3 ? 0.30 : 0.38) * min(1.0, (5.0 + 60.0 * swell) / size);
+    float shown = smoothstep(0.6, 2.2, size / tall) * strength;
+    if (shown > 0.0) {
+      vec2 p = i < 5 ? q : s;
+      float wave = noise(vec2(p.x - uTime * 1.6 * sqrt(size), p.y * (i < 5 ? 0.55 : 0.32)) / size + 9.0 * float(i)) - 0.5;
+      waves += shown * wave;
+      if (i > 2 && i < 6) crest += shown * wave;
+    }
+    seen += shown;
+    whole += strength;
+  }
+  float rough = smoothstep(0.0, 0.8, swell) * (0.6 + 0.8 * gust);
+  return vec4(waves, seen / whole, mix(0.026, 0.110, rough) + 0.015 * uRain, min(rough, 1.0));
+}
+
+// Foam as lace: covers the given share of the water, or evenly so where a pixel is too tall to show it.
+float lace(vec2 place, float share, float tall) {
+  if (share < 0.01) return 0.0;
+  vec2 p = place + 1.1 * vec2(noise(place * 0.8 + uTime * 0.13), noise(place * 0.8 + 40.0 - uTime * 0.11));
+  // Threads around bubbles of several sizes.
+  vec3 threads = 1.0 - abs(2.0 * vec3(noise(p * 0.9), noise(p * 2.3 + 7.0), noise(p * 6.1 + 19.0)) - 1.0);
+  float close = dot(threads * threads, vec3(0.42, 0.34, 0.24));
+  return mix(smoothstep(0.95 - share, 1.45 - share, close), share * 0.6, smoothstep(0.5, 2.5, tall));
+}
 `;
 
 // The scenery, or only the lakes in it. In one program the mirror would slow down every pixel, not only those of the water.
@@ -526,7 +567,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   // and with it what the ground beside them is.
   float grown = clamp((0.97 - length(n)) / 0.33, 0.0, 1.0) * smoothstep(0.22, 0.32, material);
   float floor_ = clamp((material - 0.6 * grown) / max(1.0 - grown, 0.05), 0.0, 0.4);
-  float leafy = smoothstep(0.595, 0.625, material + 0.35 * (1.0 - grown)) * grown;
+  // By the sea thin conifers stand against the sky, and would pass for leafy trees.
+  float leafy = smoothstep(0.595, 0.625, material + (uSea.x > 0.0 ? 0.0 : 0.35) * (1.0 - grown)) * grown;
   if (grown > 0.0) {
     // Distant crowns are a few pixels wide and differ so little in the pictures that, in the soft light the needles
     // get, a wood looks smeared. So each is set off against the wood around it.
@@ -553,6 +595,10 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   // Rock, from wet and dark to bleached, and yellowish here and there.
   vec3 rock = mix(vec3(0.235, 0.235, 0.24), vec3(0.525, 0.51, 0.48), tone) * mix(vec3(0.97, 0.99, 1.02), vec3(1.04, 1.0, 0.94), wide);
+  // By the sea it is brown and stained, below the reach of the waves nearly black with weed.
+  float above = height - uLake;
+  if (uSea.x > 0.0) rock = mix(vec3(0.135, 0.125, 0.115), vec3(0.47, 0.425, 0.365), tone) * mix(vec3(0.94, 0.97, 1.02), vec3(1.08, 1.0, 0.88), wide)
+    * mix(vec3(0.40, 0.38, 0.34), vec3(1.0), smoothstep(0.4, 2.2 + 3.5 * uSea.x, above + 1.6 * (grain - 0.5) + 1.2 * (wide - 0.5)));
   float spring = uSeason.x, autumn = uSeason.y, winter = uSeason.z;
   float summer = 1.0 - spring - autumn - winter;
   float patches = clamp(0.5 + 0.9 * (tone - 0.5) + 0.7 * (wide - 0.5) + 0.35 * (grain - 0.5) * (0.4 + close), 0.0, 1.0);
@@ -605,13 +651,18 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       n = normalize(n + vec3(0.25, -0.5, 0.0) * (noise(q + vec2(0.0, 0.35)) - noise(q - vec2(0.0, 0.35))) * close * snow * 0.2 + vec3(-crust.xy * 0.35, 0.0));
     }
   }
+  // Salt water keeps it off the rocks.
+  if (uSea.x > 0.0) snow *= smoothstep(1.0, 4.5, above + 2.0 * (wide - 0.5));
   float window = 0.0;
   if (built > 0.0) {
     // Dark wood and roofing, the golden trim of a roof, pale concrete, which in farmed country is weathered limestone. Snow lies on what is flat enough only.
     vec3 own = mix(mix(vec3(0.085, 0.066, 0.052), vec3(0.62, 0.46, 0.14), smoothstep(0.83, 0.89, material)), mix(vec3(0.56, 0.57, 0.58), vec3(0.68, 0.62, 0.50) * (0.90 + 0.20 * noise(ground * vec2(0.09, 0.16))) * (0.93 + 0.14 * grain), uFields), smoothstep(0.93, 0.98, material));
-    window = built * smoothstep(0.6, 0.9, tone) * (1.0 - smoothstep(0.83, 0.89, material));
+    // White paint has a high one.
+    own = mix(own, vec3(0.80, 0.79, 0.76), smoothstep(0.93, 0.98, material) * smoothstep(0.5, 0.7, tone));
+    // The edges of white paint are not to pass for windows.
+    window = built * smoothstep(uSea.x > 0.0 ? 0.78 : 0.6, uSea.x > 0.0 ? 0.95 : 0.9, tone) * (1.0 - smoothstep(0.83, 0.89, material));
     // Painted wood has next to no tone.
-    own = mix(own, vec3(0.50, 0.075, 0.035), (1.0 - smoothstep(0.1, 0.2, tone)) * (1.0 - smoothstep(0.83, 0.89, material)));
+    own = mix(own, uSea.x > 0.0 ? vec3(0.255, 0.060, 0.042) * (0.72 + 0.56 * noise(vec2(ground.x * 1.1, height * 3.0))) : vec3(0.50, 0.075, 0.035), (1.0 - smoothstep(0.1, 0.2, tone)) * (1.0 - smoothstep(0.83, 0.89, material)));
     // Thatch, weathered grey, in between; combed downwards.
     float thatch = smoothstep(0.38, 0.46, tone) * (1.0 - smoothstep(0.54, 0.62, tone)) * (1.0 - smoothstep(0.83, 0.89, material));
     own = mix(own, vec3(0.205, 0.178, 0.140) * (0.74 + 0.28 * noise(ground * vec2(1.9, 0.16)) + 0.32 * noise(ground * vec2(0.13, 0.21) + 5.0)), thatch);
@@ -628,21 +679,31 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float turned = clamp(0.5 + 1.3 * (tone - 0.5) + 0.8 * (wide - 0.5), 0.0, 1.0);
     vec3 leaves = summer * mix(vec3(0.125, 0.165, 0.065), vec3(0.235, 0.275, 0.11), tone) + spring * mix(vec3(0.18, 0.24, 0.08), vec3(0.31, 0.37, 0.14), tone)
       + winter * mix(vec3(0.20, 0.175, 0.145), vec3(0.29, 0.26, 0.215), tone) + autumn * mix(vec3(0.42, 0.33, 0.12), vec3(0.36, 0.185, 0.075), turned);
+    float lawn = uSea.x > 0.0 ? leafy : 0.0;
     // Reed dries to straw, which stands until the new blades come through it.
     if (uReeds > 0.0) {
-      float reed = 1.0 - smoothstep(0.7, 1.0, (height - uLake) / uReeds);
+      float reed = (1.0 - smoothstep(0.7, 1.0, (height - uLake) / uReeds)) * (uSea.x > 0.0 ? lawn : 1.0);
       leaves = mix(leaves, mix(vec3(0.29, 0.235, 0.135), vec3(0.47, 0.39, 0.235), tone), reed * (winter + 0.75 * autumn + 0.35 * spring));
       leafy = max(leafy, reed);
     }
     vec3 tree = mix(needles, leaves, leafy) * (0.86 + 0.28 * grain);
     // Snow lies on the upper branches, more on some trees than on others.
     float laden = load * smoothstep(0.22, 1.05, open * 0.7 + 0.35 * n.z + 0.5 * (tone - 0.5) + 0.4 * (grain - 0.5)) * (1.0 - 0.55 * leafy);
+    laden = max(laden, 0.95 * lawn * load * smoothstep(0.3, 0.7, grain + 0.35));
     tree = mix(tree, snowWhite() * 1.12, 0.8 * laden);
     albedo = mix(albedo, tree, grown);
     snow = mix(snow, laden, grown);
   }
 
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
+
+  if (uSea.x > 0.0 && above < 4.0 && built + grown < 0.5) {
+    // Waves run up the rocks, one after another, and drain off them.
+    vec2 at = view.xy * away;
+    float run = (0.45 + 3.0 * uSea.x * uSea.z) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
+    float wash = lace(at + vec2(0.0, 2.0 * above), 0.80 * smoothstep(run + 0.3, run - 0.5, above), length(vec2(dx.x, dy.y)) * away * uTanHalf);
+    albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5));
+  }
 
   float baked = sunlight(shadows);
   // Clouds throw their shadows, which drift over the land with the wind.
@@ -660,7 +721,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   // Some rooms have their light on at night.
   if (window > 0.0) {
-    float on = step(0.55, hash(floor(t * vec2(300.0, 190.0)))), power = 0.75;
+    float on = step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.75;
     vec3 lamp = vec3(1.0, 0.70, 0.34);
     if (uRooms.z > 0.0) {
       // Each window of its own: on or off, how bright and how deep an orange.
@@ -721,7 +782,8 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   float sunny = sunlight(textureGrad(uShadow, t, dx, dy).rgb) * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast());
 
   float pixel = 2.0 * uTanHalf * dx.x * away;
-  vec4 wind = ripples(place, pixel / down);
+  float crest = 0.0;
+  vec4 wind = uSea.x > 0.0 ? swells(place, pixel / down, crest) : ripples(place, pixel / down);
   float waves = wind.x, seen = wind.y, tilt = wind.z, rough = wind.w;
 
   // Ice grows from the shallows out.
@@ -763,9 +825,27 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     // What light comes back out of the water: over the shallows that of the ground, and then ever deeper blue and green.
     float murk = 1.0 - exp(-3.0 * depth);
     vec3 own = mix(mix(uWater, vec3(0.20, 0.22, 0.16), 0.65), uWater, murk);
+    // Of the sea the picture has how close the shore is, as the root.
+    float off = uSea.y * (1.0 - depth) * (1.0 - depth);
+    // Light shines through the tops of the waves.
+    if (uSea.x > 0.0) own = mix(uShallow, uWater, 1.0 - exp(-3.5 * off / uSea.y)) + uShallow * 1.6 * max(waves, 0.0) * uSea.x;
     own *= illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 1.0, 0.0, day, dusk);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - min(down + 0.9 * tilt * (1.0 + 4.0 * waves), 1.0), 5.0);
+    // The sides of the waves of the sea that face the camera are dark, their backs shine.
+    float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(down + 0.9 * tilt * (1.0 + (uSea.x > 0.0 ? 7.0 - 3.5 * rough : 4.0) * waves), 0.0, 1.0), 5.0);
     col = mix(own, mirrored, fresnel);
+    if (uSea.x > 0.0) {
+      // Lines of surf come in over the shallows, and foam stays along the shore; farther out the wind tears white crests off the waves.
+      float swell = uSea.x * uSea.z, wide = 5.0 + 34.0 * swell;
+      float line = off / (7.0 + 9.0 * swell) + uTime / 6.0 + 1.6 * noise(place / 24.0) + 0.5 * noise(place / 6.0);
+      float lull = noise(vec2(floor(line) * 7.3, 0.0) + place / 19.0);
+      float share = pow(1.0 - fract(line), 2.5) * smoothstep(wide, 0.25 * wide, off) * smoothstep(0.75 - 0.8 * swell, 1.0 - 0.6 * swell, lull + 0.25);
+      share = max(share, smoothstep(1.0 + 7.0 * swell, 0.0, off + 2.0 * noise(place / 3.0 - uTime * 0.1)) * (0.45 + 0.5 * swell));
+      float caps = 0.45 * uSea.x * smoothstep(0.18, 0.75, uSea.x);
+      share = max(share, 1.1 * smoothstep(0.24 - 0.34 * caps, 0.40 - 0.34 * caps, crest) * smoothstep(0.0, 0.1, caps));
+      share = max(share, 0.35 * caps * (1.0 - seen));
+      float foam = lace(place, min(share, 1.0), pixel / down);
+      col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), 0.9 * foam);
+    }
     // The Sun or the Moon on the waves, below where it stands in the sky.
     if (sunny > 0.0) col += sunColor() * sunny * glints(uSun, uSunAlt, r, scale, tilt, waves);
   }
@@ -1328,4 +1408,65 @@ void main() {
   vec3 lit = veil(albedo * illumination(normal, facing, 0.95, 0.0, day, dusk), t, away, uCameraZ + spot.z, day, dusk);
   vec3 seen = finish(precipitation(lit * strength, 3, 6, day, vec3(0.0)), 1.0, day);
   color = vec4(seen, 1.0) * parts.z * shown;
+}`;
+
+// The lamp of a lighthouse: two beams that go round once in eight seconds, seen where the air has something to show
+// them, the lantern itself, and all of it on the water. Added to the picture.
+export const lampFragment = `${common}${lighting}${air}
+uniform vec3 uLamp;       // metres to the right, ahead and up from the camera
+out vec4 color;
+
+// The light a beam that leaves the lamp that way sends along the view ray d, as far as limit; soft: by how much waves blur it.
+float shaft(vec3 d, vec3 lamp, vec3 way, float limit, float soft, float clear) {
+  float a = dot(d, way), square = max(1.0 - a * a, 0.0004), dl = dot(d, lamp), wl = dot(way, lamp);
+  float out_ = max((a * dl - wl) / square, 0.0);       // metres along the beam and along the ray where they pass closest
+  float s = clamp(dl + out_ * a, 0.0, limit);
+  float gap = length(d * s - lamp - way * out_), wide = 0.9 + 0.022 * out_ + soft;
+  // Fog scatters mostly onwards, so the beam is brightest when it comes towards the camera.
+  float glow = 0.30 + 0.9 * pow(max(-a, 0.0), 3.0);
+  return exp(-gap * gap / (wide * wide)) / wide * min(1.0 / sqrt(square), 6.0) * glow * exp(-(out_ + 0.6 * s) / clear) * smoothstep(limit, 0.93 * limit, s);
+}
+
+void main() {
+  vec2 scale = pictureScale();
+  vec2 t = vec2(0.5 + (gl_FragCoord.x / uSize.x - 0.5) * scale.x, gl_FragCoord.y / uSize.y * scale.y);
+  vec3 r = ray(t), d = normalize(r), data = texture(uData, t).rgb;
+  float under = t.y < uShore ? 1.0 - data.b : 0.0;
+  float day = smoothstep(-8.0, 8.0, uSunAlt), murk = clamp(uFog + 0.45 * uRain + 0.45 * uSnow, 0.0, 1.0);
+  float clear = mix(1500.0, 110.0, sqrt(murk)), dense = mix(0.24, 1.5, murk);
+  float turn = 6.2831853 * uTime / 8.0;
+  vec3 way = vec3(sin(turn), cos(turn), 0.0);
+  float limit = data.b > 0.5 ? metres(data.r / (t.y < uShore ? 1.0 : data.b)) : under > 0.5 ? (uCameraZ - uLake) / max(-d.z, 1e-4) : 1e5;
+  float beams = shaft(d, uLamp, way, limit, 0.0, clear) + shaft(d, uLamp, -way, limit, 0.0, clear);
+
+  // The lantern, and the flash when a beam sweeps over the camera.
+  float away = length(uLamp), reaches = exp(-away / (3.0 * clear));
+  float flash = pow(abs(dot(way.xy, uLamp.xy)) / length(uLamp.xy), 300.0);
+  float gap = length(cross(d, uLamp));
+  float lantern = 1.6 * exp(-gap * gap / 0.9) + (0.30 + 1.6 * flash) / (1.0 + gap * gap / (1.5 + 5.0 * flash + 40.0 * murk)) * exp(-gap / (6.0 + 14.0 * flash + 20.0 * murk));
+
+  float water = 0.0;
+  if (under > 0.0) {
+    vec2 place = r.xy * (uCameraZ - uLake) / max(-r.z, 0.004);
+    float down = -d.z, crest;
+    vec4 wind = swells(place, 2.0 * uTanHalf * scale.x / uSize.x * length(place) / down, crest);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - min(down + 0.9 * wind.z * (1.0 + 4.0 * wind.x), 1.0), 5.0);
+    // The mirror image of the beams, where no land is mirrored instead.
+    vec3 below = vec3(uLamp.xy, -uLamp.z - 2.0 * (uCameraZ - uLake));
+    float open = 1.0 - texture(uData, vec2(t.x, 2.0 * uHorizon - t.y)).b, soft = 1.0 + 60.0 * wind.z;
+    water = fresnel * open * (shaft(d, below, way, 1e5, soft, clear) + shaft(d, below, -way, 1e5, soft, clear)) * soft * dense * 0.5;
+    // The path of light on the waves below the lamp, which each beam lights up as it passes.
+    vec3 lit = uLamp - vec3(place, uLake - uCameraZ);
+    vec3 halfway = normalize(normalize(lit) - d);
+    // The swell draws it out towards the camera.
+    vec2 needed = halfway.xy / halfway.z * vec2(1.0, 0.45) / (0.045 + 0.6 * wind.z);
+    float path = 1.0 / pow(1.0 + dot(needed, needed), 2.0);
+    float passes = pow(abs(dot(way.xy, lit.xy)) / length(lit.xy), 60.0);
+    water += path * (1.0 + 2.4 * passes) * 3.0 * pow(clamp(0.6 + 1.6 * wind.x, 0.0, 1.3), 3.0) * exp(-length(lit) / (3.0 * clear)) * (0.3 + 2.0 * fresnel) * 2.0;
+  }
+  // By day it is lit in fog and storms only, and hardly seen.
+  float lit = mix(1.0, 0.22 * max(uFog, uStorm), day);
+  vec3 sum = vec3(1.0, 0.90, 0.70) * (beams * dense * 2.2 + lantern * reaches + water * under) * lit;
+  if (max(sum.r, sum.b) < 0.003) discard;
+  color = vec4(1.0 - exp(-sum) + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
 }`;

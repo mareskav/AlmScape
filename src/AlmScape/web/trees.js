@@ -151,6 +151,15 @@ const STANDS = {
     ],
     ground: () => 0,
   },
+  // Spruces frame the lighthouse on the left; on the right the sea lies open.
+  portlandhead: {
+    sheets: VALLEY,
+    stand: [
+      left('spruce', 0.62, -0.02, -0.10),
+      left('young', 0.24, 0.10, -0.08, true),
+    ],
+    ground: () => 0,
+  },
   bled: {
     sheets: VALLEY,
     stand: [

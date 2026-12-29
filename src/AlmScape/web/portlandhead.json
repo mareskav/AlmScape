@@ -1,0 +1,32 @@
+{
+  "name": "Portland Head Light",
+  "country": "United States",
+  "latitude": 43.622,
+  "longitude": -70.2085,
+  "heading": 25.0,
+  "fov": 50.0,
+  "horizon": 0.42,
+  "height": 16,
+  "reeds": 99,
+  "water": [
+    0.008,
+    0.036,
+    0.052
+  ],
+  "lake": 0,
+  "sea": {
+    "shallow": [
+      0.045,
+      0.125,
+      0.105
+    ],
+    "shelf": 60.0,
+    "surf": 1.0
+  },
+  "lamp": [
+    6.0,
+    128.0,
+    20.65
+  ],
+  "snowRise": -1200
+}
