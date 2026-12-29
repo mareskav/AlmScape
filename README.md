@@ -34,6 +34,7 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 - **Twelve backgrounds** by country, made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
   Eiger, Mönch and Jungfrau, the Watzmann, the Oeschinensee, Hallstatt, Štrbské pleso in the High Tatras and
   the view from Milešovka, Spiš Castle, Lake Bled and Mount Fuji.
+  The Eibsee comes with the program; each of the others is downloaded from GitHub (1 to 2.5 MB) when you choose it.
 - **Real sky:** Sun, Moon with its phase, stars and the Milky Way where they stand above you.
 - **Live weather:** clouds, fog, rain, snow, thunderstorms and wind, torn clouds drifting through the valleys,
   lakes that freeze when it is cold enough.
@@ -72,7 +73,7 @@ switches the background, time of day, weather and quality, and pauses the wallpa
 
 For the weather, only your location rounded to 0.1° (about 10 km) is sent to the weather source. A place
 search sends the typed name, and the app looks up the name of your location and checks GitHub for a new
-version once a day. No account, no telemetry. Every request is described under [Advanced](#requests).
+version once a day. A background you choose for the first time is downloaded from GitHub. No account, no telemetry. Every request is described under [Advanced](#requests).
 
 ## Advanced
 
@@ -182,7 +183,10 @@ AlmScape also asks `api.open-meteo.com` every 30 minutes for the weather at the 
 which says nothing about you.
 
 Once a day AlmScape asks `api.github.com` for the latest release, and tells you about a newer one in the tray
-menu. It downloads and installs nothing by itself. A switch on the **Program** tab turns it off.
+menu. It downloads and installs no update by itself. A switch on the **Program** tab turns it off.
+
+The pictures of a background other than the Eibsee are downloaded from `raw.githubusercontent.com`, from the tag of
+the version you run, when you choose it; each file is checked against the SHA-256 built into the program.
 
 ### Development
 

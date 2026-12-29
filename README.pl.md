@@ -18,7 +18,7 @@ Potrzebny jest Windows 11 (z WebView2), x64 lub ARM64. Nie ma wersji dla Linuksa
 
 ## Poradniki
 
-Wszystko znajdziesz w oknie **Ustawienia…** w menu ikony. Zmiany działają od razu.
+Wszystko znajdziesz w oknie **Ustawienia…** w menu ikony. Zmiany działają od razu. Tło Eibsee jest częścią programu, pozostałe są pobierane z GitHuba (od 1 do 2,5 MB), gdy je wybierzesz.
 
 ### Wybór tła
 
@@ -58,7 +58,7 @@ Na karcie **Program** włączysz uruchamianie z systemem, sprawdzanie aktualizac
 
 ## Prywatność i licencja
 
-Do pogody wysyłane jest tylko położenie zaokrąglone do 0,1° (około 10 km). Wyszukiwanie miejsca wysyła wpisaną nazwę, aplikacja sprawdza nazwę twojego położenia i raz dziennie pyta GitHub o nową wersję. Bez konta i telemetrii. Kod jest na licencji MIT.
+Do pogody wysyłane jest tylko położenie zaokrąglone do 0,1° (około 10 km). Wyszukiwanie miejsca wysyła wpisaną nazwę, aplikacja sprawdza nazwę twojego położenia i raz dziennie pyta GitHub o nową wersję. Tło wybrane po raz pierwszy jest pobierane z GitHuba. Bez konta i telemetrii. Kod jest na licencji MIT.
 
 ## Dla zaawansowanych i programistów
 

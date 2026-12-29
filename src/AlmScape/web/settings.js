@@ -55,17 +55,26 @@ function showViews() {
   }));
   check($('countries'), chosenCountry);
 
-  choices($('views'), state.views, ({ id, name }) => {
+  choices($('views'), state.views.map(({ id, name }) => ({ id, name })), ({ id, name }) => {
     const tile = choice('view', 'view', id, name,
       view => set('view', view, chosenMonitor ? { monitor: chosenMonitor } : {}));
     const picture = document.createElement('img');
     picture.alt = '';
     picture.onerror = () => picture.remove(); // the name alone then
     picture.src = `${id}-preview.webp`;
-    tile.insertBefore(picture, tile.lastChild);
+    tile.insertBefore(picture, tile.querySelector('span'));
+    tile.append(document.createElement('small'));
     return tile;
   });
-  [...$('views').children].forEach((tile, i) => { tile.hidden = !!chosenCountry && state.views[i].country !== chosenCountry; });
+  [...$('views').children].forEach((tile, i) => {
+    const { country, files } = state.views[i];
+    tile.hidden = !!chosenCountry && country !== chosenCountry;
+    const said = tile.lastChild;
+    said.hidden = files === 'ready';
+    if (files === 'missing') said.textContent = t('Not downloaded yet');
+    if (files === 'downloading') said.textContent = t('Downloading…');
+    if (files === 'failed') said.textContent = t('Download failed');
+  });
   check($('views'), chosenMonitor ? monitors.find(m => m.id === chosenMonitor).view : state.view);
 }
 

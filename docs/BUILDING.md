@@ -46,6 +46,14 @@ itself in Microsoft Edge without a window. Run it after a change of the scenery;
 node scene/previews.mjs
 ```
 
+Only the Eibsee is built into the program. The other views are downloaded when chosen, from the tag of the
+running version, and checked against `src/AlmScape/downloads.json`. Write that list again after rendering a view
+(a test fails otherwise):
+
+```powershell
+node scene/manifest.mjs
+```
+
 ## The snow
 
 `scene/snow.py` makes the grain of the snow close by, `snow.webp`, from two maps of

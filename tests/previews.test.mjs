@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { manifest } from '../scene/manifest.mjs';
 
 const web = new URL('../src/AlmScape/web/', import.meta.url);
 
@@ -15,6 +16,11 @@ test('every view has its picture for the settings window', () => {
     assert.equal(picture.toString('latin1', 8, 16), 'WEBPVP8X', view);
     assert.deepEqual([picture.readUIntLE(24, 3) + 1, picture.readUIntLE(27, 3) + 1], [480, 300], view);
   }
+});
+
+test('the list of downloads matches the pictures (node scene/manifest.mjs)', () => {
+  const listed = JSON.parse(readFileSync(new URL('../downloads.json', web), 'utf8'));
+  assert.deepEqual(listed, manifest());
 });
 
 test('every view has a country, and every language its words', () => {

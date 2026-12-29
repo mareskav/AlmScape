@@ -18,7 +18,7 @@ Il faut Windows 11 (avec WebView2), x64 ou ARM64. Il n’existe pas de version L
 
 ## Guides
 
-Tout se trouve dans la fenêtre **Paramètres…** du menu de l’icône. Les changements s’appliquent immédiatement.
+Tout se trouve dans la fenêtre **Paramètres…** du menu de l’icône. Les changements s’appliquent immédiatement. L’Eibsee est fourni avec le programme ; les autres fonds sont téléchargés depuis GitHub (1 à 2,5 Mo) quand vous les choisissez.
 
 ### Choisir l’arrière-plan
 
@@ -58,7 +58,7 @@ Dans **Programme**, réglez le lancement avec Windows, la recherche de mises à 
 
 ## Confidentialité et licence
 
-Pour la météo, seule la position arrondie à 0,1° (environ 10 km) est envoyée. La recherche d’un lieu envoie le nom saisi, l’application cherche le nom de votre position et interroge GitHub une fois par jour au sujet d’une nouvelle version. Ni compte ni télémétrie. Le code est sous licence MIT.
+Pour la météo, seule la position arrondie à 0,1° (environ 10 km) est envoyée. La recherche d’un lieu envoie le nom saisi, l’application cherche le nom de votre position et interroge GitHub une fois par jour au sujet d’une nouvelle version. Un fond choisi pour la première fois est téléchargé depuis GitHub. Ni compte ni télémétrie. Le code est sous licence MIT.
 
 ## Avancé et développeurs
 

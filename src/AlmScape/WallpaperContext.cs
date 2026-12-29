@@ -23,6 +23,9 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly PowerWatcher _power = new();
     private readonly WeatherService _weather;
     private readonly UpdateService _updates;
+    private readonly ViewFiles _files = new();
+    // What each monitor shows: the view before stays while the one chosen is being downloaded.
+    private readonly Dictionary<string, string> _shown = [];
     // Shared by the wallpaper and the settings window.
     private Task<CoreWebView2Environment>? _environment;
     private SettingsForm? _settingsForm;
@@ -52,7 +55,11 @@ internal sealed class WallpaperContext : ApplicationContext
                 ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
             _settingsForm?.Push();
         };
-        _menu = new TrayMenu(_settings, _weather, _updates);
+        _files.Changed += () => _settingsForm?.Push();
+        _files.Failed += view => Tell(
+            T("Could not download the background {0}. Click here for the log.", T(Views.All.First(known => known.Id == view).Name)),
+            ToolTipIcon.Warning, () => TrayMenu.Open(Log.FilePath));
+        _menu = new TrayMenu(_settings, _weather, _updates, _files);
         _menu.Changed += SaveChange;
         _menu.SettingsWanted += () => _ = ShowSettingsAsync();
         _menu.ExitWanted += ExitThread;
@@ -100,6 +107,7 @@ internal sealed class WallpaperContext : ApplicationContext
     {
         ShowState();
         _ = NamePlaceAsync();
+        _files.Retry();
         // After giving up, any change is a reason to try again.
         if (_windows.Count == 0 && !_building) Rebuild();
         Update();
@@ -145,7 +153,7 @@ internal sealed class WallpaperContext : ApplicationContext
             open.Activate();
             return;
         }
-        var form = _settingsForm = new SettingsForm(_settings, _menu, _updates);
+        var form = _settingsForm = new SettingsForm(_settings, _menu, _updates, _files);
         form.FormClosed += (_, _) => _settingsForm = null;
         form.Changed += SaveChange;
         form.ShowTab(tab);
@@ -266,20 +274,30 @@ internal sealed class WallpaperContext : ApplicationContext
         {
             form.Set("options", options);
             form.Set("weather", weather);
+            var view = ViewOn(form.Monitor.DeviceName);
             form.Set("scene", JsonSerializer.Serialize(new
             {
-                view = _settings.ViewFor(form.Monitor.DeviceName),
+                view,
                 latitude = _settings.Latitude,
                 longitude = _settings.Longitude,
                 daytime = _settings.TimeOfDay,
                 season = _settings.Season,
-                lakeTemperature = _viewWeather.LakeTemperature(_settings.ViewFor(form.Monitor.DeviceName)),
-                viewWeather = _viewWeather.Sky(_settings.ViewFor(form.Monitor.DeviceName)),
+                lakeTemperature = _viewWeather.LakeTemperature(view),
+                viewWeather = _viewWeather.Sky(view),
             }));
             form.Set("card", Card(form.Monitor));
             var paused = forced || Visibility.Covered(form.Monitor.WorkingArea, covering) >= _settings.PauseWhenCovered;
             form.Set("paused", paused ? "true" : "false");
         }
+    }
+
+    /// <summary>The view chosen for the monitor, once its pictures are there.</summary>
+    private string ViewOn(string monitor)
+    {
+        var chosen = _settings.ViewFor(monitor);
+        _files.Want(chosen);
+        if (_files.Usable(chosen)) return _shown[monitor] = chosen;
+        return _shown.GetValueOrDefault(monitor, ViewFiles.BuiltIn);
     }
 
     /// <summary>The forecast card, on the main monitor only.</summary>

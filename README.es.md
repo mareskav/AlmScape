@@ -18,7 +18,7 @@ Se necesita Windows 11 (con WebView2), x64 o ARM64. No hay versión para Linux n
 
 ## Guías
 
-Todo está en la ventana **Configuración…** del menú del icono. Los cambios se aplican al momento.
+Todo está en la ventana **Configuración…** del menú del icono. Los cambios se aplican al momento. El fondo del Eibsee viene con el programa; los demás se descargan de GitHub (de 1 a 2,5 MB) cuando los eliges.
 
 ### Elegir el fondo
 
@@ -58,7 +58,7 @@ En **Programa** activas el inicio con Windows, la búsqueda de actualizaciones y
 
 ## Privacidad y licencia
 
-Para el tiempo solo se envía la ubicación redondeada a 0,1° (unos 10 km). La búsqueda de lugares envía el nombre escrito, la aplicación consulta el nombre de tu ubicación y pregunta a GitHub una vez al día si hay una versión nueva. Sin cuenta ni telemetría. El código tiene licencia MIT.
+Para el tiempo solo se envía la ubicación redondeada a 0,1° (unos 10 km). La búsqueda de lugares envía el nombre escrito, la aplicación consulta el nombre de tu ubicación y pregunta a GitHub una vez al día si hay una versión nueva. Un fondo que eliges por primera vez se descarga de GitHub. Sin cuenta ni telemetría. El código tiene licencia MIT.
 
 ## Avanzado y desarrolladores
 
