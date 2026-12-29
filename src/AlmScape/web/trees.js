@@ -132,6 +132,17 @@ const STANDS = {
     ],
   },
   // From a summit high above the lake: the tops of the wood below, out of the way of the island.
+  fuji: {
+    sheets: VALLEY,
+    stand: [
+      right('broadleaf', 0.46, 0.02, -0.08),
+      right('young', 0.26, 0.13, -0.04, true),
+      left('sapling', 0.14, 0.01, -0.02),
+      left('young', 0.16, 0.30, -0.06, true),
+      right('sapling', 0.13, 0.27, -0.03),
+    ],
+    ground: () => 0,
+  },
   bled: {
     sheets: VALLEY,
     stand: [

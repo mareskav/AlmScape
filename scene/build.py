@@ -46,17 +46,18 @@ SCENES = {
     "milesovka": ("České středohoří from Milešovka", 50.5549, 13.9311, 163.0, 30.0),
     "spis": ("Spiš Castle", 48.99708, 20.77475, 310.0, 76.0),
     "bled": ("Lake Bled from Mala Osojnica", 46.3592, 14.0822, 57.0, 85.0),
+    "fuji": ("Mount Fuji from the Chureito Pagoda", 35.50190, 138.80138, 196.0, 10.0),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66)}
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66), "fuji": (46.0, 0.42)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
 # Where the woods end and where there is nothing but rock, in metres. Both lie lower in the High Tatras.
 LINES = (1880.0, 2050.0)
-LOWER = {"strbskepleso": (1760.0, 1780.0)}
+LOWER = {"strbskepleso": (1760.0, 1780.0), "fuji": (2350.0, 2650.0)}
 # Farmed country low down: fields and hedges instead of pastures, and hardly a conifer.
 LOWLANDS = {"milesovka", "spis"}
 # How much of the red, green and blue light the deep water of the lakes sends back. The Oeschinensee is
@@ -64,7 +65,7 @@ LOWLANDS = {"milesovka", "spis"}
 # The state each view is in, offered for choosing by it.
 COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria", "jungfrau": "Switzerland",
              "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia",
-             "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia"}
+             "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia", "fuji": "Japan"}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
          "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092)}
 CLEARED = []         # the strips of shaped ground of the view being built
@@ -72,7 +73,7 @@ ISLE = None          # where the island of the view is
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
 # A long lens over a plain looks farther.
-FARTHER = {"milesovka": 24_000.0}
+FARTHER = {"milesovka": 24_000.0, "fuji": 24_000.0}
 
 M_PER_LAT = 111_200.0
 FAR = 25_000.0
@@ -726,11 +727,11 @@ def materials(kind, classes, lie):
     return ground.material, conifers.material, leafy.material
 
 
-BUILT = ("dark", "gold", "light", "window")
+BUILT = ("dark", "gold", "light", "red", "window")
 
 
 def built_material(kind, role):
-    """What the pass writes for a part of a building. Material: 0.8 dark, 0.9 gold, 1 light; tone 1 marks a window."""
+    """What the pass writes for a part of a building. Material: 0.8 dark, 0.9 gold, 1 light; tone 1 marks a window, next to none red."""
     m = Material(f"{role}-{kind}")
     if kind == "normal":
         m.emit(m.vector("ADD", m.vector("MULTIPLY", m.geometry.outputs["True Normal"], (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
@@ -742,7 +743,7 @@ def built_material(kind, role):
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         near.inputs["Distance"].default_value = 8
-        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, 0.0)
+        m.emit(near.outputs["AO"], {"window": 1.0, "red": 0.05}.get(role, 0.3), 0.0)
     else:
         surface = None
         for channel, sun in enumerate(SUNS):
@@ -909,6 +910,9 @@ def build(name):
     if name in buildings.ISLANDS:
         z, water, off = raise_island(x, y, z, water, *buildings.ISLANDS[name])
         ISLE = off < 1.0
+    for bearing, away, level, radius in buildings.MOUNDS.get(name, []):
+        off = np.hypot(x - away * math.sin(math.radians(bearing)), y - away * math.cos(math.radians(bearing)))
+        z = z + smooth(radius + 30, radius, off) * np.maximum(level - z, 0)
     CLEARED = buildings.ground(name)
     z, near, crag = shape(x, y, z, CLEARED)
     forest_share, rock, hold, sky = classify(x, y, z, broad, water)
@@ -917,6 +921,11 @@ def build(name):
         round_about = smooth(260, 160, near)
         forest_share = forest_share * (1 - round_about)
         rock = np.maximum(rock * (1 - 0.8 * smooth(30, 80, near) * round_about), crag)
+    for bearing, away, radius, paved in buildings.CLEARINGS.get(name, []):
+        off = np.hypot(x - away * math.sin(math.radians(bearing)), y - away * math.cos(math.radians(bearing)))
+        outside = smooth(0.6, 1.0, off / radius + 0.5 * (fractal(x, y, 90, 4, 57) - 0.5))
+        # Streets, yards and roofs too small to model: much of a town is grey.
+        forest_share, rock = forest_share * outside, np.maximum(rock, paved * (1 - outside) * smooth(0.3, 0.6, fractal(x, y, 60, 4, 58)))
     if ISLE is not None:
         forest_share, rock = np.where(ISLE, 1.0, forest_share), np.where(ISLE, 0.0, rock)
     classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
@@ -972,6 +981,7 @@ def build(name):
             **({"fields": True} if name in LOWLANDS else {}),
             **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
             **buildings.LIGHTS.get(name, {}),
+            **({"snowRise": buildings.SNOW_RISE[name]} if name in buildings.SNOW_RISE else {}),
         }, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 

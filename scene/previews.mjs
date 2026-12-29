@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const web = fileURLToPath(new URL('../src/AlmScape/web/', import.meta.url));
 const EDGE = process.env.EDGE ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 // UTC, chosen so that the Sun shows the view well.
-const HOURS = { bled: 9, eibsee: 8, hallstatt: 14, jungfrau: 8, matterhorn: 14, milesovka: 8, montblanc: 9, oeschinensee: 8, spis: 11, strbskepleso: 9, watzmann: 8 };
+const HOURS = { bled: 9, eibsee: 8, fuji: 8, hallstatt: 14, jungfrau: 8, matterhorn: 14, milesovka: 8, montblanc: 9, oeschinensee: 8, spis: 11, strbskepleso: 9, watzmann: 8 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp' };
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
