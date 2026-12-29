@@ -156,5 +156,10 @@
   "The address has to start with https:// or http://.": "L’adresse doit commencer par https:// ou http://.",
   "Freeze lakes by the temperature at their place": "Geler les lacs selon la température sur place",
   "Fog and clouds by the weather at the background's place": "Brouillard et nuages selon la météo du lieu du fond d’écran",
-  "Otherwise by the weather where you are.": "Sinon selon la météo là où vous êtes."
+  "Otherwise by the weather where you are.": "Sinon selon la météo là où vous êtes.",
+  "Not downloaded yet": "Pas encore téléchargé",
+  "Downloading…": "Téléchargement…",
+  "Download failed": "Échec du téléchargement",
+  "Could not download the background {0}. Click here for the log.": "Impossible de télécharger le fond {0}. Cliquez ici pour le journal.",
+  "A background not yet on this computer is downloaded from GitHub when you choose it.": "Un fond qui n’est pas encore sur cet ordinateur est téléchargé depuis GitHub quand vous le choisissez."
 }

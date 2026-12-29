@@ -18,7 +18,7 @@ Nötig sind Windows 11 (mit WebView2), x64 oder ARM64. Eine Version für Linux o
 
 ## Anleitungen
 
-Alles findest du im Fenster **Einstellungen…** im Menü des Symbols. Änderungen gelten sofort.
+Alles findest du im Fenster **Einstellungen…** im Menü des Symbols. Änderungen gelten sofort. Der Eibsee gehört zum Programm, die anderen Hintergründe werden von GitHub geladen (1 bis 2,5 MB), sobald du sie auswählst.
 
 ### Hintergrund wählen
 
@@ -58,7 +58,7 @@ Auf der Seite **Programm** stellst du den Start mit Windows, die Suche nach Upda
 
 ## Datenschutz und Lizenz
 
-Für das Wetter wird nur der auf 0,1° (etwa 10 km) gerundete Standort gesendet. Die Ortssuche sendet den eingegebenen Namen, die App schlägt den Namen deines Standorts nach und fragt GitHub einmal täglich nach einer neuen Version. Kein Konto, keine Telemetrie. Der Code steht unter der MIT-Lizenz.
+Für das Wetter wird nur der auf 0,1° (etwa 10 km) gerundete Standort gesendet. Die Ortssuche sendet den eingegebenen Namen, die App schlägt den Namen deines Standorts nach und fragt GitHub einmal täglich nach einer neuen Version. Ein zum ersten Mal gewählter Hintergrund wird von GitHub heruntergeladen. Kein Konto, keine Telemetrie. Der Code steht unter der MIT-Lizenz.
 
 ## Für Fortgeschrittene und Entwickler
 

@@ -17,6 +17,7 @@ internal sealed partial class SettingsForm : Form
     private readonly Settings _settings;
     private readonly TrayMenu _menu;
     private readonly UpdateService _updates;
+    private readonly ViewFiles _files;
     private readonly WebView2 _view = new()
     {
         Dock = DockStyle.Fill, DefaultBackgroundColor = SystemColors.Control, AllowExternalDrop = false,
@@ -27,9 +28,9 @@ internal sealed partial class SettingsForm : Form
     /// <summary>A setting or Paused has been changed in the window.</summary>
     public event Action? Changed;
 
-    public SettingsForm(Settings settings, TrayMenu menu, UpdateService updates)
+    public SettingsForm(Settings settings, TrayMenu menu, UpdateService updates, ViewFiles files)
     {
-        (_settings, _menu, _updates) = (settings, menu, updates);
+        (_settings, _menu, _updates, _files) = (settings, menu, updates, files);
         Text = T("AlmScape settings");
         Icon = AppInfo.Icon(SystemInformation.IconSize);
         StartPosition = FormStartPosition.CenterScreen;
@@ -115,7 +116,10 @@ internal sealed partial class SettingsForm : Form
             paused = _menu.Paused,
             version = AppInfo.Version,
             newer = _settings.CheckForUpdates ? _updates.Newer : null,
-            views = Views.All.Select(view => new { id = view.Id, name = T(view.Name), country = T(view.Country) }),
+            views = Views.All.Select(view => new
+            {
+                id = view.Id, name = T(view.Name), country = T(view.Country), files = _files.State(view.Id),
+            }),
             view = shown.Length == 1 ? shown[0] : null,
             monitors = screens.Select((screen, i) => new
             {

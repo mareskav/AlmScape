@@ -8,6 +8,7 @@ internal sealed class TrayMenu : ContextMenuStrip
     private readonly Settings _settings;
     private readonly WeatherService _weather;
     private readonly UpdateService _updates;
+    private readonly ViewFiles _files;
 
     /// <summary>Set here and in the settings window; not kept in the file.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -18,9 +19,9 @@ internal sealed class TrayMenu : ContextMenuStrip
     public event Action? SettingsWanted;
     public event Action? ExitWanted;
 
-    public TrayMenu(Settings settings, WeatherService weather, UpdateService updates)
+    public TrayMenu(Settings settings, WeatherService weather, UpdateService updates, ViewFiles files)
     {
-        (_settings, _weather, _updates) = (settings, weather, updates);
+        (_settings, _weather, _updates, _files) = (settings, weather, updates, files);
         Fill();
         Opening += (_, _) => Fill();
     }
@@ -85,6 +86,9 @@ internal sealed class TrayMenu : ContextMenuStrip
         foreach (var country in Views.All.GroupBy(view => T(view.Country)).OrderBy(group => group.Key, StringComparer.CurrentCulture))
         {
             var views = Choice(title, country.Select(view => (view.Id, view.Name)), current, chosen);
+            // Those still to be downloaded.
+            foreach (var (item, view) in views.DropDownItems.Cast<ToolStripMenuItem>().Zip(country))
+                if (!_files.Usable(view.Id)) item.ShortcutKeyDisplayString = "↓";
             if (country.Any(view => view.Id == current))
             {
                 menu.Text = views.Text;

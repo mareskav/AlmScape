@@ -18,7 +18,7 @@ Je potřeba Windows 11 (s WebView2), x64 nebo ARM64. Verze pro Linux ani macOS n
 
 ## Návody
 
-Všechno najdeš v okně **Nastavení…**, které otevřeš z nabídky ikony u hodin. Změny platí hned.
+Všechno najdeš v okně **Nastavení…**, které otevřeš z nabídky ikony u hodin. Změny platí hned. Pozadí Eibsee je součástí programu, ostatní se stáhnou z GitHubu (1 až 2,5 MB), až si je vybereš.
 
 ### Vybrat pozadí
 
@@ -58,7 +58,7 @@ Na kartě **Program** zapneš spouštění s Windows, kontrolu aktualizací a zv
 
 ## Soukromí a licence
 
-Na počasí se posílá jen poloha zaokrouhlená na 0,1° (asi 10 km). Hledání místa odešle napsaný název, aplikace si dohledá jméno tvé polohy a jednou denně se zeptá GitHubu na novou verzi. Žádný účet, žádná telemetrie. Kód je pod licencí MIT.
+Na počasí se posílá jen poloha zaokrouhlená na 0,1° (asi 10 km). Hledání místa odešle napsaný název, aplikace si dohledá jméno tvé polohy a jednou denně se zeptá GitHubu na novou verzi. Pozadí, které si vybereš poprvé, se stáhne z GitHubu. Žádný účet, žádná telemetrie. Kód je pod licencí MIT.
 
 ## Pro pokročilé a vývojáře
 

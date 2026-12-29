@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>2.6.0</Version>
+    <Version>2.7.0</Version>
     <!-- The exe should say 0.1.0, not 0.1.0+commit. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- The version brings the Windows location API. -->
@@ -18,8 +18,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Inside the exe, so that one file is the whole program. -->
-    <EmbeddedResource Include="web\**\*" LogicalName="web/%(Filename)%(Extension)" />
+    <!-- Inside the exe, so that one file is the whole program. The pictures of a view are downloaded when it is
+         chosen (ViewFiles.cs), except those of the default one. -->
+    <EmbeddedResource Include="web\**\*" Exclude="web\*-data.webp;web\*-normal.webp;web\*-relief.webp;web\*-shadow.webp" LogicalName="web/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="web\eibsee-*.webp" Exclude="web\eibsee-preview.webp" LogicalName="web/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="downloads.json" LogicalName="downloads.json" />
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="web/notices.txt" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="lang\*.json" LogicalName="lang/%(Filename)%(Extension)" />
