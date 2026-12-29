@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 
 let state;
 let chosenMonitor = ''; // empty for all of them
+let chosenCountry = ''; // whose views are shown, empty for all
 
 const t = english => state.words[english] ?? english;
 const filled = (english, ...values) => t(english).replace(/\{(\d)\}/g, (_, i) => values[i]);
@@ -46,6 +47,14 @@ function showViews() {
   }));
   check($('monitors'), chosenMonitor);
 
+  const countries = [...new Set(state.views.map(view => view.country))].sort((a, b) => a.localeCompare(b, state.language));
+  if (!countries.includes(chosenCountry)) chosenCountry = '';
+  choices($('countries'), [['', t('All countries')], ...countries.map(c => [c, c])], ([id, name]) => choice('chip', 'country', id, name, chosen => {
+    chosenCountry = chosen;
+    showViews();
+  }));
+  check($('countries'), chosenCountry);
+
   choices($('views'), state.views, ({ id, name }) => {
     const tile = choice('view', 'view', id, name,
       view => set('view', view, chosenMonitor ? { monitor: chosenMonitor } : {}));
@@ -56,6 +65,7 @@ function showViews() {
     tile.insertBefore(picture, tile.lastChild);
     return tile;
   });
+  [...$('views').children].forEach((tile, i) => { tile.hidden = !!chosenCountry && state.views[i].country !== chosenCountry; });
   check($('views'), chosenMonitor ? monitors.find(m => m.id === chosenMonitor).view : state.view);
 }
 
@@ -105,6 +115,7 @@ function show() {
   }
   for (const row of document.querySelectorAll('[data-custom]')) row.hidden = state.quality !== 'custom';
   $('battery').hidden = !state.loweredOnBattery;
+  $('tmep').hidden = !state.tmep;
   showTyped();
   $('update').hidden = !state.newer;
   if (state.newer) $('update').firstElementChild.textContent = t('Download AlmScape {0}…').replace('{0}', state.newer);

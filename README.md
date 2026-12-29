@@ -1,6 +1,6 @@
 # AlmScape
 
-A live wallpaper for Windows: the Alps behind your desktop icons, with the time, weather and season of the moment.
+A live wallpaper for Windows: the Alps and the High Tatras behind your desktop icons, with the time, weather and season of the moment.
 
 ![The Zugspitze above the Eibsee on a summer afternoon](docs/images/hero.jpg)
 
@@ -30,11 +30,12 @@ on undocumented Explorer behaviour, so a Windows update may break it.
 
 ## What it does
 
-- **Seven views** built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
+- **Eight backgrounds**, chosen by country, built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
-  Blüemlisalp above the Oeschinensee and the Dachstein above the Hallstätter See.
+  Blüemlisalp above the Oeschinensee, the Dachstein above the Hallstätter See and the High Tatras above Štrbské
+  pleso with the Hotel Patria and the ski jumps.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
-  **Sun and Moon on every view** shows them everywhere instead: each crosses the picture from left to
+  **Sun and Moon on every background** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.
 - **Live weather** from [Open-Meteo](https://open-meteo.com/): clouds, fog, rain and snow as heavy as they
   fall, thunderstorms with flashes and forked bolts, wind and its gusts. You can also force a kind of weather.
@@ -53,7 +54,7 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   while windows cover the desktop, the session is locked or the display is off.
 - **A view of its own for each monitor.**
 
-**Settings…** in the menu of the tray icon opens a window with everything, and pictures of the views. The menu
+**Settings…** in the menu of the tray icon opens a window with everything, and pictures of the backgrounds. The menu
 itself keeps what you may change on a whim: view, time of day, weather, quality and pause. Changes apply at once.
 
 The app and the installer speak **English, Czech, German, French, Polish and Spanish**, following the language of Windows;
@@ -81,14 +82,16 @@ hand switches it off.
 | `FollowLocation` | move the location with the computer, a switch on the **Location** tab | `false` |
 | `CheckForUpdates` | ask GitHub daily for a newer release | `true` |
 | `Language` | `auto` (that of Windows), `en`, `cs`, `de`, `es`, `fr` or `pl` | `auto` |
-| `View` | mountain view, also in the tray menu | `eibsee` |
+| `View` | background, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
 | `ForecastCard` | `off`, or `top-left`, `top-right`, `bottom-left`, `bottom-right` | `off` |
 | `Provider` | `open-meteo`, `met-norway`, `openweathermap` or `custom` | `open-meteo` |
 | `OpenWeatherMapKey`, `CustomKey` | API keys, stored encrypted; enter them in the settings window | empty |
 | `CustomAddress` | address of your own source; `{latitude}`, `{longitude}` and `{key}` are filled in | empty |
+| `Tmep` | show the readings of the TMEP sensors, `null` for on if there are any | `null` |
 | `TmepSensors` | addresses of JSON exports of TMEP sensors, shown on the forecast card | `[]` |
 | `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are also in the tray menu) | `auto` |
+| `CardSize` | size of the forecast card and its text, `60` to `140` % | `85` |
 | `CardTransparency` | how see-through the card's background is, `0` to `100` % | `15` |
 | `ForecastView` | `hours-3` to `hours-5` or `days-3` to `days-5` | `hours-5` |
 | `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter` | `auto` |
@@ -96,8 +99,8 @@ hand switches it off.
 | `LowerOnBattery` | use `low` while running on battery | `true` |
 | `Fps`, `RenderScale` | frame rate limit (1–60) and render resolution (0.25–1) with `custom` | 24, 0.75 |
 | `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `Deer`, `MovingTrees` | effects | `true` |
-| `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every view, wherever they really are | `false` |
-| `MonitorViews` | views by monitor device name where they differ from `View` | `{}` |
+| `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every background, wherever they really are | `false` |
+| `MonitorViews` | backgrounds by monitor device name where they differ from `View` | `{}` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 
 ## Privacy

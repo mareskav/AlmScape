@@ -65,7 +65,7 @@ internal sealed class WallpaperContext : ApplicationContext
         ShowState();
         _ = NamePlaceAsync();
         if (_settings.FirstRun)
-            Tell(T("The menu of this icon has the views and settings. Click here to set your location."), ToolTipIcon.Info, () => _ = ShowSettingsAsync("place"));
+            Tell(T("The menu of this icon has the backgrounds and settings. Click here to set your location."), ToolTipIcon.Info, () => _ = ShowSettingsAsync("place"));
         TellIfBroken();
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -289,6 +289,7 @@ internal sealed class WallpaperContext : ApplicationContext
             ["language"] = Language,
             ["layout"] = _settings.ForecastView,
             ["transparency"] = _settings.CardTransparency,
+            ["size"] = _settings.CardSize,
             // What the taskbar takes.
             ["inset"] = new JsonObject
             {

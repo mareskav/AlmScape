@@ -16,3 +16,13 @@ test('every view has its picture for the settings window', () => {
     assert.deepEqual([picture.readUIntLE(24, 3) + 1, picture.readUIntLE(27, 3) + 1], [480, 300], view);
   }
 });
+
+test('every view has a country, and every language its words', () => {
+  const json = url => JSON.parse(readFileSync(url, 'utf8'));
+  const views = readdirSync(web).filter(file => file.endsWith('.json')).map(file => json(new URL(file, web))).filter(view => view.name);
+  const lang = new URL('../lang/', web);
+  for (const file of readdirSync(lang)) {
+    const words = json(new URL(file, lang));
+    for (const { name, country } of views) assert.ok(words[name] && words[country], `${file}: ${name}, ${country}`);
+  }
+});

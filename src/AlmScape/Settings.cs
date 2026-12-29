@@ -26,12 +26,16 @@ internal sealed partial class Settings
     public string Season { get; set; } = "auto";
     public string ForecastCard { get; set; } = "off";  // or the corner of Corners it stands in
     public int CardTransparency { get; set; } = 15; // of the card's background, in percent
+    public int CardSize { get; set; } = 85;         // of the forecast card and its text, in percent
     public string ForecastView { get; set; } = "hours-5"; // how far ahead the card looks, of ForecastViews
     public string Provider { get; set; } = "open-meteo"; // whose weather, of WeatherService.Providers
     public string OpenWeatherMapKey { get; set; } = "";  // encrypted, see Secret
     public string CustomAddress { get; set; } = "";      // of a source answering like Open-Meteo
     public string CustomKey { get; set; } = "";          // encrypted, fills {key} in that address
     public List<string> TmepSensors { get; set; } = []; // addresses of their JSON exports, shown on the forecast card
+    public bool? Tmep { get; set; }                     // the switch of the sensors, as long as untouched on if there are any
+    [JsonIgnore]
+    public bool UsesTmep => Tmep ?? TmepSensors.Count > 0;
     public string Quality { get; set; } = "balanced";
     public bool LowerOnBattery { get; set; } = true;
     public int Fps { get; set; } = 24;              // with Quality "custom"
@@ -176,12 +180,13 @@ internal sealed partial class Settings
         Longitude = Math.Clamp(Longitude, -180, 180);
         PlaceName ??= "";
         PlaceFor ??= "";
-        View = Known(View, Views.All, defaults.View);
+        View = Known(View, Views.All.Select(view => (view.Id, view.Name)), defaults.View);
         Weather = Known(Weather, WeatherService.Modes, defaults.Weather);
         if (!IsClock(TimeOfDay)) TimeOfDay = Known(TimeOfDay, TimesOfDay, defaults.TimeOfDay);
         Season = Known(Season, Seasons, defaults.Season);
         ForecastCard = Known(ForecastCard, Corners, defaults.ForecastCard);
         CardTransparency = Math.Clamp(CardTransparency, 0, 100);
+        CardSize = Math.Clamp(CardSize, 60, 140);
         ForecastView = Known(ForecastView, ForecastViews, defaults.ForecastView);
         Quality = Known(Quality, AlmScape.Quality.Levels, defaults.Quality);
         Fps = Math.Clamp(Fps, 1, 60);

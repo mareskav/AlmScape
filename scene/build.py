@@ -25,6 +25,9 @@ import numpy as np
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import buildings  # noqa: E402
+
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW = "--preview" in ARGS
 OUT = ROOT / "out" if PREVIEW else ROOT.parent / "src" / "AlmScape" / "web"
@@ -39,6 +42,7 @@ SCENES = {
     "watzmann": ("Watzmann from Ramsau", 47.6220, 12.9000, 165.0, 150.0),
     "oeschinensee": ("Blüemlisalp above the Oeschinensee", 46.4985, 7.6990, 101.0, 320.0),
     "hallstatt": ("Dachstein above the Hallstätter See", 47.6000, 13.6700, 197.0, 350.0),
+    "strbskepleso": ("High Tatras above Štrbské pleso", 49.1202, 20.0589, 338.0, 14.0),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
@@ -47,9 +51,16 @@ LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
+# Where the woods end and where there is nothing but rock, in metres. Both lie lower in the High Tatras.
+LINES = (1880.0, 2050.0)
+LOWER = {"strbskepleso": (1760.0, 1780.0)}
 # How much of the red, green and blue light the deep water of the lakes sends back. The Oeschinensee is
 # turquoise from glacier meal.
-WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080)}
+# The state each view is in, offered for choosing by it.
+COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria", "jungfrau": "Switzerland",
+             "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia"}
+WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
+         "strbskepleso": (0.010, 0.045, 0.062)}
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
 
@@ -84,10 +95,11 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
+    global TREELINE, ROCKLINE, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
     FOV, HORIZON = LENSES.get(name, LENS)
     ROCK_FROM = ROCKIER.get(name, ROCKY)
+    TREELINE, ROCKLINE = LOWER.get(name, LINES)
     M_PER_LON = M_PER_LAT * math.cos(math.radians(CAMERA_LAT))
     edge = REACH / math.cos(math.radians(FOV / 2))
     points = [(0.0, 0.0)] + [(edge * math.sin(a), edge * math.cos(a))
@@ -239,8 +251,8 @@ def classify(x, y, z, broad, water):
     wobble = fractal(x, y, 220, 5, 1)
     # Grass grows on every ledge that is level enough, and higher up only there.
     steep = 0.55 * fine + 0.45 * slope + (wobble - 0.5) * 26
-    rock = np.maximum(smooth(ROCK_FROM - 1, ROCK_FROM + 9, steep), smooth(2050, 2500, z + (steep - 24) * 22))
-    treeline = smooth(1880, 1620, z + (fractal(x, y, 330, 5, 21) - 0.5) * 900)
+    rock = np.maximum(smooth(ROCK_FROM - 1, ROCK_FROM + 9, steep), smooth(ROCKLINE, ROCKLINE + 450, z + (steep - 24) * 22))
+    treeline = smooth(TREELINE, TREELINE - 260, z + (fractal(x, y, 330, 5, 21) - 0.5) * 900)
     # Woods keep to the steeper ground and leave the gentle one to the pastures.
     clearing = fractal(x, y, 520, 6, 3) + 0.012 * np.clip(slope - 17, -10, 12)
     clearing = clearing + 0.25 * smooth(1300, 500, np.hypot(x, y))      # the camera looks over a wood
@@ -631,6 +643,87 @@ def materials(kind, classes, lie):
     return ground.material, conifers.material, leafy.material
 
 
+BUILT = ("dark", "gold", "light", "window")
+
+
+def built_material(kind, role):
+    """What the pass writes for a part of a building. Material: 0.8 dark, 0.9 gold, 1 light; tone 1 marks a window."""
+    m = Material(f"{role}-{kind}")
+    if kind == "normal":
+        m.emit(m.vector("ADD", m.vector("MULTIPLY", m.geometry.outputs["True Normal"], (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
+    elif kind == "data":
+        camera = m.node("ShaderNodeCameraData")
+        depth = m.math("DIVIDE", m.math("LOGARITHM", m.math("MAXIMUM", m.math("DIVIDE", camera.outputs["View Distance"], 10), 1), math.e),
+                       math.log(FAR / 10))
+        m.emit(depth, {"light": 1.0, "gold": 0.9}.get(role, 0.8), 1.0)
+    elif kind == "relief":
+        near = m.node("ShaderNodeAmbientOcclusion", samples=6)
+        near.inputs["Distance"].default_value = 8
+        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, 0.0)
+    else:
+        surface = None
+        for channel, sun in enumerate(SUNS):
+            facing = m.node("ShaderNodeBsdfDiffuse")
+            facing.inputs["Color"].default_value = [float(c == channel) for c in range(3)] + [1]
+            facing.inputs["Normal"].default_value = toward(sun)
+            if surface:
+                both = m.node("ShaderNodeAddShader")
+                m.tree.links.new(surface, both.inputs[0])
+                m.tree.links.new(facing.outputs[0], both.inputs[1])
+                facing = both
+            surface = facing.outputs[0]
+        m.tree.links.new(surface, m.output.inputs["Surface"])
+    return m.material
+
+
+def sites(name, x, y, z, water):
+    """Where the buildings of a view stand: their foot, the turn towards the camera and their parts."""
+    found = []
+    for bearing, away, yaw, parts in buildings.VIEWS.get(name, list)():
+        ahead = np.array([math.sin(math.radians(bearing)), math.cos(math.radians(bearing))])
+        along = np.arange(20.0, 1500.0, 4.0)
+        wet = bilinear(water, (ahead[1] * along - Y_RANGE[0]) / STEP, (ahead[0] * along - X_RANGE[0]) / STEP) > 0.5
+        # Behind the far shore, if the line crosses a lake.
+        start = float(along[wet][-1]) if wet.any() and away < 200 else 0.0
+        east, north = ahead * (start + away)
+        foot = float(bilinear(z, (north - Y_RANGE[0]) / STEP, (east - X_RANGE[0]) / STEP))
+        found.append(((float(east), float(north), foot), math.radians(yaw - bearing), parts))
+    return found
+
+
+def clear_ground(share, x, y, found):
+    """No trees grow where a building stands."""
+    for (east, north, _), turn, parts in found:
+        points = np.array([v for _, vertices, _ in parts for v in vertices])
+        right, deep = points[:, 0], points[:, 1]
+        u = (x - east) * math.cos(turn) + (y - north) * math.sin(turn)
+        w = -(x - east) * math.sin(turn) + (y - north) * math.cos(turn)
+        share[(u > right.min() - 8) & (u < right.max() + 8) & (w > deep.min() - 3) & (w < deep.max() + 8)] = 0
+    return share
+
+
+def raise_buildings(found, materials_of):
+    """The meshes of the buildings by role, to be dressed for every pass."""
+    meshes = {}
+    for role in BUILT:
+        vertices, faces = [], []
+        for (east, north, foot), turn, parts in found:
+            c, s = math.cos(turn), math.sin(turn)
+            for kind, points, sides in parts:
+                if kind != role:
+                    continue
+                first = len(vertices)
+                vertices += [(east + px * c - py * s, north + px * s + py * c, foot + pz - 1.0) for px, py, pz in points]
+                faces += [tuple(first + i for i in side) for side in sides]
+        if not faces:
+            continue
+        mesh = new_mesh(f"built-{role}", vertices, faces, smooth_faces=False)
+        mesh.materials.append(materials_of["data"][role])
+        bpy.context.collection.objects.link(bpy.data.objects.new(f"built-{role}", mesh))
+        meshes[role] = mesh
+    return meshes
+
+
 def toward(sun):
     azimuth, altitude = map(math.radians, sun)
     return Vector((math.sin(azimuth) * math.cos(altitude), math.cos(azimuth) * math.cos(altitude), math.sin(altitude)))
@@ -701,8 +794,8 @@ def preview(name, paths):
     normal, data, shadow, relief = normal / safe * 2 - 1, data / safe, shadow / safe, relief / safe
     data[:, :, 1] = data[:, :, 1] * (1 - water) + water
     depth, material = data[:, :, 0], data[:, :, 1]
-    colours = np.array([[0.42, 0.42, 0.45], [0.24, 0.38, 0.12], [0.07, 0.14, 0.07], [0.05, 0.12, 0.07], [0.05, 0.3, 0.35]])
-    albedo = np.stack([np.interp(material, [0, 0.2, 0.4, 0.6, 1], colours[:, i]) for i in range(3)], axis=-1)
+    colours = np.array([[0.42, 0.42, 0.45], [0.24, 0.38, 0.12], [0.07, 0.14, 0.07], [0.05, 0.12, 0.07], [0.14, 0.09, 0.06], [0.05, 0.3, 0.35]])
+    albedo = np.stack([np.interp(material, [0, 0.2, 0.4, 0.6, 0.8, 1], colours[:, i]) for i in range(3)], axis=-1)
     azimuth, altitude = map(math.radians, (135, 30))
     sun = np.array([math.sin(azimuth) * math.cos(altitude), math.cos(azimuth) * math.cos(altitude), math.sin(altitude)])
     direct = np.clip(normal @ sun, 0, 1) * (shadow[:, :, 0] + shadow[:, :, 1]) / 2
@@ -737,6 +830,10 @@ def build(name):
     ground = terrain(x, y, z)
     ground.data.materials.append(passes["data"][0])
     conifers, leafy = passes["data"][1:]
+    found = sites(name, x, y, z, water)
+    forest_share = clear_ground(forest_share, x, y, found)
+    built_materials = {kind: {role: built_material(kind, role) for role in BUILT} for kind in passes}
+    built = raise_buildings(found, built_materials)
     forest(x, y, z, forest_share, water, camera, conifers, leafy)
     tree_meshes = {number: [mesh for mesh in bpy.data.meshes if material in list(mesh.materials)]
                    for number, material in ((1, conifers), (2, leafy))}
@@ -748,6 +845,8 @@ def build(name):
         for number, meshes in tree_meshes.items():
             for mesh in meshes:
                 mesh.materials[0] = dressing[number]
+        for role, mesh in built.items():
+            mesh.materials[0] = built_materials[kind][role]
         paths[kind] = OUT / f"{name}-{kind}.{'png' if PREVIEW else 'webp'}"
         bpy.context.scene.render.filepath = str(paths[kind])
         # Distance and material must stay exact (100 is lossless); the others may be a little off.
@@ -760,7 +859,7 @@ def build(name):
         preview(name, paths)
     else:
         (OUT / f"{name}.json").write_text(json.dumps({
-            "name": SCENES[name][0], "heading": HEADING, "fov": FOV,
+            "name": SCENES[name][0], "country": COUNTRIES[name], "heading": HEADING, "fov": FOV,
             "horizon": HORIZON, "height": round(camera.location.z),
             **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
         }, indent=2) + "\n", encoding="utf-8", newline="\n")

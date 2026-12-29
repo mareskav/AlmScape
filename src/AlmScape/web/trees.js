@@ -92,6 +92,19 @@ const STANDS = {
       ground(0.10),
     ],
   },
+  // Dwarf pines on the near shore; low, so that the hotel and the jumping hills stay in sight.
+  strbskepleso: {
+    sheets: { ...ALPINE, spring: 'alpine-green' }, // lies low: green in spring, or the shore is a yellow strip
+    stand: [
+      left('stone-pine', 0.46, 0.02, 0.03),
+      right('stone-pine', 0.38, 0.01, 0.03, true),
+      left('dwarf-pine', 0.17, 0.14, 0.01),
+      left('dwarf-pine', 0.12, 0.30, 0.02, true),
+      right('boulders', 0.10, 0.20, 0.01, true),
+      right('dwarf-pine', 0.11, 0.08, 0.02),
+      ground(0.10),
+    ],
+  },
   hallstatt: {
     sheets: VALLEY,
     stand: [

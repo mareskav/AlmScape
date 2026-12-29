@@ -20,7 +20,7 @@ internal sealed class TmepService(Settings settings)
     private bool _fetching;
 
     /// <summary>The readings as a JSON array, in the order of the addresses.</summary>
-    public JsonArray Readings => new(settings.TmepSensors
+    public JsonArray Readings => new((settings.UsesTmep ? settings.TmepSensors : [])
         .Where(address => _readings.TryGetValue(address, out var got) && DateTime.UtcNow - got.FetchedUtc < TooOld)
         .Select(address => JsonNode.Parse(_readings[address].Reading))
         .ToArray());
@@ -28,7 +28,7 @@ internal sealed class TmepService(Settings settings)
     /// <summary>Called often from the UI thread; fetches only with the card on and when readings are due.</summary>
     public async void Tick()
     {
-        if (settings.ForecastCard == "off" || settings.TmepSensors.Count == 0 || _fetching) return;
+        if (settings.ForecastCard == "off" || !settings.UsesTmep || settings.TmepSensors.Count == 0 || _fetching) return;
         var addresses = string.Join('\n', settings.TmepSensors);
         if (addresses == _addresses && DateTime.UtcNow < _nextFetch) return;
 
