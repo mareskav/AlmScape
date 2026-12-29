@@ -190,7 +190,7 @@ float bolt(vec2 p, float aspect) {
 }
 
 vec3 horizonColor(float day, float dusk) {
-  vec3 horizon = mix(vec3(0.085, 0.135, 0.240), vec3(0.70, 0.785, 0.865), day);
+  vec3 horizon = mix(vec3(0.085, 0.135, 0.240), vec3(0.75, 0.805, 0.855), day);
   horizon = mix(horizon, vec3(0.98, 0.49, 0.26), dusk * 0.85 * (1.0 - overcast()));
   return mix(horizon, greyColor(day) * 1.1, max(overcast(), uFog));
 }
@@ -323,7 +323,7 @@ vec3 grade(vec3 col, float land, float day) {
   col *= open / l;
   // Pale colours gain more than those already strong; none under a grey sky, and in the dark little colour is left.
   float strong = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
-  return max(mix(vec3(open), col, mix(1.0 - 0.45 * land, 1.0 + 0.10 * (1.0 - min(strong * 1.6, 1.0)) * (1.0 - overcast()), day)), 0.0);
+  return max(mix(vec3(open), col, mix(1.0 - 0.45 * land, 0.94 + 0.08 * (1.0 - min(strong * 1.6, 1.0)) * (1.0 - overcast()), day)), 0.0);
 }
 
 // Rain and snow in front of something, in as many depths as there is room for before it.
@@ -341,6 +341,9 @@ vec3 finish(vec3 col, float land, float day) {
   // Highlights roll off instead of clipping, and a little noise hides the banding of smooth gradients.
   vec3 over = max(col - 0.70, 0.0);
   col = min(col, 0.70) + 0.30 * (1.0 - exp(-over / 0.42));
+  // As through a lens, the corners get a little less light.
+  vec2 off = gl_FragCoord.xy / uSize - 0.5;
+  col *= 1.0 - 0.6 * dot(off, off) * dot(off, off);
   return col + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 91.0) - 1.0) / 255.0;
 }
 `;
@@ -397,6 +400,9 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   vec3 sunColor = mix(vec3(1.0, 0.55, 0.25), vec3(1.0, 0.96, 0.86), smoothstep(0.0, 25.0, uSunAlt));
   float sunUp = smoothstep(-6.0, 0.0, uSunAlt);
   sky += sunColor * sunUp * (0.30 * exp(-ds * 5.0) + 0.55 * exp(-ds * 22.0)) * (1.0 - 0.9 * overcast());
+
+  // Haze whitens the sky for a long way around the Sun.
+  sky = mix(sky, vec3(0.82, 0.85, 0.88), 0.30 * exp(-ds * 2.2) * sunUp * day * (1.0 - overcast()));
 
   // Moon: a sphere lit from the direction of the Sun.
   vec2 moon = vec2(uMoon.x * aspect, uMoon.y);
@@ -457,7 +463,7 @@ vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
   // The air scatters blue light the most: distant shadows turn blue before the sunlit parts fade.
   float off = abs(mod(uHeading + (t.x - 0.5) * 62.0 - uSunAz + 540.0, 360.0) - 180.0);
   float toward = exp(-off * off / 1800.0);
-  vec3 cool = mix(vec3(0.085, 0.135, 0.240), vec3(0.54, 0.655, 0.80), day);
+  vec3 cool = mix(vec3(0.085, 0.135, 0.240), vec3(0.60, 0.69, 0.79), day);
   vec3 haze = mix(horizonColor(day, dusk), cool, max(dusk * (0.85 - 0.6 * toward), 0.6 * day * (1.0 - dusk)) * (1.0 - max(overcast(), uFog))) * 0.95;
   // Most of it lies in the valleys.
   float air = away * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
@@ -524,6 +530,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   vec3 lush = summer * vec3(0.155, 0.205, 0.075) + spring * vec3(0.165, 0.215, 0.08) + autumn * vec3(0.225, 0.195, 0.09) + winter * vec3(0.20, 0.175, 0.115);
   vec3 dry = summer * vec3(0.300, 0.340, 0.150) + spring * vec3(0.335, 0.355, 0.165) + autumn * vec3(0.43, 0.355, 0.175) + winter * vec3(0.36, 0.315, 0.215);
   vec3 meadow = mix(lush, dry, clamp(patches + 0.25 * high, 0.0, 1.0)) * mix(vec3(1.0), vec3(1.04, 0.95, 0.92), high);
+  // No pasture is of one green: damp, grazed and dried parts, and all of it greyer than paint.
+  meadow *= mix(vec3(0.86, 0.92, 0.97), vec3(1.14, 1.05, 0.90), noise(ground * vec2(0.006, 0.019) + 3.0));
+  meadow = mix(meadow, vec3(dot(meadow, vec3(0.25, 0.65, 0.10))), 0.10);
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
   if (uFields > 0.0) {
@@ -596,6 +605,12 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
 
   float baked = sunlight(shadows);
+  // Clouds throw their shadows, which drift over the land with the wind.
+  if (uCloud > 0.05 && uCloud < 0.95) {
+    vec2 under = view.xy * away / 2400.0 - uGusts * 0.001;
+    float thickness = 0.65 * noise(under) + 0.35 * noise(under * 2.7 + 11.0);
+    baked *= 1.0 - 0.6 * smoothstep(0.66 - 0.35 * uCloud, 0.86 - 0.35 * uCloud, thickness);
+  }
   float facing = sunFacing(n, max(snow, 0.8 * grown));   // light spreads among the needles, too
   vec3 lit = albedo * illumination(n, facing * baked, mix(0.18, 0.45, grown) + mix(0.92, 0.75, grown) * open, snow, day, dusk);
   // Single crystals flash in the sun, close by only.
@@ -1043,7 +1058,8 @@ void main() {
     albedo *= mix(vec3(1.0), bare, max(shape.b - snow, 0.0));
     albedo *= mix(vec3(1.0), snowWhite() * (bends > 0.0 ? 1.3 : 1.16), snow);
   }
-  float sun = 1.0;
+  // A crown shades itself: lower down and in its hollows.
+  float sun = bends > 0.0 ? mix(0.45, 1.1, smoothstep(0.05, 0.75, from.y + 0.45 * (noise(t * vec2(90.0, 60.0)) - 0.5))) : 1.0;
   if (bends == 0.0 && snow > 0.0) {
     // The snow on the ground is seen from low above it: what lies farther up the picture is farther away.
     float level = snow * smoothstep(0.7, 0.92, n.y);   // not on the boulders
