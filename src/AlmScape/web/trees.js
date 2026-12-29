@@ -105,6 +105,19 @@ const STANDS = {
       ground(0.10),
     ],
   },
+  // The top of the hill: the crowns of the trees just below it, low enough to look over.
+  milesovka: {
+    sheets: VALLEY,
+    stand: [
+      left('broadleaf', 0.34, 0.03, 0.01),
+      right('spruce', 0.40, 0.02, 0.02, true),
+      left('young', 0.18, 0.13, 0.01),
+      left('sapling', 0.13, 0.24, 0.02),
+      right('young', 0.15, 0.14, 0.01, true),
+      right('sapling', 0.11, 0.26, 0.02),
+      ground(0.10),
+    ],
+  },
   hallstatt: {
     sheets: VALLEY,
     stand: [

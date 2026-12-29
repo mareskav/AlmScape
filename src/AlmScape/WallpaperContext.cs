@@ -28,6 +28,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private SettingsForm? _settingsForm;
     private bool _locked;
     private readonly TmepService _tmep;
+    private readonly ViewWeatherService _viewWeather;
     private Action? _balloonClicked;
     private string? _nameAsked;
     private bool _locating;
@@ -43,6 +44,7 @@ internal sealed class WallpaperContext : ApplicationContext
         Texts.Use(_settings);
         _weather = new WeatherService(_settings);
         _tmep = new TmepService(_settings);
+        _viewWeather = new ViewWeatherService(_settings);
         _updates = new UpdateService(_settings);
         _updates.Found += () =>
         {
@@ -248,6 +250,7 @@ internal sealed class WallpaperContext : ApplicationContext
         {
             _weather.Tick();
             _tmep.Tick();
+            _viewWeather.Tick();
         }
         Update();
     }
@@ -270,6 +273,8 @@ internal sealed class WallpaperContext : ApplicationContext
                 longitude = _settings.Longitude,
                 daytime = _settings.TimeOfDay,
                 season = _settings.Season,
+                lakeTemperature = _viewWeather.LakeTemperature(_settings.ViewFor(form.Monitor.DeviceName)),
+                viewWeather = _viewWeather.Sky(_settings.ViewFor(form.Monitor.DeviceName)),
             }));
             form.Set("card", Card(form.Monitor));
             var paused = forced || Visibility.Covered(form.Monitor.WorkingArea, covering) >= _settings.PauseWhenCovered;

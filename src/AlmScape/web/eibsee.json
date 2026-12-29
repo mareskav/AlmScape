@@ -1,6 +1,8 @@
 {
   "name": "Zugspitze from the Eibsee",
   "country": "Germany",
+  "latitude": 47.465,
+  "longitude": 10.98,
   "heading": 182.0,
   "fov": 62.0,
   "horizon": 0.364,

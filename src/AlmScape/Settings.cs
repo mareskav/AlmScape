@@ -53,6 +53,8 @@ internal sealed partial class Settings
     public bool SensorCo2 { get; set; } = true;
     public bool MovingTrees { get; set; } = true;
     public bool SunAndMoonOnEveryView { get; set; }   // wherever they really are
+    public bool IceAtTheView { get; set; }            // lakes freeze by the weather there, not where the user is
+    public bool CloudsAtTheView { get; set; }         // fog and clouds by the weather there, too
     // Views that differ from View on a monitor, by device name.
     public Dictionary<string, string> MonitorViews { get; set; } = [];
     public double PauseWhenCovered { get; set; } = 0.95;

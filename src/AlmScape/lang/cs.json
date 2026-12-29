@@ -81,6 +81,8 @@
   "Switzerland": "Švýcarsko",
   "France": "Francie",
   "Slovakia": "Slovensko",
+  "České středohoří from Milešovka": "České středohoří z Milešovky",
+  "Czechia": "Česko",
   "Show readings of sensors on tmep.cz": "Zobrazovat hodnoty senzorů z tmep.cz",
   "Zugspitze from the Eibsee": "Zugspitze od jezera Eibsee",
   "Mont Blanc from Lac Blanc": "Mont Blanc od jezera Lac Blanc",
@@ -146,5 +148,8 @@
   "TMEP sensors": "Čidla TMEP",
   "A key is saved. It is not shown.": "Klíč je uložený. Nezobrazuje se.",
   "Address of the JSON export of a sensor, starting with https:// or http://": "Adresa JSON exportu čidla, začíná https:// nebo http://",
-  "The address has to start with https:// or http://.": "Adresa musí začínat https:// nebo http://."
+  "The address has to start with https:// or http://.": "Adresa musí začínat https:// nebo http://.",
+  "Freeze lakes by the temperature at their place": "Zamrzání jezer podle teploty v jejich místě",
+  "Fog and clouds by the weather at the background's place": "Mlha a mraky podle počasí v místě pozadí",
+  "Otherwise by the weather where you are.": "Jinak podle počasí ve vaší poloze."
 }

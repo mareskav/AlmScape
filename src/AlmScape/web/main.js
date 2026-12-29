@@ -8,7 +8,7 @@ import {
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
-import { crosswind, FAIR, fromMessage, PRESETS } from './weather.js';
+import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -225,6 +225,20 @@ async function load(view) {
 
 const dateOf = ({ daytime, latitude, longitude }) => momentAt(daytime, fixedTime ?? new Date(), latitude, longitude);
 
+/** Ours, with the fog and the clouds of the view's place if the host sends them. */
+function skyWeather() {
+  if (!scene.viewWeather) return weather;
+  const { cloud, fog } = fromOpenMeteo(scene.viewWeather);
+  // What falls here still needs a cloud above it.
+  return { ...weather, fog, cloud: weather.rain || weather.snow ? Math.max(cloud, weather.cloud) : cloud };
+}
+
+/** Whose temperature freezes the lake: the view's if the host sends it, otherwise ours; none in a chosen season. */
+function iceWeather() {
+  if (scene.season !== 'auto') return {};
+  return Number.isFinite(scene.lakeTemperature) ? { temperature: scene.lakeTemperature } : weather;
+}
+
 /** Shows another scene. The one before stays until the pictures of a new view are there. */
 async function setScene(next) {
   const turn = ++sceneAsked;
@@ -309,11 +323,15 @@ function draw(now) {
   breeze.forEach((speed, i) => { gusts[i] += (since * speed) / (weather.wind + 0.01); });
   drift += since * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
   drawnAt = now;
+  const above = skyWeather();
   const values = {
     uSize: [width, height],
     uTime: (now / 1000) % 3600,
     uTanHalf: Math.tan((camera.fov * Math.PI) / 360),
     uHorizon: camera.horizon,
+    uRooms: camera.rooms?.slice(0, 4) ?? [0, 0, 0, 0],
+    uLean: camera.rooms?.slice(4) ?? [0, 0],
+    uFrozen: camera.water ? frozen(iceWeather(), sky.season.winter, camera.lake) : 0,
     uShore: camera.water ? camera.horizon : 0,
     uWater: camera.water ?? [0.015, 0.07, 0.085],
     uLake: camera.lake ?? camera.height - 100,
@@ -332,11 +350,12 @@ function draw(now) {
     uSeason: [sky.season.spring, sky.season.autumn, sky.season.winter],
     uSnowLine: sky.season.snowLine,
     uGround: weather.ground,
-    uCloud: weather.cloud,
-    uFog: weather.fog,
+    uCloud: above.cloud,
+    uFog: above.fog,
     uRain: weather.rain,
     uSnow: weather.snow,
     uStorm: weather.storm,
+    uFields: camera.fields ? 1 : 0,
     uWind: wind,
     uSquall: weather.gust - weather.wind,
     uBreeze: breeze,
@@ -345,12 +364,20 @@ function draw(now) {
     uReflections: effects.reflections,
     uPrecipitation: effects.precipitation,
     uMist: effects.mist,
+    uRags: effects.mist ? rags(above, sky.sun) : 0,
     uLightning: effects.lightning,
     uBirds: effects.birds,
     uSway: effects.sway,
   };
+  const glowAt = new Float32Array(16), glowColours = new Float32Array(12);
+  camera.glows?.forEach(([x, y, w, h, ...colour], i) => {
+    glowAt.set([x, y, w, h], 4 * i);
+    glowColours.set(colour, 3 * i);
+  });
   for (const part of [scenery, lakes]) {
     use(part, values);
+    gl.uniform4fv(part.uniforms['uGlowAt[0]'], glowAt);
+    gl.uniform3fv(part.uniforms['uGlowColor[0]'], glowColours);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   gl.enable(gl.BLEND);

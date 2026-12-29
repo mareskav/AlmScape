@@ -1,6 +1,8 @@
 {
   "name": "Mont Blanc from Lac Blanc",
   "country": "France",
+  "latitude": 45.982,
+  "longitude": 6.892,
   "heading": 190.0,
   "fov": 62.0,
   "horizon": 0.364,

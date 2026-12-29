@@ -1,6 +1,8 @@
 {
   "name": "Dachstein above the Hallst\u00e4tter See",
   "country": "Austria",
+  "latitude": 47.6,
+  "longitude": 13.67,
   "heading": 197.0,
   "fov": 48.0,
   "horizon": 0.42,

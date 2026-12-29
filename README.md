@@ -1,6 +1,6 @@
 # AlmScape
 
-A live wallpaper for Windows: the Alps and the High Tatras behind your desktop icons, with the time, weather and season of the moment.
+A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills behind your desktop icons, with the time, weather and season of the moment.
 
 ![The Zugspitze above the Eibsee on a summer afternoon](docs/images/hero.jpg)
 
@@ -30,10 +30,10 @@ on undocumented Explorer behaviour, so a Windows update may break it.
 
 ## What it does
 
-- **Eight backgrounds**, chosen by country, built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
+- **Nine backgrounds**, chosen by country, built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
   Blüemlisalp above the Oeschinensee, the Dachstein above the Hallstätter See and the High Tatras above Štrbské
-  pleso with the Hotel Patria and the ski jumps.
+  pleso with the Hotel Patria and the ski jumps, and České středohoří from Milešovka with the castle of Házmburk.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
   **Sun and Moon on every background** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.
@@ -46,6 +46,11 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   [MET Norway](https://api.met.no) ([CC BY 4.0](https://api.met.no/doc/License)),
   [OpenWeatherMap](https://openweathermap.org) with your own API key (weather data provided by OpenWeather), or your own
   source that answers like Open-Meteo. Only Open-Meteo and a source of your own report lying snow.
+- **Lakes** freeze by the temperature where you are, or, with a switch on the **Time and weather** tab, by the
+  temperature at the lake of the background. Without live weather, or in a season you chose, the season decides.
+- **Torn clouds** drift along the slopes and through the valleys, more of them with cloud and rain and on fine
+  mornings; the **Mist** effect turns them off. Another switch takes fog and clouds from the weather at the
+  background's place instead of yours.
 - **Seasons** follow the date (reversed south of the equator): snow line, meadows, larches. Snow lying at your
   location covers the landscape.
 - **Movement:** birds on dry days, trees swaying with the wind, and now and then red deer grazing in front of the
@@ -100,6 +105,8 @@ hand switches it off.
 | `Fps`, `RenderScale` | frame rate limit (1–60) and render resolution (0.25–1) with `custom` | 24, 0.75 |
 | `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `Deer`, `MovingTrees` | effects | `true` |
 | `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every background, wherever they really are | `false` |
+| `IceAtTheView` | lakes freeze by the temperature at their place instead of yours | `false` |
+| `CloudsAtTheView` | fog and clouds by the weather at the background's place instead of yours | `false` |
 | `MonitorViews` | backgrounds by monitor device name where they differ from `View` | `{}` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 
@@ -118,6 +125,10 @@ Windows is asked for the position (it may use Microsoft's location service), and
 and name request; the position is then kept rounded to about a kilometre. The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+With live weather and a switch for the weather at the background's place (the ice on lakes, or fog and clouds),
+AlmScape also asks `api.open-meteo.com` every 30 minutes for the weather at the places of all the backgrounds,
+which says nothing about you.
 
 Once a day AlmScape asks `api.github.com` for the latest release, and tells you about a newer one in the tray
 menu. It downloads and installs nothing by itself. A switch on the **Program** tab turns it off.
