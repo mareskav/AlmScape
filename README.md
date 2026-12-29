@@ -37,7 +37,7 @@ on undocumented Explorer behaviour, so a Windows update may break it.
   **Effects → Sun and Moon on every view** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.
 - **Live weather** from [Open-Meteo](https://open-meteo.com/): clouds, fog, rain and snow as heavy as they
-  fall, thunderstorms, wind and its gusts. You can also force a kind of weather.
+  fall, thunderstorms with flashes and forked bolts, wind and its gusts. You can also force a kind of weather.
 - **Forecast card**, off by default: the weather now, the next hours and five days (or a whole day hour by hour, or the five days alone:
   **Forecast on the card**), in the corner of your
   choice on the main monitor (**Forecast card** in the tray menu). It can also show your own [TMEP](https://tmep.cz) sensors: put the
