@@ -6,7 +6,7 @@ import { MOST_TREES } from '../src/AlmScape/web/shader.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from '../src/AlmScape/web/trees.js';
 
 const web = file => new URL(`../src/AlmScape/web/${file}`, import.meta.url);
-const VIEWS = ['ansesource', 'bled', 'consuegra', 'eibsee', 'fuji', 'hallstatt', 'jungfrau', 'kelingking', 'kinderdijk', 'matterhorn', 'milesovka', 'montblanc', 'oeschinensee', 'plitvice', 'portlandhead', 'spis', 'strbskepleso', 'vratno', 'watzmann', 'westerheversand'];
+const VIEWS = ['ansesource', 'bled', 'consuegra', 'eibsee', 'fuji', 'hallstatt', 'jungfrau', 'kelingking', 'kinderdijk', 'matterhorn', 'milesovka', 'montblanc', 'oeschinensee', 'oirase', 'plitvice', 'portlandhead', 'spis', 'strbskepleso', 'vratno', 'watzmann', 'westerheversand'];
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 const season = (name, date = '2026-01-16T00:00:00Z') => seasonAt(new Date(date), 47.5, name);
 const layoutOf = sheet => JSON.parse(readFileSync(web(`trees-${sheet}.json`)));

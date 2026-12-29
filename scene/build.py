@@ -28,6 +28,7 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import beaches  # noqa: E402
+import oirase  # noqa: E402
 import plitvice  # noqa: E402
 import buildings  # noqa: E402
 
@@ -57,12 +58,13 @@ SCENES = {
     "ansesource": ("Anse Source d'Argent", -4.3712, 55.8272, 200.0, 3.4),
     "kelingking": ("Kelingking Beach", -8.7521, 115.4747, 262.0, 6.0),
     "plitvice": ("Plitvice Lakes", 44.8955, 15.6140, 0.0, 4.0),
+    "oirase": ("Oirase Stream", 40.5520, 140.9730, 0.0, 3.6),
     "vratno": ("Vrátno windmill", *buildings.VRATNO, 8.0, 1.8),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66), "fuji": (46.0, 0.42), "kinderdijk": (50.0, 0.36), "portlandhead": (50.0, 0.42), "westerheversand": (46.0, 0.36), "consuegra": (52.0, 0.42), "plitvice": (48.0, 0.70), "vratno": (52.0, 0.32),
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66), "fuji": (46.0, 0.42), "kinderdijk": (50.0, 0.36), "portlandhead": (50.0, 0.42), "westerheversand": (46.0, 0.36), "consuegra": (52.0, 0.42), "plitvice": (48.0, 0.70), "oirase": (56.0, 0.60), "vratno": (52.0, 0.32),
           "ansesource": (56.0, 0.44), "kelingking": (62.0, 0.79)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
@@ -76,7 +78,7 @@ LOWLANDS = {"milesovka", "spis", "consuegra", "vratno"}
 POLDERS = {"kinderdijk", "westerheversand"}
 # A dry ridge over a plain, made by rules in ridge().
 RIDGES = {"consuegra"}
-KARST = {"plitvice"}    # shaped by hand: pools one above another, and falls
+KARST = {"plitvice", "oirase"}    # water and ground shaped by hand, with falls
 # Rocky headlands made by rules in headland(), and what the wallpaper needs to draw the open sea before a coast:
 # the colour of the shallows, how many metres from the shore the bottom is out of sight, and how much of the swell
 # breaks on the shore. The colour of the deep sea is in WATER, like that of a lake.
@@ -93,7 +95,7 @@ COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria",
              "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia",
              "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia", "fuji": "Japan", "kinderdijk": "Netherlands",
              "portlandhead": "United States", "westerheversand": "Germany", "consuegra": "Spain", "ansesource": "Seychelles", "kelingking": "Indonesia",
-             "plitvice": "Croatia", "vratno": "Czechia"}
+             "plitvice": "Croatia", "oirase": "Japan", "vratno": "Czechia"}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
          "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092), "kinderdijk": (0.030, 0.052, 0.040), "westerheversand": (0.045, 0.055, 0.050),
          "portlandhead": (0.008, 0.036, 0.052), "ansesource": (0.020, 0.170, 0.235), "kelingking": (0.012, 0.150, 0.225)}
@@ -1127,6 +1129,10 @@ PAINTS = {
     "lime": ((0.530, 0.490, 0.410), (0.430, 0.400, 0.340), (0.42, 0.75, 0.45, 0.22), 1.3),
     "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
     "pool": ((0.012, 0.150, 0.150), (0.016, 0.175, 0.165), None, 0.0),
+    "brook": ((0.050, 0.075, 0.068), (0.060, 0.088, 0.078), None, 0.0),
+    "moss": ((0.055, 0.125, 0.022), (0.200, 0.210, 0.045), None, 0.9),
+    "wet": ((0.070, 0.072, 0.070), (0.125, 0.120, 0.110), None, 0.8),
+    "bark": ((0.060, 0.047, 0.036), (0.135, 0.115, 0.095), None, 0.8),
     "fall": ((0.700, 0.750, 0.770), (0.660, 0.720, 0.750), None, 0.0),
     "window": ((0.040, 0.050, 0.060), (0.055, 0.060, 0.065), None, 0.0),
 }
@@ -1180,6 +1186,18 @@ def paint(m, role):
     near.inputs["Distance"].default_value = 0.8
     shade = m.math("MULTIPLY", shade, m.math("ADD", 0.52, m.math("MULTIPLY", near.outputs["AO"], 0.48)))
     spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(luck)))
+    if role == "moss":
+        # Cushions of moss, thickest on top, with the grey stone showing through down the sides.
+        here = m.geometry.outputs["Position"]
+        fine = m.noise(here, 7.0, 4, 0.7)
+        spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(m.noise(here, 1.7, 3, 0.6))))
+        upright = m.node("ShaderNodeSeparateXYZ")
+        m.feed(upright.inputs[0], m.geometry.outputs["True Normal"])
+        green = m.math("ADD", m.math("MULTIPLY", upright.outputs["Z"], 1.6), m.math("MULTIPLY", m.math("SUBTRACT", m.noise(here, 1.1, 5, 0.65), 0.5), 9.0))
+        green = m.math("MINIMUM", m.math("MAXIMUM", m.math("ADD", green, 0.2), 0.0), 1.0)
+        rock = m.vector("MULTIPLY", (0.115, 0.108, 0.095), m.grey(m.math("ADD", fine, 0.45)))
+        spread = m.vector("ADD", rock, m.vector("MULTIPLY", m.vector("SUBTRACT", spread, rock), m.grey(green)))
+        shade = m.math("MULTIPLY", shade, m.math("ADD", m.math("MULTIPLY", fine, 1.4), 0.3))
     root = m.node("ShaderNodeGamma")
     m.feed(root.inputs["Color"], m.vector("MULTIPLY", spread, m.grey(shade)))
     root.inputs["Gamma"].default_value = 0.5
@@ -1199,7 +1217,7 @@ def built_material(kind, role):
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         near.inputs["Distance"].default_value = 8
-        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, {"pool": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
+        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, {"pool": 1.0, "brook": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
     elif kind == "paint":
         m.emit(paint(m, role))
     else:
@@ -1446,7 +1464,7 @@ def build(name):
         broad, water = blur(z, 25), np.zeros(z.shape)
     elif name in KARST:
         x, y = np.meshgrid(*(np.arange(low, high + STEP, STEP) for low, high in (X_RANGE, Y_RANGE)))
-        z, trees, bare = plitvice.terrain(x, y, fractal)
+        z, trees, bare = {"plitvice": plitvice, "oirase": oirase}[name].terrain(x, y, fractal)
         broad, water = blur(z, 25), np.zeros(z.shape)
     else:
         x, y, z = height_grid()

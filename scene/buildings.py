@@ -8,6 +8,7 @@ of a lighthouse, a single point, and "shrub" the places of bushes, with their he
 import math
 from random import Random
 
+import oirase
 import plitvice
 
 
@@ -806,4 +807,5 @@ SNOW_RISE = {"fuji": 1400, "kinderdijk": -700, "portlandhead": -1200, "westerhev
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}
 
 VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk, "portlandhead": portlandhead,
-         "westerheversand": westerheversand, "consuegra": consuegra, "plitvice": lambda: plitvice.view(box), "vratno": vratno}
+         "westerheversand": westerheversand, "consuegra": consuegra, "plitvice": lambda: plitvice.view(box), "vratno": vratno,
+         "oirase": oirase.view}
