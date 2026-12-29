@@ -7,36 +7,46 @@
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
     canvas { display: block; width: 100%; height: 100%; }
     #card {
-      position: fixed; width: 25em; padding: 1.2em 1.4em; border-radius: 1.2em; cursor: default; user-select: none;
-      font: 1.45vh/1.35 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #fff;
-      /* No blur: it would be computed again with every frame of the picture. */
-      background: rgb(14 22 36 / 52%); border: 1px solid rgb(255 255 255 / 14%);
+      --line: rgb(255 255 255 / 16%); --dim: rgb(255 255 255 / 76%);
+      position: fixed; width: 22em; padding: .9em 1.1em; border-radius: 1.1em; cursor: default; user-select: none;
+      font: 1.2vh/1.3 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #fff;
+      /* No blur: it would be computed again with every frame of the picture. Dark enough for the text over snow instead. */
+      background: rgb(14 22 36 / 78%); border: 1px solid var(--line);
       box-shadow: 0 .6em 2em rgb(0 0 0 / 28%); font-variant-numeric: tabular-nums;
     }
     #card[hidden] { display: none; }
-    #card .place { font-size: 1.15em; font-weight: 600; }
-    #card .now { display: flex; align-items: center; gap: .8em; margin: .4em 0 .9em; }
-    #card .now .icon { font-size: 3.2em; }
-    #card .now .temperature { font-size: 3.6em; font-weight: 300; }
-    #card .about { display: flex; flex-direction: column; margin-left: auto; text-align: right; opacity: .92; }
-    #card .hours { display: flex; justify-content: space-between; text-align: center; padding: .8em 0;
-      border-block: 1px solid rgb(255 255 255 / 14%); }
-    #card .hours div { display: flex; flex-direction: column; min-width: 4.5em; }
-    #card .hours .icon { font-size: 1.7em; }
-    #card .days { margin-top: .6em; }
-    #card .days div { display: grid; grid-template-columns: 4em 2.5em 1fr 3em 3em; align-items: center; text-align: right; }
-    #card .days .day { text-align: left; }
-    #card .days .icon { font-size: 1.35em; text-align: center; }
-    #card .rain { color: #9fd0ff; font-size: .9em; min-height: 1.35em; }
-    #card .low { opacity: .65; }
-    #card .source { text-align: right; font-size: .75em; opacity: .55; }
-    #card .source:empty { display: none; }
-    #card .sensors { margin-top: .7em; padding-top: .6em; border-top: 1px solid rgb(255 255 255 / 14%); }
-    #card .sensors div { display: grid; grid-template-columns: 1fr auto 5em; gap: .8em; text-align: right; }
-    #card .sensors .name { text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    #card .sensors .values { opacity: .8; }
-    #card .sensors .since { grid-column: 1 / -1; font-size: .85em; }
-    #card .sensors .silent { opacity: .55; }
+    #card > * + * { margin-top: .6em; padding-top: .6em; border-top: 1px solid var(--line); }
+    #card b { font-weight: 600; }
+    #card .place { font-weight: 600; }
+    #card .now { display: flex; flex-wrap: wrap; align-items: center; column-gap: .6em; }
+    #card .now .icon { font-size: 2.6em; line-height: 1; margin-left: -.1em; }
+    #card .now .temperature { font-size: 3em; font-weight: 300; line-height: 1.1; }
+    #card .about { flex: 1; min-width: 0; text-align: right; line-height: 1.25; }
+    #card .about > * { display: block; }
+    #card .about b { font-size: 1.2em; }
+    #card .source { font-size: .75em; color: var(--dim); }
+    #card .facts { flex-basis: 100%; display: flex; justify-content: space-between; margin-top: .4em; font-size: .9em; color: var(--dim); }
+    #card .facts b { color: #fff; }
+    /* Eight to a row: a day by three hours is one row, a day hour by hour three. */
+    #card .hours { display: grid; grid-template-columns: repeat(8, 1fr); row-gap: .5em; text-align: center; }
+    #card .hours div { display: flex; flex-direction: column; white-space: nowrap; }
+    #card .hours .icon { font-size: 1.45em; line-height: 1.25; }
+    #card .hour { font-size: .85em; color: var(--dim); }
+    #card .new-day { font-size: .85em; font-weight: 600; }
+    /* The rows share their columns, so a column nobody fills takes no room. */
+    #card .days { display: grid; grid-template-columns: repeat(4, auto) 1fr auto; column-gap: .6em; align-items: center; text-align: right; }
+    #card .days div, #card .sensors div { display: contents; }
+    #card .days div > :first-child { text-align: left; }
+    #card .days .icon { font-size: 1.3em; }
+    #card .rain { color: #9fd0ff; font-size: .85em; }
+    #card .low { color: var(--dim); }
+    #card .track { position: relative; height: .35em; border-radius: 1em; background: rgb(255 255 255 / 14%); }
+    #card .track span { position: absolute; min-width: .35em; border-radius: inherit; }
+    #card .sensors { display: grid; grid-template-columns: 1fr auto auto; gap: .15em .8em; align-items: baseline; text-align: right; }
+    #card .name { text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #card .values { font-size: .9em; color: var(--dim); }
+    #card .values span { display: block; }
+    #card .silent > * { color: var(--dim); }
   </style>
 </head>
 <body>

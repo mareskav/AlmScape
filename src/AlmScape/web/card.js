@@ -3,9 +3,10 @@
 
 import { SOURCES, toOpenMeteo } from './providers.js';
 
-// WMO weather codes: the highest code of each group, its picture and name.
+// WMO weather codes: the highest code of each group, its picture and name. Fog is asked for as a text character,
+// because its picture on Windows is a white tile that looks like a missing one.
 const CONDITIONS = [
-  [0, '☀️', 'Clear'], [2, '🌤️', 'Partly cloudy'], [3, '☁️', 'Overcast'], [48, '🌫️', 'Fog'], [57, '🌦️', 'Drizzle'],
+  [0, '☀️', 'Clear'], [2, '🌤️', 'Partly cloudy'], [3, '☁️', 'Overcast'], [48, '🌫\uFE0E', 'Fog'], [57, '🌦️', 'Drizzle'],
   [67, '🌧️', 'Rain'], [77, '🌨️', 'Snow'], [82, '🌧️', 'Showers'], [86, '🌨️', 'Snow showers'], [99, '⛈️', 'Thunderstorm'],
 ];
 
@@ -13,7 +14,8 @@ const CONDITIONS = [
 const CZECH = {
   Clear: 'Jasno', 'Partly cloudy': 'Polojasno', Overcast: 'Zataženo', Fog: 'Mlha', Drizzle: 'Mrholení', Rain: 'Déšť',
   Snow: 'Sněžení', Showers: 'Přeháňky', 'Snow showers': 'Sněhové přeháňky', Thunderstorm: 'Bouřka',
-  'Feels like': 'Pocitově', Wind: 'Vítr', Sensor: 'Čidlo', 'silent since': 'neozývá se od',
+  'Feels like': 'Pocitově', Wind: 'Vítr', Humidity: 'Vlhkost', humidity: 'vlhkost', Sensor: 'Čidlo',
+  'silent since': 'neozývá se od',
 };
 const translate = (english, language) => (language === 'cs' && CZECH[english]) || english;
 
@@ -23,14 +25,33 @@ export function condition(code, night = false) {
 }
 
 const HOUR = 3600000;
-const degrees = value => (Number.isFinite(value) ? `${Math.round(value)}°` : '–');
+const DAY = 24 * HOUR;
+const locale = language => (language === 'cs' ? 'cs-CZ' : 'en-GB');
+// With a real minus sign, which a hyphen is too short for at a glance.
+const decimal = (value, digits, language) => value.toLocaleString(locale(language),
+  { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }).replace('-', '−');
+const degrees = value => (Number.isFinite(value) ? `${decimal(value, 0)}°` : '–');
 const percent = value => (value >= 10 ? `${Math.round(value)} %` : '');
+const weekday = (date, language) => new Date(Date.parse(date.slice(0, 10)))
+  .toLocaleDateString(locale(language), { weekday: 'short', timeZone: 'UTC' });
+// Blue at -10 °C, teal at freezing, green at 10 °C, yellow at 20 °C and orange from 30 °C.
+const colour = value => `hsl(${Math.round(220 - 4.6 * Math.min(40, Math.max(0, value + 10)))} 75% 66%)`;
+
+/** The bars of the days' temperatures on a scale all the days share, in percent of its width. */
+function barsOf(lows, highs) {
+  const known = [...lows, ...highs].filter(Number.isFinite);
+  const [least, most] = [Math.min(...known), Math.max(...known)];
+  const at = value => Math.round((100 * (value - least)) / Math.max(1, most - least));
+  return lows.map((low, i) => (Number.isFinite(low) && Number.isFinite(highs[i])
+    ? { start: at(low), end: 100 - at(highs[i]), colours: [colour(low), colour(highs[i])] } : null));
+}
 
 /**
  * What the card shows of an Open-Meteo forecast with "current", "hourly" and "daily" blocks, their times being
- * those of the place. `now` is in milliseconds, `language` is "cs" or anything else for English.
+ * those of the place. `now` is in milliseconds, `language` is "cs" or anything else for English. `layout` is "hours" for the
+ * coming day hour by hour, "days" for the next days, and anything else for the coming day by three hours and the days.
  */
-export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, daily }, now, language) {
+export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, daily }, now, language, layout) {
   const weather = (code, night) => {
     const { icon, name } = condition(code, night);
     return { icon, name: translate(name, language) };
@@ -38,9 +59,15 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
   // The time of the place, written as if it were UTC.
   const local = new Date(now + offset * 1000).toISOString();
   const later = hourly.time.map((time, i) => ({ time, i })).filter(({ time }) => time > local.slice(0, 16));
-  // Sources differ in how far apart their hours are; the card shows them about three hours apart.
+  // Sources differ in how far apart their hours are; the card shows them about three hours apart, or each.
+  const everyHour = layout === 'hours';
+  const end = new Date(now + offset * 1000 + DAY).toISOString().slice(0, 16);
   const spacing = later.length > 1 ? Date.parse(later[1].time) - Date.parse(later[0].time) : HOUR;
-  const step = Math.max(1, Math.round((3 * HOUR) / spacing));
+  const step = Math.max(1, Math.round(((everyHour ? 1 : 3) * HOUR) / spacing));
+  const hours = layout === 'days' ? [] : later.filter(({ time }, at) => at % step === 0 && time <= end);
+  const days = everyHour ? []
+    : daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, 5);
+  const bars = barsOf(days.map(({ i }) => daily.temperature_2m_min[i]), days.map(({ i }) => daily.temperature_2m_max[i]));
   return {
     now: {
       ...weather(current.weather_code, current.is_day === 0),
@@ -49,24 +76,26 @@ export function forecastOf({ utc_offset_seconds: offset = 0, current, hourly, da
       humidity: Math.round(current.relative_humidity_2m),
       wind: Math.round(current.wind_speed_10m),
     },
-    hours: later.filter((_, at) => at % step === 0).slice(0, 4).map(({ time, i }) => {
-      const hour = Number(time.slice(11, 13));
+    hours: hours.map(({ time, i }, at) => {
+      // The first hour of another day says which day it is; midnight needs no more than that.
+      const newDay = time.slice(0, 10) !== (hours[at - 1]?.time ?? local).slice(0, 10);
+      const clock = time.slice(11, 16).replace(':00', '');
       return {
-        label: time.slice(11, 16),
+        label: newDay ? `${weekday(time, language)}${clock === '00' ? '' : ` ${clock}`}` : clock,
+        newDay,
         ...weather(hourly.weather_code[i], hourly.is_day?.[i] === 0),
         temperature: degrees(hourly.temperature_2m[i]),
         rain: percent(hourly.precipitation_probability?.[i]),
-        hour,
       };
     }),
-    days: daily.time.map((date, i) => ({ date, i })).filter(({ date }) => date > local.slice(0, 10)).slice(0, 3)
-      .map(({ date, i }) => ({
-        label: new Date(Date.parse(date)).toLocaleDateString(language === 'cs' ? 'cs-CZ' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }),
-        ...weather(daily.weather_code[i]),
-        high: degrees(daily.temperature_2m_max[i]),
-        low: degrees(daily.temperature_2m_min[i]),
-        rain: percent(daily.precipitation_probability_max?.[i]),
-      })),
+    days: days.map(({ date, i }, at) => ({
+      label: weekday(date, language),
+      ...weather(daily.weather_code[i]),
+      high: degrees(daily.temperature_2m_max[i]),
+      low: degrees(daily.temperature_2m_min[i]),
+      bar: bars[at],
+      rain: percent(daily.precipitation_probability_max?.[i]),
+    })),
   };
 }
 
@@ -79,20 +108,23 @@ export function sensorsOf(readings, now, language) {
     // TMEP writes the time of the sensor's place, taken to be the computer's.
     const time = String(reading.cas ?? '').replace(' ', 'T');
     const number = (value, digits) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))
-      ? null : Number(value).toFixed(digits));
+      ? null : decimal(Number(value), digits, language));
     const temperature = number(reading.teplota, 1);
     const humidity = number(reading.vlhkost, 0);
     const pressure = number(reading.tlak, 0);
     const unit = reading.tlak_jednotka || 'hPa';
+    const age = now - Date.parse(time);
     return {
       name: String(reading.nadpis || reading.umisteni || translate('Sensor', language)),
       temperature: temperature === null ? '–' : `${temperature} ${reading.teplota_jednotka || '°C'}`,
       values: [
-        humidity > 0 && `${humidity} ${reading.vlhkost_jednotka || '%'}`,
+        humidity > 0 && `${translate('humidity', language)} ${humidity} ${reading.vlhkost_jednotka || '%'}`,
         // TMEP has no field of its own for CO2; it comes as a pressure in ppm.
         pressure > 0 && (unit === 'ppm' ? `CO₂ ${pressure} ppm` : `${pressure} ${unit}`),
-      ].filter(Boolean).join(' · '),
-      silentSince: now - Date.parse(time) > SILENT ? time.slice(11, 16) : '',
+      ].filter(Boolean),
+      // An hour of some earlier day would look like one of today.
+      silentSince: !(age > SILENT) ? '' : age < DAY ? time.slice(11, 16)
+        : new Date(time).toLocaleDateString(locale(language), { day: 'numeric', month: 'numeric' }),
     };
   });
 }
@@ -105,27 +137,39 @@ const element = (tag, className, ...children) => {
   return made;
 };
 
-function buildSensors(sensors, language) {
-  if (!sensors.length) return [];
-  return [element('div', 'sensors', ...sensors.map(sensor => element('div', sensor.silentSince ? 'silent' : '',
-    element('span', 'name', sensor.name), element('span', 'values', sensor.values), element('b', '', sensor.temperature),
-    ...(sensor.silentSince ? [element('span', 'since', `${translate('silent since', language)} ${sensor.silentSince}`)] : []))))];
+const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors.map(sensor =>
+  element('div', sensor.silentSince ? 'silent' : '', element('span', 'name', sensor.name),
+    // What a silent sensor measured besides the temperature gives way to since when it is silent.
+    element('span', 'values', ...(sensor.silentSince
+      ? [`${translate('silent since', language)} ${sensor.silentSince}`]
+      : sensor.values.map(value => element('span', '', value)))),
+    element('b', '', sensor.temperature))));
+
+function buildBar(bar) {
+  const track = element('span', 'track');
+  if (bar) {
+    const fill = element('span');
+    fill.style.inset = `0 ${bar.end}% 0 ${bar.start}%`;
+    fill.style.background = `linear-gradient(90deg, ${bar.colours})`;
+    track.append(fill);
+  }
+  return track;
 }
 
-function buildForecast({ now, hours, days }, language) {
+function buildForecast({ now, hours, days }, place, source, language) {
+  const fact = (name, value) => element('span', '', `${translate(name, language)} `, element('b', '', value));
   return [
     element('div', 'now',
       element('span', 'icon', now.icon),
       element('span', 'temperature', now.temperature),
-      element('span', 'about', element('b', '', now.name),
-        element('span', '', `${translate('Feels like', language)} ${now.feels}`),
-        element('span', '', `${translate('Wind', language)} ${now.wind} km/h · ${now.humidity} %`))),
-    element('div', 'hours', ...hours.map(hour => element('div', '',
-      element('span', '', hour.label), element('span', 'icon', hour.icon),
-      element('b', '', hour.temperature), element('span', 'rain', hour.rain)))),
-    element('div', 'days', ...days.map(day => element('div', '',
-      element('span', 'day', day.label), element('span', 'icon', day.icon), element('span', 'rain', day.rain),
-      element('span', 'low', day.low), element('b', '', day.high)))),
+      element('span', 'about', element('b', '', now.name), element('span', '', place), element('span', 'source', source)),
+      element('span', 'facts', fact('Feels like', now.feels), fact('Wind', `${now.wind} km/h`), fact('Humidity', `${now.humidity} %`))),
+    ...(hours.length ? [element('div', 'hours', ...hours.map(hour => element('div', '',
+      element('span', hour.newDay ? 'new-day' : 'hour', hour.label), element('span', 'icon', hour.icon),
+      element('b', '', hour.temperature), element('span', 'rain', hour.rain))))] : []),
+    ...(days.length ? [element('div', 'days', ...days.map(day => element('div', '',
+      element('span', '', day.label), element('span', 'icon', day.icon), element('span', 'rain', day.rain),
+      element('span', 'low', day.low), buildBar(day.bar), element('b', '', day.high))))] : []),
   ];
 }
 
@@ -133,10 +177,10 @@ let shown = null;
 let timer = 0;
 
 // The forecast as it stands now; one a source sent in an unexpected shape is left out.
-function read(forecast, now, language) {
+function read(forecast, now, language, layout) {
   const body = forecast && toOpenMeteo(forecast.provider, forecast.body, now);
   try {
-    return body ? forecastOf(body, now, language) : null;
+    return body ? forecastOf(body, now, language, layout) : null;
   } catch {
     return null;
   }
@@ -144,8 +188,8 @@ function read(forecast, now, language) {
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, place, inset = {}, forecast, sensors = [], language } = shown;
-  const coming = read(forecast, Date.now(), language);
+  const { corner, place, inset = {}, forecast, sensors = [], language, layout } = shown;
+  const coming = read(forecast, Date.now(), language, layout);
   card.hidden = (!coming && !sensors.length) || corner === 'off';
   if (card.hidden) return;
   const [vertical, horizontal] = corner.split('-');
@@ -154,14 +198,13 @@ function draw() {
   for (const side of [vertical, horizontal]) {
     card.style[side] = `calc(2.5vh + ${(inset[side] ?? 0) / devicePixelRatio}px)`;
   }
-  card.replaceChildren(element('div', 'place', place),
-    ...(coming ? buildForecast(coming, language) : []),
-    ...buildSensors(sensorsOf(sensors, Date.now(), language), language),
-    element('div', 'source', (coming && SOURCES[forecast.provider]) || ''));
+  card.replaceChildren(
+    ...(coming ? buildForecast(coming, place, SOURCES[forecast.provider] ?? '', language) : place ? [element('div', 'place', place)] : []),
+    ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language), language)] : []));
 }
 
 /** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},
- * forecast: {provider, body}, sensors, language}. */
+ * forecast: {provider, body}, sensors, language, layout}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);
