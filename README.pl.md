@@ -1,0 +1,70 @@
+# AlmScape
+
+[English](README.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · **Polski**
+
+Żywa tapeta dla Windows: Alpy, Tatry Wysokie i Średniogórze Czeskie za ikonami pulpitu, z porą dnia, pogodą i porą roku z danej chwili.
+
+![Zugspitze nad jeziorem Eibsee w letnie popołudnie](docs/images/hero.jpg)
+
+## Instalacja
+
+1. Otwórz [Releases](https://github.com/mareskav/AlmScape/releases/latest) i pobierz `AlmScape-Setup-<wersja>-x64.exe` (większość komputerów) albo `...-arm64.exe` (Snapdragon).
+2. Uruchom plik. Instaluje się tylko dla twojego konta, nie wymaga uprawnień administratora ani .NET.
+3. AlmScape pojawi się w zasobniku systemowym.
+
+Pliki nie są podpisane, więc Windows SmartScreen może ostrzec przy pierwszym uruchomieniu (**Więcej informacji → Uruchom mimo to**).
+
+Potrzebny jest Windows 11 (z WebView2), x64 lub ARM64. Nie ma wersji dla Linuksa ani macOS.
+
+## Poradniki
+
+Wszystko znajdziesz w oknie **Ustawienia…** w menu ikony. Zmiany działają od razu.
+
+### Wybór tła
+
+Na karcie **Tło** wybierz kraj, a potem obraz. Przy kilku monitorach najpierw wybierz monitor; każdy może mieć inne tło. To samo w menu ikony: **Tło → kraj → miejsce**.
+
+### Ustawienie położenia
+
+Od położenia zależą Słońce, Księżyc, gwiazdy i pogoda. Na karcie **Położenie** wyszukaj miejscowość, użyj **Użyj mojego położenia** albo wpisz współrzędne. Na laptopie w podróży włącz **Stale śledź położenie tego komputera**.
+
+### Pora dnia, pora roku i pogoda
+
+Na karcie **Czas i pogoda** zostaw wszystko automatycznie albo wybierz samodzielnie. Tam też ustawisz **Źródło pogody**.
+
+- **Słońce i Księżyc na każdym tle** pokazuje je także tam, gdzie na prawdziwym niebie nie byłoby ich widać.
+- **Zamarzanie jezior według temperatury w ich okolicy**: wyłączone — liczy się temperatura u ciebie, włączone — przy jeziorze na obrazie. Bez pogody na żywo lub przy wybranej porze roku decyduje pora roku.
+- **Mgła i chmury według pogody w miejscu tła** bierze mgłę i chmury z miejsca na obrazie zamiast z twojego.
+
+### Karta z prognozą
+
+Na karcie **Karta z prognozą** wybierz róg ekranu, godziny lub dni naprzód, rozmiar i przezroczystość.
+
+**Czujniki TMEP** (tmep.cz): włącz odczyty i dodaj adres eksportu JSON (dla ciśnienia i CO₂ z `&extended=1` na końcu). Adresy zostają na twoim komputerze.
+
+### Wydajność i bateria
+
+Na karcie **Jakość i efekty** obniż jakość, wyłącz efekty albo wybierz niską jakość na baterii. Obraz zatrzymuje się, gdy okna zasłaniają pulpit, komputer jest zablokowany lub ekran wyłączony. Efekt **Mgiełka** wyłącza też przesuwające się strzępy chmur.
+
+### Autostart, aktualizacja, odinstalowanie
+
+Na karcie **Program** włączysz uruchamianie z systemem, sprawdzanie aktualizacji i wybierzesz język. Aby zaktualizować, zamknij AlmScape i uruchom nowszy instalator. Odinstalujesz w **Zainstalowane aplikacje** w Ustawieniach Windows; ustawienia i dziennik zostają w `%LOCALAPPDATA%\AlmScape`.
+
+### Gdy coś nie działa
+
+- **Nie widać tapety:** zajrzyj do dziennika (**Program → Dziennik**) i sprawdź, czy jest zainstalowany WebView2 Runtime.
+- **Pogoda bez danych:** sprawdź połączenie i źródło; aplikacja spróbuje ponownie.
+- **Zniknęła po aktualizacji Windows:** AlmScape korzysta z nieudokumentowanego zachowania Eksploratora; spróbuj nowszej wersji.
+
+## Prywatność i licencja
+
+Do pogody wysyłane jest tylko położenie zaokrąglone do 0,1° (około 10 km). Wyszukiwanie miejsca wysyła wpisaną nazwę, aplikacja sprawdza nazwę twojego położenia i raz dziennie pyta GitHub o nową wersję. Bez konta i telemetrii. Kod jest na licencji MIT.
+
+## Dla zaawansowanych i programistów
+
+Szczegółowo (po angielsku):
+
+- [Wszystkie opcje pliku ustawień](README.md#settings-file)
+- [Co i dokąd jest wysyłane](README.md#requests)
+- [Budowanie ze źródeł](docs/BUILDING.md)
+- [Licencje danych i modeli](THIRD-PARTY-NOTICES.md)
