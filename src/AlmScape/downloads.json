@@ -87,6 +87,28 @@
       "sha256": "ff5c89ca6ea85db23a980c250c93809dbebacdf52bc5f074f2a5159513bb089c"
     }
   ],
+  "kinderdijk": [
+    {
+      "file": "kinderdijk-data.webp",
+      "size": 438398,
+      "sha256": "660e15e4f4a6a58d001c00c91adf695e4e021fd38c0d2391e4fa0e77982687b5"
+    },
+    {
+      "file": "kinderdijk-normal.webp",
+      "size": 221176,
+      "sha256": "9e3bf319628eee64c3295ae6c6cf97a36851a398b3ec1f929428bdbf55e6b202"
+    },
+    {
+      "file": "kinderdijk-relief.webp",
+      "size": 185322,
+      "sha256": "66d7a28eb4c6f4743741a07627ba3507c98f8c0989ceaa212ec2e9e9821ebcec"
+    },
+    {
+      "file": "kinderdijk-shadow.webp",
+      "size": 292310,
+      "sha256": "743bbcf7ea4a4e4eb6d884f7d160b881cfb6ab2b0b0de1f09e465a8513037851"
+    }
+  ],
   "matterhorn": [
     {
       "file": "matterhorn-data.webp",

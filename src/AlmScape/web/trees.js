@@ -143,6 +143,14 @@ const STANDS = {
     ],
     ground: () => 0,
   },
+  // Low ground: nothing that would hide a mill, a tree only at the left edge.
+  kinderdijk: {
+    sheets: VALLEY,
+    stand: [
+      left('broadleaf', 0.50, 0.015, -0.05),
+    ],
+    ground: () => 0,
+  },
   bled: {
     sheets: VALLEY,
     stand: [

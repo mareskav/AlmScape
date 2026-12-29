@@ -5,11 +5,11 @@ import { deerAt, packDeer } from './deer.js';
 import { due } from './pace.js';
 import { seasonAt } from './seasons.js';
 import {
-  ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
+  ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, sailFragment, sailVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
-import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags } from './weather.js';
+import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -66,6 +66,7 @@ let pictures;
 let textures = [];
 let woods;                // the program that draws the trees
 let herd;                 // and the deer
+let wheels;               // and the sails of windmills
 const sheets = new Map(); // their sprites by sheet: {layout, textures}, null until they are there
 let standing = null;      // the trees on the screen, see treesOf
 let leaving = null;       // those they take the place of, since a moment
@@ -78,6 +79,8 @@ let last = 0;
 let sky = null;
 let skyAt = 0;
 let drawnAt = 0;
+let spin = 0;             // of the sails of windmills, in radians a second,
+let turned = 0;           // and how far they have come
 
 function compile(type, source) {
   const shader = gl.createShader(type);
@@ -117,7 +120,7 @@ function use({ program, uniforms }, values) {
 function setUp() {
   scenery = build(vertex, fragment);
   lakes = build(lakeVertex, lakeFragment);
-  starlight = woods = herd = null;
+  starlight = woods = herd = wheels = null;
   textures = [];
   sheets.clear();
   standing = leaving = null;
@@ -325,6 +328,9 @@ function draw(now) {
   breeze.forEach((speed, i) => { gusts[i] += (since * speed) / (weather.wind + 0.01); });
   drift += since * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
   fallen = (fallen + since * Math.hypot(0.08 * wind, 0.85)) % 3600; // the speed of the flakes in snowfall()
+  // Heavy sails take a while to follow the wind.
+  spin += (sailSpeed(weather) - spin) * (1 - Math.exp(-since / 4));
+  turned += since * spin;
   drawnAt = now;
   const above = skyWeather();
   const values = {
@@ -360,6 +366,7 @@ function draw(now) {
     uSnow: weather.snow,
     uStorm: weather.storm,
     uFields: camera.fields ? 1 : 0,
+    uReeds: camera.reeds ?? 0,
     uWind: wind,
     uSquall: weather.gust - weather.wind,
     uBreeze: breeze,
@@ -394,9 +401,24 @@ function draw(now) {
     gl.drawArraysInstanced(gl.POINTS, 0, catalogue.byteLength / STAR_BYTES, effects.reflections ? 2 : 1);
     gl.bindVertexArray(null);
   }
+  drawSails(values);
   drawTrees(values, now);
   drawDeer(values, now);
   gl.disable(gl.BLEND);
+}
+
+/** The sails of the view's windmills, and then their mirror images in the water. */
+function drawSails(values) {
+  const mills = camera.sails?.length;
+  if (!mills) return;
+  wheels ??= build(sailVertex, sailFragment);
+  use(wheels, { ...values, uMills: mills });
+  // No two turn quite alike.
+  gl.uniform4fv(wheels.uniforms['uHubs[0]'], camera.sails.flatMap(([x, y, z], i) =>
+    [x, y, z, (turned * (0.9 + 0.2 * ((i * 0.618) % 1)) + i * 2.4) % (2 * Math.PI)]));
+  gl.uniform2fv(wheels.uniforms['uArms[0]'], camera.sails.flatMap(sail => sail.slice(3)));
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, camera.water && effects.reflections ? 2 * mills : mills);
 }
 
 /** The trees stand in front of everything but the nearest snowflakes, which their shader draws itself. */

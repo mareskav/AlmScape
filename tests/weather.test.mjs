@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags } from '../src/AlmScape/web/weather.js';
+import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed } from '../src/AlmScape/web/weather.js';
 
 test('a thunderstorm brings rain, lightning and a closed sky', () => {
   const storm = fromOpenMeteo({ weather_code: 95, cloud_cover: 40, wind_speed_10m: 30, wind_direction_10m: 180 });
@@ -68,4 +68,12 @@ test('torn clouds come with cloud, rain and mornings, and vanish in thick fog', 
   assert.ok(rags(PRESETS.clear, noon) < rags(PRESETS.cloudy, noon));
   assert.ok(rags(PRESETS.cloudy, noon) < rags(PRESETS.rain, noon));
   assert.ok(rags(PRESETS.fog, noon) < rags(PRESETS.overcast, noon));
+});
+
+test('the sails of windmills stand in a calm, turn faster in more wind and never race', () => {
+  assert.equal(sailSpeed({ wind: 0 }), 0);
+  assert.equal(sailSpeed({ wind: 4 }), 0);
+  assert.ok(sailSpeed({ wind: 12 }) > 0);
+  assert.ok(sailSpeed({ wind: 40 }) > 1.5 * sailSpeed({ wind: 15 }));
+  assert.equal(sailSpeed({ wind: 130 }), sailSpeed({ wind: 60 }));
 });

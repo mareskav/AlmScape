@@ -47,11 +47,12 @@ SCENES = {
     "spis": ("Spiš Castle", 48.99708, 20.77475, 310.0, 76.0),
     "bled": ("Lake Bled from Mala Osojnica", 46.3592, 14.0822, 57.0, 85.0),
     "fuji": ("Mount Fuji from the Chureito Pagoda", 35.50190, 138.80138, 196.0, 10.0),
+    "kinderdijk": ("Kinderdijk windmills", 51.8790, 4.6480, 318.0, 4.0),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66), "fuji": (46.0, 0.42)}
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66), "fuji": (46.0, 0.42), "kinderdijk": (50.0, 0.36)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
@@ -60,14 +61,16 @@ LINES = (1880.0, 2050.0)
 LOWER = {"strbskepleso": (1760.0, 1780.0), "fuji": (2350.0, 2650.0)}
 # Farmed country low down: fields and hedges instead of pastures, and hardly a conifer.
 LOWLANDS = {"milesovka", "spis"}
+# Flat land made by rules in polder() instead of from elevation data, with straight canals.
+POLDERS = {"kinderdijk"}
 # How much of the red, green and blue light the deep water of the lakes sends back. The Oeschinensee is
 # turquoise from glacier meal.
 # The state each view is in, offered for choosing by it.
 COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria", "jungfrau": "Switzerland",
              "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia",
-             "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia", "fuji": "Japan"}
+             "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia", "fuji": "Japan", "kinderdijk": "Netherlands"}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
-         "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092)}
+         "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092), "kinderdijk": (0.030, 0.052, 0.040)}
 CLEARED = []         # the strips of shaped ground of the view being built
 ISLE = None          # where the island of the view is
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
@@ -106,14 +109,16 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global LOWLAND, TREELINE, ROCKLINE, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
+    global POLDER, STEP, LOWLAND, TREELINE, ROCKLINE, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
     FOV, HORIZON = LENSES.get(name, LENS)
     ROCK_FROM = ROCKIER.get(name, ROCKY)
     TREELINE, ROCKLINE = LOWER.get(name, LINES)
-    LOWLAND = name in LOWLANDS
+    LOWLAND, POLDER = name in LOWLANDS, name in POLDERS
+    # Banks need a finer grid than mountains, and flat land ends at the first line of trees.
+    STEP = 2.0 if POLDER else 8.0
     M_PER_LON = M_PER_LAT * math.cos(math.radians(CAMERA_LAT))
-    edge = FARTHER.get(name, REACH) / math.cos(math.radians(FOV / 2))
+    edge = (3500.0 if POLDER else FARTHER.get(name, REACH)) / math.cos(math.radians(FOV / 2))
     points = [(0.0, 0.0)] + [(edge * math.sin(a), edge * math.cos(a))
                              for a in (math.radians(HEADING + d) for d in (-FOV / 2 - 4, 0, FOV / 2 + 4))]
     xs, ys = zip(*points)
@@ -152,6 +157,25 @@ def height_grid():
     z = resample(z, (lon - lons[0]) * per_lon - 0.5, 1)
     x, y = np.meshgrid(xs, ys)
     return x, y, z
+
+
+def polder(x, y):
+    """Flat pastures with canals: heights, metres into the water (less than 0 on land), its depth and the share of trees."""
+    ahead, aside = buildings.along_canal(x, y)
+    ragged = 1.4 * (fractal(x, y, 14, 3, 61) - 0.5) + 2.0 * (fractal(x, y, 60, 2, 62) - 0.5)
+    # The canal, and ditches along and between the pastures on both sides.
+    wide = np.minimum(aside - buildings.CANAL[0], buildings.CANAL[1] - aside) + ragged
+    ditch = np.maximum.reduce([3.0 - np.abs(aside + 38), 2.0 - np.abs(aside - 92),
+                               np.where((aside < -38) | (aside > 92), 1.5 - np.abs((ahead + 60) % 170 - 85), -99.0)]) + 0.3 * ragged
+    inside = np.maximum(wide, ditch)
+    z = 1.0 * smooth(0.0, -4.0, inside) + 0.5 * (fractal(x, y, 25, 3, 63) - 0.5) * smooth(-2.0, -8.0, inside)
+    # The dike with the road, behind the mills.
+    z = z + 2.6 * smooth(9.0, 2.0, np.abs(aside - 116))
+    off = np.hypot(x, y)
+    z = z + (1.0 - z) * smooth(12.0, 4.0, off)
+    trees = smooth(0.56, 0.62, fractal(x, y, 150, 4, 64) + 0.10 * smooth(700, 1700, off)) * smooth(480, 700, off)
+    trees = np.maximum(trees * (np.abs(aside - 16) > 75), smooth(2500, 2700, off))
+    return z, inside, 0.6 * smooth(0.0, 9.0, wide), trees
 
 
 def blur(v, metres):
@@ -562,6 +586,8 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
     luck = rng.random(px.shape)
     leaves = smooth(1350, 850, pz) * (0.06 + 0.75 * smooth(0.48, 0.66, stand))
     larches = smooth(1150, 1600, pz) * (0.08 + 0.6 * smooth(0.5, 0.68, stand))
+    if POLDER:
+        leaves, tall = 1.0, 0.7 * tall
     if LOWLAND:
         leaves = 0.75 + 0.25 * smooth(0.4, 0.6, stand)
     kind = np.select([luck < leaves, luck < leaves + larches, rng.random(px.shape) < 0.25], [3, 2, 1], 0)
@@ -577,6 +603,52 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
             scatter(f"{name}{i}", mesh, np.column_stack([px, py, pz - 0.6])[own], height, wide,
                     rng.random(own.sum()) * 0.6 + age[own] * 0.4)
         print(f"{name}: {(kind == number).sum()}")
+
+
+def reeds(name, blades, spread, wide):
+    """A clump of reed or tall grass, one unit high: narrow blades that bend outwards."""
+    vertices, faces = [], []
+    for _ in range(blades):
+        around, lean, tall = random.uniform(0, 2 * math.pi), random.uniform(0.02, 0.35), random.uniform(0.55, 1.0)
+        foot = [random.gauss(0, spread) for _ in range(2)]
+        turn = random.uniform(0, 2 * math.pi)
+        start = len(vertices)
+        for h in (0.0, 0.4, 0.75, 1.0):
+            across = wide * (1 - h) ** 0.6
+            for side in (-1, 1):
+                vertices.append((foot[0] + lean * h * h * math.cos(around) + side * across * math.cos(turn),
+                                 foot[1] + lean * h * h * math.sin(around) + side * across * math.sin(turn), h * tall))
+        faces += [(start + 2 * i, start + 2 * i + 1, start + 2 * i + 3, start + 2 * i + 2) for i in range(3)]
+    return new_mesh(name, vertices, faces, smooth_faces=False)
+
+
+def banks(x, y, z, inside, leafy):
+    """Reed along the water and tall grass on the ground close by."""
+    heading = math.radians(HEADING)
+    half = math.tan(math.radians(FOV / 2)) * 1.1
+    for name, blades, spread, wide in (("reed", 34, 0.16, 0.010), ("grass", 46, 0.30, 0.012)):
+        for near, far, spacing in ((8, 60, 0.42), (60, 160, 0.7), (160, 450, 1.3), (450, 1300, 2.6)):
+            if name == "grass" and near > 100:
+                break
+            u, v = np.meshgrid(np.arange(-far * half - 10, far * half + 10, spacing), np.arange(near, far, spacing))
+            u, v = (w[np.abs(u) < v * half + 5] for w in (u, v))
+            u, v = u + rng.uniform(-0.5, 0.5, u.shape) * spacing, v + rng.uniform(-0.5, 0.5, u.shape) * spacing
+            px, py = u * math.cos(heading) + v * math.sin(heading), v * math.cos(heading) - u * math.sin(heading)
+            row, col = (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP
+            wet, patch = bilinear(inside, row, col), value_noise(px, py, 11, 71)
+            if name == "reed":
+                share = smooth(-3.0, -1.0, wet) * smooth(1.3, 0.3, wet) * smooth(0.25, 0.6, patch)
+                tall = (1.0 + 1.1 * patch) * (1 + spacing / 8)
+            else:
+                share, tall = smooth(-0.2, -1.5, wet) * (0.35 + 0.65 * patch), 0.22 + 0.40 * patch * value_noise(px, py, 3, 72)
+            keep = rng.random(u.shape) < share
+            if not keep.any():
+                continue
+            mesh = reeds(f"{name}{near}", blades, spread, wide * (1 + near / 90))
+            mesh.materials.append(leafy)
+            tall = tall[keep] * rng.uniform(0.7, 1.2, keep.sum())
+            scatter(f"{name}{near}", mesh, np.column_stack([px, py, bilinear(z, row, col) - 0.05])[keep], tall,
+                    np.maximum(tall, spacing), rng.random(keep.sum()) * 0.7 + 0.3 * patch[keep])
 
 
 class Material:
@@ -659,6 +731,9 @@ def materials(kind, classes, lie):
         position = m.geometry.outputs["Position"]
         if not is_tree:
             rock, wood, water = list(m.ground(classes))[:3]
+            if POLDER:
+                # Holds the metres to the bank, so that it stays sharp between the points of the grid.
+                water = m.math("MINIMUM", m.math("MAXIMUM", m.math("MULTIPLY", water, 8), 0), 1)
         if kind == "normal":
             normal = m.geometry.outputs["Normal"]
             if not is_tree:
@@ -727,11 +802,11 @@ def materials(kind, classes, lie):
     return ground.material, conifers.material, leafy.material
 
 
-BUILT = ("dark", "gold", "light", "red", "window")
+BUILT = ("dark", "gold", "light", "red", "window", "brick", "thatch")
 
 
 def built_material(kind, role):
-    """What the pass writes for a part of a building. Material: 0.8 dark, 0.9 gold, 1 light; tone 1 marks a window, next to none red."""
+    """What the pass writes for a part of a building. Material: 0.8 dark, 0.9 gold, 1 light; tone 1 marks a window, a half thatch, next to none red."""
     m = Material(f"{role}-{kind}")
     if kind == "normal":
         m.emit(m.vector("ADD", m.vector("MULTIPLY", m.geometry.outputs["True Normal"], (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
@@ -743,7 +818,7 @@ def built_material(kind, role):
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         near.inputs["Distance"].default_value = 8
-        m.emit(near.outputs["AO"], {"window": 1.0, "red": 0.05}.get(role, 0.3), 0.0)
+        m.emit(near.outputs["AO"], {"window": 1.0, "red": 0.05, "brick": 0.165, "thatch": 0.5}.get(role, 0.3), 0.0)
     else:
         surface = None
         for channel, sun in enumerate(SUNS):
@@ -769,7 +844,7 @@ def sites(name, x, y, z, water):
         along = np.arange(20.0, 1500.0, 4.0)
         wet = bilinear(water, (ahead[1] * along - Y_RANGE[0]) / STEP, (ahead[0] * along - X_RANGE[0]) / STEP) > 0.5
         # Behind the far shore, if the line crosses a lake.
-        start = float(along[wet][-1]) if wet.any() and away < 200 else 0.0
+        start = float(along[wet][-1]) if wet.any() and away < 200 and not POLDER else 0.0
         east, north = ahead * (start + away)
         foot = float(bilinear(z, (north - Y_RANGE[0]) / STEP, (east - X_RANGE[0]) / STEP))
         found.append(((float(east), float(north), level[0] + 1.0 if level else foot), math.radians(yaw - bearing), parts))
@@ -807,6 +882,21 @@ def raise_buildings(found, materials_of):
         bpy.context.collection.objects.link(bpy.data.objects.new(f"built-{role}", mesh))
         meshes[role] = mesh
     return meshes
+
+
+def wheels(found, eye):
+    """What turns on the buildings and is drawn live: the hub in metres to the right, ahead and up from the camera,
+    and from it to the tip of an arm that lies level, to the right and ahead."""
+    c, s = math.cos(math.radians(HEADING)), math.sin(math.radians(HEADING))
+    out = []
+    for (east, north, foot), turn, parts in found:
+        for role, points, _ in parts:
+            if role == "sails":
+                hub, tip = ((east + px * math.cos(turn) - py * math.sin(turn), north + px * math.sin(turn) + py * math.cos(turn), foot + pz - 1.0)
+                            for px, py, pz in points)
+                dx, dy = tip[0] - hub[0], tip[1] - hub[1]
+                out.append([round(v, 2) for v in (hub[0] * c - hub[1] * s, hub[0] * s + hub[1] * c, hub[2] - eye.z, dx * c - dy * s, dx * s + dy * c)])
+    return sorted(out, key=lambda hub: -hub[1])      # the nearest is drawn last
 
 
 def toward(sun):
@@ -901,10 +991,15 @@ def build(name):
     place(name)
     random.seed(7)
     OUT.mkdir(parents=True, exist_ok=True)
-    x, y, z = height_grid()
-    water = lakes(x, y, z)
-    broad = blur(z, 25)
-    z = erode(x, y, z, water)
+    if POLDER:
+        x, y = np.meshgrid(*(np.arange(low, high + STEP, STEP) for low, high in (X_RANGE, Y_RANGE)))
+        z, inside, shelf, trees = polder(x, y)
+        broad, water = z, smooth(-0.1, 0.1, inside)
+    else:
+        x, y, z = height_grid()
+        water = lakes(x, y, z)
+        broad = blur(z, 25)
+        z = erode(x, y, z, water)
     global CLEARED, ISLE
     ISLE = None
     if name in buildings.ISLANDS:
@@ -928,9 +1023,11 @@ def build(name):
         forest_share, rock = forest_share * outside, np.maximum(rock, paved * (1 - outside) * smooth(0.3, 0.6, fractal(x, y, 60, 4, 58)))
     if ISLE is not None:
         forest_share, rock = np.where(ISLE, 1.0, forest_share), np.where(ISLE, 0.0, rock)
-    classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
+    if POLDER:
+        forest_share, rock = trees, np.zeros_like(rock)
+    classes = make_image("classes", np.stack([rock, forest_share, inside if POLDER else water], axis=-1))
     # A lowland has no lake, so the place of its depth takes the tone of the fields.
-    deep = fields(x, y)[0] if LOWLAND else depth_of(x, y, water)
+    deep = fields(x, y)[0] if LOWLAND else shelf if POLDER else depth_of(x, y, water)
     if CLEARED:
         # Grazed grass lies round a castle hill, not crops.
         round_about = smooth(420, 300, near)
@@ -948,6 +1045,8 @@ def build(name):
     built_materials = {kind: {role: built_material(kind, role) for role in BUILT} for kind in passes}
     built = raise_buildings(found, built_materials)
     forest(x, y, z, forest_share, water, camera, conifers, leafy)
+    if POLDER:
+        banks(x, y, z, inside, leafy)
     tree_meshes = {number: [mesh for mesh in bpy.data.meshes if material in list(mesh.materials)]
                    for number, material in ((1, conifers), (2, leafy))}
 
@@ -970,19 +1069,21 @@ def build(name):
         bpy.ops.render.render(write_still=True)
     if PREVIEW:
         preview(name, paths)
-    else:
-        (OUT / f"{name}.json").write_text(json.dumps({
-            "name": SCENES[name][0], "country": COUNTRIES[name],
-            "latitude": CAMERA_LAT, "longitude": CAMERA_LON, "heading": HEADING, "fov": FOV,
-            "horizon": HORIZON, "height": round(camera.location.z),
-            # Where the terrain of a long view ends, over a plain some 200 m up, in pictures 1.6 times as wide as high.
-            **({"cloudBase": round(HORIZON - 1.6 * (camera.location.z - 200) / FARTHER[name] / (2 * math.tan(math.radians(FOV / 2))), 3)}
-               if name in FARTHER else {}),
-            **({"fields": True} if name in LOWLANDS else {}),
-            **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
-            **buildings.LIGHTS.get(name, {}),
-            **({"snowRise": buildings.SNOW_RISE[name]} if name in buildings.SNOW_RISE else {}),
-        }, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (OUT / f"{name}.json").write_text(json.dumps({
+        "name": SCENES[name][0], "country": COUNTRIES[name],
+        "latitude": CAMERA_LAT, "longitude": CAMERA_LON, "heading": HEADING, "fov": FOV,
+        "horizon": HORIZON, "height": round(camera.location.z),
+        # Where the terrain of a long view ends, over a plain some 200 m up, in pictures 1.6 times as wide as high.
+        **({"cloudBase": round(HORIZON - 1.6 * (camera.location.z - 200) / FARTHER[name] / (2 * math.tan(math.radians(FOV / 2))), 3)}
+           if name in FARTHER else {}),
+        **({"fields": True} if name in LOWLANDS else {}),
+        # Up to this many metres above the water the leaves are reed and tall grass.
+        **({"reeds": 3.5} if name in POLDERS else {}),
+        **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
+        **buildings.LIGHTS.get(name, {}),
+        **({"sails": turning} if (turning := wheels(found, camera.location)) else {}),
+        **({"snowRise": buildings.SNOW_RISE[name]} if name in buildings.SNOW_RISE else {}),
+    }, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def main():
