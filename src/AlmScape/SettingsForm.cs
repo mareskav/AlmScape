@@ -160,6 +160,7 @@ internal sealed partial class SettingsForm : Form
             mist = _settings.Mist,
             lightning = _settings.Lightning,
             birds = _settings.Birds,
+            deer = _settings.Deer,
             movingTrees = _settings.MovingTrees,
             place = _settings.Place is { } place ? T(place) : null,
             coordinates = _settings.Coordinates,
@@ -312,6 +313,8 @@ internal sealed partial class SettingsForm : Form
                 return Switch(value, on => _settings.Lightning = on);
             case "birds":
                 return Switch(value, on => _settings.Birds = on);
+            case "deer":
+                return Switch(value, on => _settings.Deer = on);
             case "movingTrees":
                 return Switch(value, on => _settings.MovingTrees = on);
             case "paused":

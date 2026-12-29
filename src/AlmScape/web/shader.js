@@ -1,3 +1,5 @@
+import { MOST_PARTS } from './deer.js';
+
 export const vertex = `#version 300 es
 void main() {
   // One triangle that covers the screen.
@@ -540,9 +542,14 @@ float glints(vec2 source, float altitude, vec3 r, vec2 scale, float tilt, float 
   float spread = 0.02 + 1.6 * tilt;
   float share = exp(-dot(needed, needed) / (2.0 * spread * spread));
   if (share <= 0.002) return 0.0;
-  vec2 cell = floor(gl_FragCoord.xy / max(uSize.y / 1200.0, 1.0) / vec2(2.0, 1.0));
+  vec2 grid = gl_FragCoord.xy / max(uSize.y / 1200.0, 1.0) / vec2(5.0, 2.0);
+  // The rows are shifted against each other, so that the flashes do not line up.
+  grid.x += hash(vec2(floor(grid.y), 7.0));
+  vec2 cell = floor(grid);
   float twinkle = pow(0.5 + 0.5 * sin(uTime * 2.2 + hash(cell) * 60.0), 12.0);
-  return share * (0.25 + 2.2 * twinkle * step(0.55, hash(cell + 19.0)) + 1.5 * max(waves, 0.0));
+  // A short soft streak, as on the crest of a ripple: whole lit cells would show as little bricks.
+  float streak = smoothstep(1.0, 0.1, length((fract(grid) - 0.5) * vec2(2.2, 1.8)));
+  return share * (0.25 + 3.0 * streak * twinkle * step(0.4, hash(cell + 19.0)) + 1.5 * max(waves, 0.0));
 }
 
 vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
@@ -919,4 +926,98 @@ void main() {
   lit = mix(lit, vec3(dot(lit, vec3(0.25, 0.65, 0.10))) * vec3(0.97, 1.0, 1.06), 0.45 * bounced) * (1.0 - 0.12 * bounced);
   lit = mix(lit, horizonColor(day, dusk), 0.28 * uFog);
   color = vec4(finish(precipitation(lit, 2, 3, day), 1.0, day), 1.0) * seen.a * uShown;
+}`;
+
+// Red deer in the foreground, see deer.js: capsules melted into one body, rounded and lit like the trees.
+export const DEER_BOX = [-1.05, -0.06, 2.95, 2.55];   // left, bottom, width, height around one, in shoulder heights
+export const deerVertex = `${common}
+uniform vec4 uBox;     // the same on the screen, 0..1; the width is negative when it looks to the left
+out vec2 at;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID / 2);
+  at = vec2(${DEER_BOX[0].toFixed(3)}, ${DEER_BOX[1].toFixed(3)}) + corner * vec2(${DEER_BOX[2].toFixed(3)}, ${DEER_BOX[3].toFixed(3)});
+  gl_Position = vec4((uBox.xy + corner * uBox.zw) * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const deerFragment = `${common}${lighting}
+uniform vec4 uEnds[${MOST_PARTS}];    // of the capsules
+uniform vec4 uLooks[${MOST_PARTS}];   // radius at each end, material, on the far side
+uniform float uParts;
+uniform vec2 uMuzzle;
+uniform vec2 uEye;
+uniform vec2 uRump;
+uniform float uPixel;      // of a screen pixel in shoulder heights
+uniform float uFacing;     // 1 to the right, -1 to the left
+in vec2 at;
+out vec4 color;
+
+float melted(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
+}
+
+void main() {
+  vec2 p = at;
+  // Distance to the near side and the far side, and what the nearest part is made of.
+  vec2 body = vec2(1e3);
+  vec2 nearest = vec2(1e3);
+  vec2 made = vec2(0.0);
+  vec2 thick = vec2(0.1);
+  for (int i = 0; i < int(uParts); i++) {
+    vec4 e = uEnds[i], look = uLooks[i];
+    vec2 ab = e.zw - e.xy;
+    float t = clamp(dot(p - e.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    float radius = mix(look.x, look.y, t);
+    float d = length(p - e.xy - ab * t) - radius;
+    int side = look.w > 0.5 ? 1 : 0;
+    body[side] = melted(body[side], d, look.z > 0.5 ? 0.005 : 0.055);
+    if (d < nearest[side]) { nearest[side] = d; made[side] = look.z; thick[side] = radius; }
+  }
+  // Slopes of both sides, before anything is left out: a slope taken across the two, or next to nothing, is wrong.
+  vec4 slopes = vec4(dFdx(body.x) * uFacing, dFdy(body.x), dFdx(body.y) * uFacing, dFdy(body.y));
+  float edge = uPixel * 0.8;
+  vec2 cover = smoothstep(vec2(edge), vec2(-edge), body);
+  // Grass stands in front of the hooves.
+  float grass = 0.035 + 0.09 * noise(vec2(p.x * 23.0, 3.0)) * noise(vec2(p.x * 61.0, 7.0));
+  float clear = smoothstep(grass - uPixel, grass + uPixel, p.y);
+  float shade = 0.35 * exp(-pow(p.x / 0.68, 2.0) - pow((p.y - 0.03) / 0.05, 2.0));
+  float opaque = max(cover.x, cover.y) * clear;
+  if (max(opaque, shade) < 0.004) discard;
+
+  int side = cover.x > 0.5 || cover.y < cover.x ? 0 : 1;
+  float d = body[side];
+  // The normal leans outwards towards the edge of what is drawn, as on something round.
+  vec2 slope = side == 0 ? slopes.xy : slopes.zw;
+  slope = length(slope) > 1e-6 ? normalize(slope) : vec2(0.0, 1.0);
+  // Tines are too thin for that: their slopes from pixel to pixel would dot them.
+  float out_ = made[side] > 1.5 ? 0.35 : 1.0 - clamp(-d / max(thick[side], 0.03), 0.0, 1.0);
+  vec3 ahead = direction(0.0, uHeading);
+  vec3 normal = normalize(vec3(ahead.y, -ahead.x, 0.0) * slope.x * out_ - ahead * sqrt(max(1.0 - out_ * out_, 0.0)) + vec3(0.0, 0.0, slope.y * out_));
+
+  // Red brown in summer, grey brown in winter; dark mane and legs, a pale rump.
+  vec3 coat = mix(vec3(0.29, 0.18, 0.105), vec3(0.22, 0.165, 0.125), max(uSeason.z, uSeason.y * 0.7));
+  float fur = noise(p * vec2(34.0, 60.0)) * 0.6 + noise(p * 130.0) * 0.4;
+  coat *= 0.82 + 0.36 * fur;
+  coat = mix(coat, coat * 0.6, smoothstep(0.36, 0.55, p.x) * smoothstep(0.62, 0.78, p.y));
+  coat = mix(coat, vec3(0.45, 0.36, 0.24), 0.55 * smoothstep(0.66, 0.50, p.y) * smoothstep(0.34, 0.52, p.y));
+  coat = mix(coat, coat * 0.55, smoothstep(0.50, 0.25, p.y) * step(p.x, 0.66));
+  coat = mix(coat, vec3(0.54, 0.45, 0.31), smoothstep(0.21, 0.12, length((p - uRump) * vec2(1.25, 0.85))));
+  coat = mix(coat, vec3(0.62, 0.55, 0.44), smoothstep(0.09, 0.055, length(p - uMuzzle)));
+  coat = mix(coat, vec3(0.045, 0.035, 0.03), smoothstep(0.055, 0.03, length(p - uMuzzle)));
+  coat = mix(coat, vec3(0.02, 0.015, 0.012), smoothstep(0.022 + uPixel, 0.022 - uPixel, length(p - uEye)));
+  if (made[side] > 1.5) coat = mix(vec3(0.27, 0.18, 0.10), vec3(0.62, 0.52, 0.36), smoothstep(0.016, 0.007, thick[side])) * (0.85 + 0.3 * fur);
+  else if (made[side] > 0.5) coat = vec3(0.07, 0.055, 0.045);
+  if (side == 1) coat *= 0.6;
+
+  float day = smoothstep(-8.0, 8.0, uSunAlt);
+  float dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
+  vec3 albedo = coat * (1.0 - 0.2 * uRain);
+  vec3 lit = albedo * illumination(normal, sunFacing(normal, 0.0), 0.85 + 0.15 * smoothstep(0.2, 0.8, p.y), 0.0, day, dusk);
+  // With the Sun behind them their outline lights up.
+  float behind = max(dot(ahead, direction(max(uSunAlt, 2.0), uSunAz)), 0.0);
+  lit += albedo * sunColor() * behind * behind * out_ * out_ * 0.9 * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - overcast());
+  lit = mix(lit, horizonColor(day, dusk), 0.28 * uFog);
+  vec3 seen = finish(precipitation(lit, 2, 3, day), 1.0, day);
+  float alpha = opaque + (1.0 - opaque) * shade;
+  color = vec4(seen * opaque, alpha);
 }`;

@@ -32,6 +32,7 @@ internal static class Quality
             mist = settings.Mist,
             lightning = settings.Lightning,
             birds = settings.Birds,
+            deer = settings.Deer,
             everyView = settings.SunAndMoonOnEveryView,
             sway = settings.MovingTrees,
         });

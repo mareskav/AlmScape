@@ -41,6 +41,7 @@ internal sealed partial class Settings
     public bool Mist { get; set; } = true;
     public bool Lightning { get; set; } = true;
     public bool Birds { get; set; } = true;
+    public bool Deer { get; set; } = true;
     public bool MovingTrees { get; set; } = true;
     public bool SunAndMoonOnEveryView { get; set; }   // wherever they really are
     // Views that differ from View on a monitor, by device name.

@@ -82,7 +82,7 @@ async function draw(view) {
   await until('typeof tell === "function"');
   // Paused, so that it is one still frame.
   await run(`tell('paused', true);
-    tell('options', { fps: 10, scale: 1, birds: false, lightning: false });
+    tell('options', { fps: 10, scale: 1, birds: false, deer: false, lightning: false });
     tell('scene', { view: '${view}', latitude: 47.5, longitude: 11, daytime: 'auto', season: 'spring' })`);
   await until('said.some(message => message.startsWith("scene "))');
   await sleep(700);
