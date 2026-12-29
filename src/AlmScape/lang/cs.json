@@ -129,5 +129,14 @@
   "Custom": "Vlastní",
   "Frame rate": "Snímková frekvence",
   "Resolution": "Rozlišení",
-  "Stop the picture when windows cover this much of the screen": "Zastavit obraz, když okna zakryjí tuto část obrazovky"
+  "Stop the picture when windows cover this much of the screen": "Zastavit obraz, když okna zakryjí tuto část obrazovky",
+  "Location": "Poloha",
+  "Apply": "Použít",
+  "Save": "Uložit",
+  "Remove": "Odebrat",
+  "Add": "Přidat",
+  "TMEP sensors": "Čidla TMEP",
+  "A key is saved. It is not shown.": "Klíč je uložený. Nezobrazuje se.",
+  "Address of the JSON export of a sensor, starting with https:// or http://": "Adresa JSON exportu čidla, začíná https:// nebo http://",
+  "The address has to start with https:// or http://.": "Adresa musí začínat https:// nebo http://."
 }
