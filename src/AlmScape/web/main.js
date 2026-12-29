@@ -2,6 +2,7 @@ import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition
 import { showCard } from './card.js';
 import { arcAt, momentAt } from './daytime.js';
 import { deerAt, packDeer } from './deer.js';
+import { due } from './pace.js';
 import { seasonAt } from './seasons.js';
 import {
   ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
@@ -475,8 +476,9 @@ let countedSince = performance.now();
 function loop(now) {
   if (paused) return;
   handle = requestAnimationFrame(loop);
-  if (now - last < frameInterval - 2) return;
-  last = now;
+  const next = due(now, last, frameInterval);
+  if (next === null) return;
+  last = next;
   draw(now);
   frames++;
   if (now - countedSince >= 60000) {
