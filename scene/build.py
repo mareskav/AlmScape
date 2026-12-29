@@ -44,11 +44,12 @@ SCENES = {
     "hallstatt": ("Dachstein above the Hallstätter See", 47.6000, 13.6700, 197.0, 350.0),
     "strbskepleso": ("High Tatras above Štrbské pleso", 49.1202, 20.0589, 338.0, 14.0),
     "milesovka": ("České středohoří from Milešovka", 50.5549, 13.9311, 163.0, 30.0),
+    "spis": ("Spiš Castle", 48.99708, 20.77475, 310.0, 76.0),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68)}
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
@@ -56,15 +57,16 @@ ROCKIER = {"hallstatt": 43.0}
 LINES = (1880.0, 2050.0)
 LOWER = {"strbskepleso": (1760.0, 1780.0)}
 # Farmed country low down: fields and hedges instead of pastures, and hardly a conifer.
-LOWLANDS = {"milesovka"}
+LOWLANDS = {"milesovka", "spis"}
 # How much of the red, green and blue light the deep water of the lakes sends back. The Oeschinensee is
 # turquoise from glacier meal.
 # The state each view is in, offered for choosing by it.
 COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria", "jungfrau": "Switzerland",
              "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia",
-             "milesovka": "Czechia"}
+             "milesovka": "Czechia", "spis": "Slovakia"}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
          "strbskepleso": (0.010, 0.045, 0.062)}
+CLEARED = []         # the strips of shaped ground of the view being built
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
 # A long lens over a plain looks farther.
@@ -267,6 +269,30 @@ def fields(x, y):
             tone = np.where(closer, tables[2, a, b], tone)
             first = np.minimum(first, away)
     return tone, second - first
+
+
+def shape(x, y, z, strips):
+    """Lays the ground along the strips of a view. Also tells how near to them every point is (metres past their
+    top), and where the rock strips are."""
+    near, crag, roof = np.full(x.shape, 1e9), np.zeros(x.shape), np.full(x.shape, -1e9)
+    for a, b, top, side, rocky in strips:
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = np.clip(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1)
+        away = np.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
+        # A ragged edge and broken ledges, not a mound.
+        away = away + 9 * (fractal(x, y, 45, 4, 55) - 0.5)
+        level = a[2] + t * (b[2] - a[2]) - 1.0
+        w = smooth(top + side, top, away)
+        z = z * (1 - w) + (level + 5 * (fractal(x, y, 22, 3, 56) - 0.5) * smooth(0, 10, away - 4)) * w
+        near = np.minimum(near, away - top)
+        roof = np.maximum(roof, level + 1.5 - np.maximum(away - top, 0) * (1.0 if rocky else 0.35))
+        if rocky:
+            # Grass keeps to some of its ledges.
+            crag = np.maximum(crag, w * smooth(0.36, 0.52, fractal(x, y, 16, 3, 58)) * smooth(-7, 1, away - top))
+    if strips:
+        # The elevation data has the walls and the trees on them in it: nothing near stands above the strips.
+        z = z - np.maximum(z - roof, 0) * smooth(190, 110, near)
+    return z, near, crag
 
 
 def classify(x, y, z, broad, water):
@@ -486,7 +512,7 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
     chosen = []
     # As close together as crowns are; farther away, where one tree is a few pixels, somewhat fewer and larger.
     # From a summit a crown close below the camera shows its single leaves, as big flat patches.
-    clear = 150 if LOWLAND else 12
+    clear = 330 if CLEARED else 150 if LOWLAND else 12    # a castle is looked at across open grass
     for near, far, spacing, larger in ((0, 900, 6.5, 1.0), (900, 2500, 5.2, 1.0), (2500, 5000, 6.5, 1.1),
                                        (5000, 9500, 9.0, 1.3), (9500, 18000, 14.0, 1.6)):
         px, py = np.meshgrid(np.arange(X_RANGE[0], X_RANGE[1], spacing), np.arange(Y_RANGE[0], Y_RANGE[1], spacing))
@@ -513,6 +539,9 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
     age = 0.65 * value_noise(px, py, 130, 14) + 0.35 * value_noise(px, py, 40, 15)
     tall = (13 + 17 * age) * rng.uniform(0.72, 1.18, px.shape) * (0.55 + 0.45 * smooth(0.15, 0.8, wooded))
     tall *= (1 - 0.5 * smooth(1450, 1850, pz)) * larger
+    for a, b, *_ in CLEARED:
+        # Only bushes and low trees climb a castle hill.
+        tall *= 0.25 + 0.75 * smooth(150, 320, np.hypot(px - (a[0] + b[0]) / 2, py - (a[1] + b[1]) / 2))
     stand = 0.6 * value_noise(px, py, 210, 16) + 0.4 * value_noise(px, py, 50, 17)
     luck = rng.random(px.shape)
     leaves = smooth(1350, 850, pz) * (0.06 + 0.75 * smooth(0.48, 0.66, stand))
@@ -718,7 +747,8 @@ def built_material(kind, role):
 def sites(name, x, y, z, water):
     """Where the buildings of a view stand: their foot, the turn towards the camera and their parts."""
     found = []
-    for bearing, away, yaw, parts in buildings.VIEWS.get(name, list)():
+    # A level of its own, if given, is what the heights of the parts count from, rather than the ground there.
+    for bearing, away, yaw, parts, *level in buildings.VIEWS.get(name, list)():
         ahead = np.array([math.sin(math.radians(bearing)), math.cos(math.radians(bearing))])
         along = np.arange(20.0, 1500.0, 4.0)
         wet = bilinear(water, (ahead[1] * along - Y_RANGE[0]) / STEP, (ahead[0] * along - X_RANGE[0]) / STEP) > 0.5
@@ -726,7 +756,7 @@ def sites(name, x, y, z, water):
         start = float(along[wet][-1]) if wet.any() and away < 200 else 0.0
         east, north = ahead * (start + away)
         foot = float(bilinear(z, (north - Y_RANGE[0]) / STEP, (east - X_RANGE[0]) / STEP))
-        found.append(((float(east), float(north), foot), math.radians(yaw - bearing), parts))
+        found.append(((float(east), float(north), level[0] + 1.0 if level else foot), math.radians(yaw - bearing), parts))
     return found
 
 
@@ -859,7 +889,16 @@ def build(name):
     water = lakes(x, y, z)
     broad = blur(z, 25)
     z = erode(x, y, z, water)
+    global CLEARED
+    CLEARED = buildings.ground(name)
+    z, near, crag = shape(x, y, z, CLEARED)
     forest_share, rock, hold, sky = classify(x, y, z, broad, water)
+    if CLEARED:
+        # Meadow around a castle, with bushes here and there; its rock stays bare.
+        bushes = 0.9 * smooth(0.52, 0.60, fractal(x, y, 55, 4, 57)) * smooth(10, 25, near) * (1 - rock)
+        round_about = smooth(260, 160, near)
+        forest_share = forest_share * (1 - round_about) + bushes * round_about
+        rock = np.maximum(rock * (1 - 0.8 * smooth(30, 80, near) * round_about), crag)
     classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
     # A lowland has no lake, so the place of its depth takes the tone of the fields.
     deep = fields(x, y)[0] if LOWLAND else depth_of(x, y, water)

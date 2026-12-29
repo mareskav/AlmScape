@@ -118,6 +118,19 @@ const STANDS = {
       ground(0.10),
     ],
   },
+  // On the hill across from the castle: young trees and bushes, most of them at the right, all below its walls.
+  spis: {
+    sheets: VALLEY,
+    stand: [
+      right('spruce', 0.36, 0.03, 0.01, true),
+      right('young', 0.24, 0.17, 0.01),
+      right('sapling', 0.15, 0.31, 0.02, true),
+      right('sapling', 0.11, 0.44, 0.02),
+      left('young', 0.16, 0.06, 0.01),
+      left('sapling', 0.11, 0.17, 0.02, true),
+      ground(0.10),
+    ],
+  },
   hallstatt: {
     sheets: VALLEY,
     stand: [
