@@ -111,6 +111,104 @@ def strbskepleso():
     return [(356.0, 80.0, -28.0, hotel()), (325.0, 420.0, 0.0, ski_jump(62.0, 55.0)), (321.0, 470.0, 0.0, ski_jump(40.0, 36.0))]
 
 
+def drum(role, cx, cy, radius, z0, z1, sides=16):
+    """A round tower."""
+    turns = [2 * math.pi * i / sides for i in range(sides)]
+    v = [(cx + radius * math.cos(a), cy + radius * math.sin(a), z) for z in (z0, z1) for a in turns]
+    f = [(i, (i + 1) % sides, (i + 1) % sides + sides, i + sides) for i in range(sides)]
+    return role, v, f + [tuple(range(sides, 2 * sides))]
+
+
+# Spiš Castle is traced from a photograph taken from the hills south-east of it: places are given as they appear in that
+# picture (639 pixels of it across, 425 down from its top at 72), and how many metres nearer (-) or farther (+) than
+# the middle of the castle they stand. Heights are above the sea, as the camera looks level from EYE.
+SPIS_AWAY, SPIS_EYE, SPIS_BEARING = 600.0, 625.0, 310.0
+
+
+def spis_at(across, down, deep):
+    wide = (SPIS_AWAY + deep) * 2 * math.tan(math.radians(13.5))
+    return ((across - 29) / 639 - 0.5) * wide, deep, SPIS_EYE + (0.5 - (down - 72) / 425) * wide / 1.6
+
+
+def ruin(points, thick, seed, holes=0.0):
+    """A broken wall through points of the photograph: (across, top, foot, deep)."""
+    random = Random(seed)
+    parts = []
+    for first, second in zip(points, points[1:]):
+        top0, top1 = spis_at(first[0], first[1], first[3]), spis_at(second[0], second[1], second[3])
+        low0, low1 = spis_at(first[0], first[2], first[3])[2], spis_at(second[0], second[2], second[3])[2]
+        count = max(round(math.hypot(top1[0] - top0[0], top1[1] - top0[1]) / 3.0), 1)
+        for i in range(count):
+            a, b = i / count, (i + 1) / count
+            start, end = ([p + (q - p) * t for p, q in zip(top0, top1)] for t in (a, b))
+            low = low0 + (low1 - low0) * a - 6.0      # sunk into the ground
+            top = (start[2] + end[2]) / 2 + random.uniform(-1.6, 0.9)
+            parts.append(beam("light", (start[0], start[1], low), (end[0], end[1], low), thick, top - low))
+            if random.random() < holes and top - low > 14:
+                x, y = (start[0] + end[0]) / 2, min(start[1], end[1]) - thick / 2
+                z = top - random.uniform(3.0, 7.0)
+                parts.append(box("dark", x - 0.5, x + 0.5, y - 0.3, y, z - 1.8, z))
+    return parts
+
+
+def spis():
+    parts = []
+    # The wall of the great courtyard comes toward the camera down the slope to the left.
+    parts += ruin([(10, 368, 404, -150), (75, 361, 390, -125), (170, 344, 368, -85), (213, 326, 346, -40),
+                   (226, 314, 342, -24)], 2.5, 1)
+    # The long wall below the rock, the bastion before it, the gate.
+    parts += ruin([(155, 314, 342, -26), (225, 312, 342, -26), (300, 313, 344, -28)], 3.0, 2, 0.15)
+    parts += ruin([(300, 321, 347, -40), (336, 322, 349, -46), (384, 318, 343, -28), (388, 326, 343, -12)], 3.0, 3, 0.2)
+    parts += ruin([(281, 293, 318, -24), (312, 291, 318, -24)], 8.0, 4, 0.4)
+    x, y, z = spis_at(161, 336, -28)
+    parts.append(drum("light", x, y, 3.2, z - 18, z))
+    # The west end of the upper castle and its round bastion.
+    parts += ruin([(245, 262, 294, -2), (272, 260, 292, -8), (298, 268, 292, -8)], 5.0, 5, 0.4)
+    x, y, z = spis_at(258, 259, -2)
+    parts.append(drum("light", x, y, 6.5, z - 26, z))
+    # The palaces, front and back.
+    parts += ruin([(290, 242, 288, 2), (297, 226, 288, 6), (312, 219, 288, 8), (346, 222, 288, 10)], 9.0, 6, 0.5)
+    parts += ruin([(376, 236, 288, 12), (396, 234, 288, 8), (400, 223, 288, 8), (432, 224, 290, 8),
+                   (436, 250, 292, 2), (448, 248, 294, 2), (452, 232, 300, 8), (464, 236, 304, 14)], 8.0, 7, 0.5)
+    parts += ruin([(298, 258, 292, -12), (330, 250, 292, -14), (350, 262, 292, -10)], 4.0, 8, 0.5)
+    parts += ruin([(362, 249, 290, -6), (398, 256, 290, -8), (428, 252, 292, -4), (446, 270, 298, 0)], 4.0, 9, 0.5)
+    # The great round tower with its crown.
+    x, y, top = spis_at(361.5, 189, 6)
+    radius = spis_at(374.0, 189, 6)[0] - x
+    parts += [drum("light", x, y, radius, top - 46, top - 2.2), drum("light", x, y, radius * 1.08, top - 2.2, top)]
+    parts.append(box("dark", x - 0.6, x + 0.6, y - radius * 1.02, y - radius * 0.9, top - 9, top - 7))
+    return [(SPIS_BEARING, SPIS_AWAY, 0.0, parts, 0.0)]
+
+
+# Ground that the elevation data is too coarse for, or has the castle itself in: strips from one place of the
+# photograph to another (across, down, deep), the half width of their level top, how far their sides reach, and
+# whether they are bare rock.
+GROUND = {
+    "spis": [
+        ((10, 404, -150), (170, 368, -85), 5.0, 70.0, False),
+        ((170, 368, -85), (226, 343, -24), 5.0, 50.0, False),
+        ((160, 344, -24), (390, 345, -26), 9.0, 55.0, False),
+        # The white rock of the upper castle, steep on all sides, and the crags that stand out of it.
+        ((256, 290, 6), (450, 290, 8), 15.0, 17.0, True),
+        ((318, 303, -10), (356, 303, -10), 6.0, 13.0, True),
+        ((236, 318, -4), (262, 294, 0), 4.0, 12.0, True),
+        ((420, 292, -4), (462, 298, 6), 5.0, 14.0, True),
+    ],
+}
+
+
+def ground(name):
+    """The strips as ((east, north, height), (east, north, height), top, side, rocky), from the camera."""
+    ahead = math.sin(math.radians(SPIS_BEARING)), math.cos(math.radians(SPIS_BEARING))
+
+    def world(place):
+        x, deep, z = spis_at(*place)
+        away = SPIS_AWAY + deep
+        return ahead[0] * away + ahead[1] * x, ahead[1] * away - ahead[0] * x, z
+
+    return [(world(a), world(b), *rest) for a, b, *rest in GROUND.get(name, [])]
+
+
 # What the shader needs to light a view at night, measured in the rendered pictures, so it has to be measured again
 # when a building moves. "rooms" is the grid of the windows in pixels of the pictures: the first window, the step to
 # the next one across and down, the shift of each row to the left and the slope of the rows. "glows" are soft lights:
@@ -125,4 +223,4 @@ LIGHTS = {
     },
 }
 
-VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka}
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis}

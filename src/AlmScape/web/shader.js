@@ -567,8 +567,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   }
   float window = 0.0;
   if (built > 0.0) {
-    // Dark wood and roofing, the golden trim of a roof, pale concrete. Snow lies on what is flat enough only.
-    vec3 own = mix(mix(vec3(0.085, 0.066, 0.052), vec3(0.62, 0.46, 0.14), smoothstep(0.83, 0.89, material)), vec3(0.56, 0.57, 0.58), smoothstep(0.93, 0.98, material));
+    // Dark wood and roofing, the golden trim of a roof, pale concrete, which in farmed country is weathered limestone. Snow lies on what is flat enough only.
+    vec3 own = mix(mix(vec3(0.085, 0.066, 0.052), vec3(0.62, 0.46, 0.14), smoothstep(0.83, 0.89, material)), mix(vec3(0.56, 0.57, 0.58), vec3(0.68, 0.62, 0.50) * (0.90 + 0.20 * noise(ground * vec2(0.09, 0.16))) * (0.93 + 0.14 * grain), uFields), smoothstep(0.93, 0.98, material));
     window = built * smoothstep(0.6, 0.9, tone) * (1.0 - smoothstep(0.83, 0.89, material));
     albedo = mix(albedo, mix(own, vec3(0.16, 0.19, 0.23), window), built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
