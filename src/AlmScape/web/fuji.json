@@ -1,0 +1,23 @@
+{
+  "name": "Mount Fuji from the Chureito Pagoda",
+  "country": "Japan",
+  "latitude": 35.5019,
+  "longitude": 138.80138,
+  "heading": 196.0,
+  "fov": 46.0,
+  "horizon": 0.42,
+  "height": 897,
+  "cloudBase": 0.365,
+  "glows": [
+    [
+      0.205,
+      0.3,
+      0.085,
+      0.24,
+      0.085,
+      0.032,
+      0.012
+    ]
+  ],
+  "snowRise": 1400
+}

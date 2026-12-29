@@ -352,7 +352,7 @@ function draw(now) {
     uStarMatrix: sky.stars,
     uGalactic: sky.galactic,
     uSeason: [sky.season.spring, sky.season.autumn, sky.season.winter],
-    uSnowLine: sky.season.snowLine,
+    uSnowLine: sky.season.snowLine + (camera.snowRise ?? 0),
     uGround: weather.ground,
     uCloud: above.cloud,
     uFog: above.fog,
@@ -459,7 +459,7 @@ function drawStand(trees, values, shown) {
   const { bends, colours } = dressTrees(trees, sky.season);
   use(woods, {
     ...values,
-    uTreeSnow: snowOnTrees(sky.season, weather.ground, camera.height),
+    uTreeSnow: snowOnTrees(sky.season, weather.ground, camera.height - (camera.snowRise ?? 0)),
     uGreen: trees.green ? 1 : 0,
     uShown: Math.min(Math.max(shown, 0), 1),
   });

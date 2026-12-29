@@ -2,7 +2,7 @@
 
 A building is a list of parts (role, vertices, faces) in metres around its own foot: x to the right and y away as
 the camera sees it, z up. The role says what it is made of: "dark" wood and roofing, "light" concrete and metal,
-"gold" the trim of a roof, "window" glass that is lit at night.
+"gold" the trim of a roof, "red" painted wood, "window" glass that is lit at night.
 """
 import math
 from random import Random
@@ -214,6 +214,7 @@ def ground(name):
 # the next one across and down, the shift of each row to the left and the slope of the rows. "glows" are soft lights:
 # place and radius in picture coordinates (from the bottom left) and colour.
 LIGHTS = {
+    "fuji": {"glows": [[0.205, 0.3, 0.085, 0.24, 0.085, 0.032, 0.012]]},
     # The floodlit church with its shine on the water, and the castle.
     "bled": {"glows": [[0.599, 0.385, 0.022, 0.04, 0.11, 0.062, 0.018], [0.599, 0.33, 0.02, 0.04, 0.035, 0.02, 0.006], [0.385, 0.636, 0.032, 0.028, 0.1, 0.056, 0.016]]},
     "strbskepleso": {
@@ -274,7 +275,70 @@ def bled():
     return found
 
 
+def slope(role, low, high, wide, narrow):
+    """A square roof or cupola, from half the width at its foot to half the width at its top."""
+    v = [(i * r, j * r, z) for z, r in ((low, wide), (high, narrow)) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    return role, v, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)]
+
+
+def pagoda():
+    """The five storeys of the Chureito pagoda, red, under dark roofs with their corners turned up."""
+    def square(role, half, low, high):
+        return box(role, -half, half, -half, half, low, high)
+
+    parts = [square("light", 5.6, -8.0, 1.0)]
+    z = 1.0
+    for floor in range(5):
+        body, eave, tall = 3.5 - 0.27 * floor, 6.6 - 0.42 * floor, 4.4 if floor == 0 else 2.7
+        parts += [square("red", body + 0.9, z, z + 0.35), square("red", body, z, z + tall),
+                  square("light", body + 0.05, z + tall - 0.75, z + tall - 0.35),
+                  box("dark", -0.6, 0.6, -body - 0.15, -body, z + 0.5, z + min(tall - 1.0, 2.6)),
+                  square("red", eave - 1.0, z + tall - 0.3, z + tall), square("dark", eave, z + tall, z + tall + 0.35),
+                  slope("dark", z + tall + 0.35, z + tall + 1.7, eave * 0.92, body * 0.75)]
+        for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            parts.append(beam("dark", (i * eave * 0.82, j * eave * 0.82, z + tall + 0.2),
+                              (i * eave * 1.07, j * eave * 1.07, z + tall + 0.95), 0.6, 0.45))
+        z += tall + 1.4
+    parts += [square("gold", 0.18, z, z + 7.5)] + [square("gold", 0.75 - 0.07 * i, z + 2.0 + i, z + 2.35 + i) for i in range(5)]
+    return parts
+
+
+# Fuji from above the Chureito pagoda: the camera and the pagoda.
+FUJI_EYE, PAGODA = (35.50190, 138.80138), (35.50118, 138.80135)
+
+
+def fuji():
+    """The pagoda, and Fujiyoshida in the valley below."""
+    def toward(lat, lon):
+        east = (lon - FUJI_EYE[1]) * 111_200 * math.cos(math.radians(FUJI_EYE[0]))
+        north = (lat - FUJI_EYE[0]) * 111_200
+        return math.degrees(math.atan2(east, north)) % 360, math.hypot(east, north)
+
+    found = [(*toward(*PAGODA), 28.0, pagoda(), MOUNDS["fuji"][0][2])]
+    for seed, (bearing, away, count, spread) in enumerate((
+            (200, 650, 60, 110.0), (183, 800, 50, 120.0), (215, 900, 60, 140.0), (196, 1150, 80, 180.0),
+            (180, 1400, 60, 200.0), (212, 1600, 80, 230.0), (195, 2100, 90, 300.0), (188, 2900, 80, 350.0),
+            (208, 3000, 80, 350.0), (200, 4200, 70, 450.0))):
+        found += village(bearing, away, 2 * count, spread, 300 + seed)
+        # Flat white blocks among the gabled roofs.
+        random = Random(400 + seed)
+        for _ in range(count // 4):
+            long, tall = random.uniform(16, 40), random.uniform(7, 15)
+            found.append((bearing + math.degrees(random.gauss(0, spread) / away), away + random.gauss(0, spread * 0.6),
+                          random.uniform(-70, 70), [box("light", -long / 2, long / 2, -6, 6, -2.0, tall),
+                                                    box("window", -long / 2 + 1, long / 2 - 1, -6.2, -6.0, tall - 3, tall - 1.5)]))
+    return found
+
+
+# Where a town or a viewpoint keeps the woods away: bearing from the camera, metres, radius and how much of it is paved.
+CLEARINGS = {"fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900, 750.0, 0.75), (196, 3300, 1000.0, 0.75)]}
+# Terraces the DEM is too coarse for: bearing, metres, level above sea and radius of the flat top.
+MOUNDS = {"fuji": [(180, 80, 875.0, 14.0)]}
+
+# Metres the snow line lies higher than in the Alps: Fuji is bare in high summer.
+SNOW_RISE = {"fuji": 1400}
+
 # Islands of the views: where, half the length east to west and north to south, and the height, in metres.
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}
 
-VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled}
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji}
