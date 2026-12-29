@@ -1123,43 +1123,50 @@ void main() {
   // Slopes of both sides, before anything is left out: a slope taken across the two, or next to nothing, is wrong.
   vec4 slopes = vec4(dFdx(body.x) * uFacing, dFdy(body.x), dFdx(body.y) * uFacing, dFdy(body.y));
   float edge = uPixel * 0.8;
+  // A coat has a ragged edge; hooves and antlers do not.
+  body += (noise(p * vec2(70.0, 45.0)) - 0.5) * 0.008 * step(made, vec2(0.5));
   vec2 cover = smoothstep(vec2(edge), vec2(-edge), body);
   // Grass stands in front of the hooves.
   float grass = 0.035 + 0.09 * noise(vec2(p.x * 23.0, 3.0)) * noise(vec2(p.x * 61.0, 7.0));
   float clear = smoothstep(grass - uPixel, grass + uPixel, p.y);
-  float shade = 0.35 * exp(-pow(p.x / 0.68, 2.0) - pow((p.y - 0.03) / 0.05, 2.0));
+  // The shadow is thrown away from the Sun, longer when it stands low, and softens under cloud.
+  vec3 ahead = direction(0.0, uHeading);
+  float sunny = smoothstep(-2.0, 6.0, uSunAlt) * (1.0 - overcast());
+  float aside = dot(vec3(ahead.y, -ahead.x, 0.0), direction(max(uSunAlt, 2.0), uSunAz));
+  float cast_ = -aside * uFacing * clamp(12.0 / max(uSunAlt, 12.0), 0.2, 1.0) * 0.45 * sunny;
+  float shade = (0.25 + 0.20 * sunny) * exp(-pow((p.x - cast_) / (0.68 + 0.4 * abs(cast_)), 2.0) - pow((p.y - 0.03) / 0.05, 2.0));
   float opaque = max(cover.x, cover.y) * clear;
   if (max(opaque, shade) < 0.004) discard;
 
   int side = cover.x > 0.5 || cover.y < cover.x ? 0 : 1;
+  float strands = noise(vec2(p.x * 26.0 + p.y * 14.0, p.y * 95.0 - p.x * 40.0));
   float d = body[side];
   // The normal leans outwards towards the edge of what is drawn, as on something round.
   vec2 slope = side == 0 ? slopes.xy : slopes.zw;
   slope = length(slope) > 1e-6 ? normalize(slope) : vec2(0.0, 1.0);
   // Tines are too thin for that: their slopes from pixel to pixel would dot them.
   float out_ = made[side] > 1.5 ? 0.35 : 1.0 - clamp(-d / max(thick[side], 0.03), 0.0, 1.0);
-  vec3 ahead = direction(0.0, uHeading);
   vec3 normal = normalize(vec3(ahead.y, -ahead.x, 0.0) * slope.x * out_ - ahead * sqrt(max(1.0 - out_ * out_, 0.0)) + vec3(0.0, 0.0, slope.y * out_));
 
   // Red brown in summer, grey brown in winter; dark mane and legs, a pale rump.
   vec3 coat = mix(vec3(0.29, 0.18, 0.105), vec3(0.22, 0.165, 0.125), max(uSeason.z, uSeason.y * 0.7));
-  float fur = noise(p * vec2(34.0, 60.0)) * 0.6 + noise(p * 130.0) * 0.4;
-  coat *= 0.82 + 0.36 * fur;
+  float fur = strands * 0.55 + noise(p * vec2(9.0, 7.0)) * 0.45;
+  coat *= 0.66 + 0.68 * fur;
   coat = mix(coat, coat * 0.6, smoothstep(0.36, 0.55, p.x) * smoothstep(0.62, 0.78, p.y));
   coat = mix(coat, vec3(0.45, 0.36, 0.24), 0.55 * smoothstep(0.66, 0.50, p.y) * smoothstep(0.34, 0.52, p.y));
-  coat = mix(coat, coat * 0.55, smoothstep(0.50, 0.25, p.y) * step(p.x, 0.66));
-  coat = mix(coat, vec3(0.54, 0.45, 0.31), smoothstep(0.21, 0.12, length((p - uRump) * vec2(1.25, 0.85))));
-  coat = mix(coat, vec3(0.62, 0.55, 0.44), smoothstep(0.09, 0.055, length(p - uMuzzle)));
-  coat = mix(coat, vec3(0.045, 0.035, 0.03), smoothstep(0.055, 0.03, length(p - uMuzzle)));
+  coat = mix(coat, coat * 0.42, smoothstep(0.55, 0.30, p.y) * step(p.x, 0.66));
+  coat = mix(coat, vec3(0.44, 0.35, 0.23) * (0.75 + 0.5 * fur), 0.8 * smoothstep(0.20, 0.08, length((p - uRump) * vec2(1.35, 0.85)) + 0.05 * (fur - 0.5)));
+  coat = mix(coat, vec3(0.40, 0.34, 0.27), 0.7 * smoothstep(0.10, 0.045, length(p - uMuzzle)));
+  coat = mix(coat, vec3(0.045, 0.035, 0.03), smoothstep(0.034, 0.018, length(p - uMuzzle - vec2(0.012, 0.006))));
   coat = mix(coat, vec3(0.02, 0.015, 0.012), smoothstep(0.022 + uPixel, 0.022 - uPixel, length(p - uEye)));
-  if (made[side] > 1.5) coat = mix(vec3(0.27, 0.18, 0.10), vec3(0.62, 0.52, 0.36), smoothstep(0.016, 0.007, thick[side])) * (0.85 + 0.3 * fur);
+  if (made[side] > 1.5) coat = mix(vec3(0.36, 0.27, 0.17), vec3(0.70, 0.60, 0.43), smoothstep(0.016, 0.007, thick[side])) * (0.85 + 0.3 * fur);
   else if (made[side] > 0.5) coat = vec3(0.07, 0.055, 0.045);
   if (side == 1) coat *= 0.6;
 
   float day = smoothstep(-8.0, 8.0, uSunAlt);
   float dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
   vec3 albedo = coat * (1.0 - 0.2 * uRain);
-  vec3 lit = albedo * illumination(normal, sunFacing(normal, 0.0), 0.85 + 0.15 * smoothstep(0.2, 0.8, p.y), 0.0, day, dusk);
+  vec3 lit = albedo * illumination(normal, sunFacing(normal, 0.0), mix(0.42, 1.0, smoothstep(0.50, 0.82, p.y)) * mix(1.0, 0.75, smoothstep(0.6, 0.3, p.y)), 0.0, day, dusk);
   // With the Sun behind them their outline lights up.
   float behind = max(dot(ahead, direction(max(uSunAlt, 2.0), uSunAz)), 0.0);
   lit += albedo * sunColor() * behind * behind * out_ * out_ * 0.9 * smoothstep(-2.0, 5.0, uSunAlt) * (1.0 - overcast());
