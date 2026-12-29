@@ -28,6 +28,7 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import beaches  # noqa: E402
+import plitvice  # noqa: E402
 import buildings  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -51,13 +52,17 @@ SCENES = {
     "fuji": ("Mount Fuji from the Chureito Pagoda", 35.50190, 138.80138, 196.0, 10.0),
     "kinderdijk": ("Kinderdijk windmills", 51.8790, 4.6480, 318.0, 4.0),
     "portlandhead": ("Portland Head Light", 43.6220, -70.2085, 25.0, 13.0),
+    "westerheversand": ("Westerheversand Lighthouse", 54.3733, 8.6398, 285.0, 3.6),
+    "consuegra": ("Consuegra windmills", 39.4520, -3.6075, 150.0, 5.5),
     "ansesource": ("Anse Source d'Argent", -4.3712, 55.8272, 200.0, 3.4),
     "kelingking": ("Kelingking Beach", -8.7521, 115.4747, 262.0, 6.0),
+    "plitvice": ("Plitvice Lakes", 44.8955, 15.6140, 0.0, 4.0),
+    "vratno": ("Vrátno windmill", *buildings.VRATNO, 8.0, 1.8),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66), "fuji": (46.0, 0.42), "kinderdijk": (50.0, 0.36), "portlandhead": (50.0, 0.42),
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66), "fuji": (46.0, 0.42), "kinderdijk": (50.0, 0.36), "portlandhead": (50.0, 0.42), "westerheversand": (46.0, 0.36), "consuegra": (52.0, 0.42), "plitvice": (48.0, 0.70), "vratno": (52.0, 0.32),
           "ansesource": (56.0, 0.44), "kelingking": (62.0, 0.79)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
@@ -66,9 +71,12 @@ ROCKIER = {"hallstatt": 43.0}
 LINES = (1880.0, 2050.0)
 LOWER = {"strbskepleso": (1760.0, 1780.0), "fuji": (2350.0, 2650.0)}
 # Farmed country low down: fields and hedges instead of pastures, and hardly a conifer.
-LOWLANDS = {"milesovka", "spis"}
-# Flat land made by rules in polder() instead of from elevation data, with straight canals.
-POLDERS = {"kinderdijk"}
+LOWLANDS = {"milesovka", "spis", "consuegra", "vratno"}
+# Flat land made by rules instead of from elevation data, with canals in polder() and tidal creeks in marsh().
+POLDERS = {"kinderdijk", "westerheversand"}
+# A dry ridge over a plain, made by rules in ridge().
+RIDGES = {"consuegra"}
+KARST = {"plitvice"}    # shaped by hand: pools one above another, and falls
 # Rocky headlands made by rules in headland(), and what the wallpaper needs to draw the open sea before a coast:
 # the colour of the shallows, how many metres from the shore the bottom is out of sight, and how much of the swell
 # breaks on the shore. The colour of the deep sea is in WATER, like that of a lake.
@@ -84,9 +92,10 @@ COASTS = {"portlandhead": (1000.0, 0.5), "ansesource": (620.0, 0.5), "kelingking
 COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria", "jungfrau": "Switzerland",
              "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia",
              "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia", "fuji": "Japan", "kinderdijk": "Netherlands",
-             "portlandhead": "United States", "ansesource": "Seychelles", "kelingking": "Indonesia"}
+             "portlandhead": "United States", "westerheversand": "Germany", "consuegra": "Spain", "ansesource": "Seychelles", "kelingking": "Indonesia",
+             "plitvice": "Croatia", "vratno": "Czechia"}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
-         "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092), "kinderdijk": (0.030, 0.052, 0.040),
+         "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092), "kinderdijk": (0.030, 0.052, 0.040), "westerheversand": (0.045, 0.055, 0.050),
          "portlandhead": (0.008, 0.036, 0.052), "ansesource": (0.020, 0.170, 0.235), "kelingking": (0.012, 0.150, 0.225)}
 # Views where scrub grows instead of woods: its size and spacing.
 SCRUBBY = {"kelingking": 0.42}
@@ -95,7 +104,7 @@ ISLE = None          # where the island of the view is
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
 # A long lens over a plain looks farther.
-FARTHER = {"milesovka": 24_000.0, "fuji": 24_000.0}
+FARTHER = {"vratno": 14_000.0, "milesovka": 24_000.0, "fuji": 24_000.0}
 
 M_PER_LAT = 111_200.0
 FAR = 25_000.0
@@ -128,21 +137,22 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
+    global BEECH, POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
     FOV, HORIZON = LENSES.get(name, LENS)
     ROCK_FROM = ROCKIER.get(name, ROCKY)
     TREELINE, ROCKLINE = LOWER.get(name, LINES)
+    BEECH = name in KARST      # beech woods with a few firs
     LOWLAND, POLDER, COAST = name in LOWLANDS, name in POLDERS, name in SEAS
     SCRUB = SCRUBBY.get(name, 1.0)
     TROPIC = "sand" in SEAS.get(name, {})
     # There the Sun is nearly overhead at noon, now a bit north and now a bit south.
     SUNS[1] = (200.0, 78.0) if TROPIC else (180.0, 52.0)
     # Banks need a finer grid than mountains, and flat land ends at the first line of trees. Ledges need the finest.
-    STEP = 2.0 if POLDER else COASTS[name][1] if COAST else 8.0
-    margin = 100 if COAST else 1500
+    STEP = 2.0 if POLDER or name in RIDGES else COASTS[name][1] if COAST else 0.75 if name in KARST else 8.0
+    margin = 100 if COAST or name in KARST else 1500
     M_PER_LON = M_PER_LAT * math.cos(math.radians(CAMERA_LAT))
-    edge = (3500.0 if POLDER else COASTS[name][0] if COAST else FARTHER.get(name, REACH)) / math.cos(math.radians(FOV / 2))
+    edge = (3500.0 if POLDER else 5000.0 if name in RIDGES else COASTS[name][0] if COAST else 560.0 if name in KARST else FARTHER.get(name, REACH)) / math.cos(math.radians(FOV / 2))
     points = [(0.0, 0.0)] + [(edge * math.sin(a), edge * math.cos(a))
                              for a in (math.radians(HEADING + d) for d in (-FOV / 2 - 4, 0, FOV / 2 + 4))]
     xs, ys = zip(*points)
@@ -200,6 +210,44 @@ def polder(x, y):
     trees = smooth(0.56, 0.62, fractal(x, y, 150, 4, 64) + 0.10 * smooth(700, 1700, off)) * smooth(480, 700, off)
     trees = np.maximum(trees * (np.abs(aside - 16) > 75), smooth(2500, 2700, off))
     return z, inside, 0.6 * smooth(0.0, 9.0, wide), trees
+
+
+def marsh(x, y):
+    """A salt marsh cut by winding tidal creeks, with the sea beyond: as polder()."""
+    aside, ahead = buildings.before_camera(x, y, HEADING)
+    off = np.hypot(x, y)
+    bend = 60 * (fractal(x, y, 140, 3, 131) - 0.5) + 14 * (fractal(x, y, 35, 3, 132) - 0.5)
+    ragged = 1.6 * (fractal(x, y, 8, 3, 133) - 0.5)
+    # One wide creek winds from the camera towards the mound and passes it; smaller ones feed it.
+    main = 3.2 - np.abs(aside + bend - np.interp(ahead, (0, 60, 140, 230, 400, 900), (-10, -3, -34, -55, -30, -160)))
+    side = 1.2 - np.abs(np.sin((ahead + 1.6 * bend + 0.25 * aside) / 26)) * 9 - 2 * smooth(0.45, 0.6, value_noise(x, y, 45, 134))
+    pool = 14 * (fractal(x, y, 28, 3, 135) - 0.68)
+    inside = np.maximum.reduce([main, side, pool]) + ragged
+    warft = np.hypot(aside - buildings.WARFT[1], (ahead - buildings.WARFT[0]) * 1.3)
+    inside = np.where(warft < 46, np.minimum(inside, warft - 46), inside)
+    inside = np.where(off < 14, np.minimum(inside, off - 14), inside)
+    z = 0.5 * smooth(0.0, -1.5, inside) + 0.35 * (fractal(x, y, 22, 3, 136) - 0.5) * smooth(-1.0, -4.0, inside)
+    z = z + 3.4 * smooth(46, 27, warft)
+    z = z + (0.5 - z) * smooth(12.0, 4.0, off)
+    trees = np.zeros(x.shape)
+    return z, inside, 0.5 * smooth(0.0, 3.0, inside), trees
+
+
+def ridge(x, y):
+    """A bare ridge over a plain of fields: heights, and the shares of trees and of bare rock."""
+    aside, ahead = buildings.before_camera(x, y, HEADING)
+    at, to_right, level = zip(*buildings.CREST)
+    off = np.abs(aside - np.interp(ahead, at, to_right) + 22 * (fractal(x, y, 90, 3, 141) - 0.5))
+    crest = np.interp(ahead, at, level)
+    plain = 700 + 7 * (fractal(x, y, 700, 3, 142) - 0.5)
+    # Rounded on top, then falling steeply and running out into the plain.
+    down = np.interp(off, (0, 14, 30, 90, 170, 280, 450), (0, 0.01, 0.07, 0.55, 0.85, 0.97, 1.0))
+    z = crest + (plain - crest) * down
+    z = z + (1.6 * (fractal(x, y, 14, 4, 143) - 0.5) + 6 * (fractal(x, y, 60, 3, 144) - 0.5)) * smooth(8, 40, off) * (1 - smooth(280, 450, off))
+    bare = smooth(0.54, 0.66, fractal(x, y, 16, 4, 145)) * smooth(10, 30, off) * smooth(260, 130, off)
+    # Olive groves and stone pines in patches on the plain.
+    trees = 0.45 * smooth(0.60, 0.66, fractal(x, y, 120, 4, 146)) * smooth(230, 420, off)
+    return z, trees, bare
 
 
 def headland(x, y):
@@ -265,7 +313,6 @@ def lagoon(x, y):
 def cliffs(x, y):
     """A ridge and high cliffs round a beach, seen from their edge: as lagoon()."""
     aside, ahead = buildings.before_camera(x, y, HEADING)
-    aside = -aside
     u = aside + 9 * (fractal(x, y, 38, 4, 111) - 0.5) + 3 * (fractal(x, y, 9, 3, 112) - 0.5)
     v = ahead + 9 * (fractal(x, y, 38, 4, 113) - 0.5) + 3 * (fractal(x, y, 9, 3, 114) - 0.5)
     # Buttresses with clefts between them run down the faces.
@@ -721,6 +768,8 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
         leaves, larches, tall = 0.0, 0.0, 0.5 * tall
     if LOWLAND:
         leaves = 0.75 + 0.25 * smooth(0.4, 0.6, stand)
+    if BEECH:
+        leaves, larches, tall = 0.6 + 0.35 * smooth(0.4, 0.6, stand), 0.0, 0.7 * tall
     kind = np.select([luck < leaves, luck < leaves + larches, rng.random(px.shape) < 0.25], [3, 2, 1], 0)
     for number, (name, meshes) in enumerate(kinds.items()):
         variant = rng.integers(len(meshes), size=px.shape)
@@ -817,7 +866,7 @@ def reeds(name, blades, spread, wide):
     return new_mesh(name, vertices, faces, smooth_faces=False)
 
 
-def banks(x, y, z, inside, leafy):
+def banks(x, y, z, inside, leafy, reedy=1.0):
     """Reed along the water and tall grass on the ground close by."""
     heading = math.radians(HEADING)
     half = math.tan(math.radians(FOV / 2)) * 1.1
@@ -833,9 +882,10 @@ def banks(x, y, z, inside, leafy):
             wet, patch = bilinear(inside, row, col), value_noise(px, py, 11, 71)
             if name == "reed":
                 share = smooth(-3.0, -1.0, wet) * smooth(1.3, 0.3, wet) * smooth(0.25, 0.6, patch)
-                tall = (1.0 + 1.1 * patch) * (1 + spacing / 8)
+                tall = (1.0 + 1.1 * patch) * (1 + spacing / 8) * reedy
             else:
                 share, tall = smooth(-0.2, -1.5, wet) * (0.35 + 0.65 * patch), 0.22 + 0.40 * patch * value_noise(px, py, 3, 72)
+                share = share * smooth(160, 70, v)      # thins out, or the tufts end in a line across the flat field
             keep = rng.random(u.shape) < share
             if not keep.any():
                 continue
@@ -1076,6 +1126,8 @@ PAINTS = {
     "stone": ((0.430, 0.410, 0.365), (0.330, 0.320, 0.295), (0.45, 0.80, 0.45, 0.3), 0.9),
     "lime": ((0.530, 0.490, 0.410), (0.430, 0.400, 0.340), (0.42, 0.75, 0.45, 0.22), 1.3),
     "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
+    "pool": ((0.012, 0.150, 0.150), (0.016, 0.175, 0.165), None, 0.0),
+    "fall": ((0.700, 0.750, 0.770), (0.660, 0.720, 0.750), None, 0.0),
     "window": ((0.040, 0.050, 0.060), (0.055, 0.060, 0.065), None, 0.0),
 }
 
@@ -1147,7 +1199,7 @@ def built_material(kind, role):
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         near.inputs["Distance"].default_value = 8
-        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, 0.0)
+        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, {"pool": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
     elif kind == "paint":
         m.emit(paint(m, role))
     else:
@@ -1245,6 +1297,10 @@ def shrubs(found, x, y, z, leafy):
     if not at:
         return
     px, py, high = np.array(at).T
+    # A bush is a few stems of different heights close together, or each looks like a ball.
+    lobes = np.array([(0.0, 0.0, 1.0), (0.55, 0.15, 0.7), (-0.45, -0.3, 0.55)])
+    px, py = ((p[None] + lobes[:, i, None] * high).ravel() for i, p in enumerate((px, py)))
+    high = (lobes[:, 2, None] * high).ravel()
     foot = bilinear(z, (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP) - 0.15 * high
     kind = rng.integers(3, size=px.shape)
     for i in range(3):
@@ -1377,13 +1433,21 @@ def build(name):
     if POLDER or COAST:
         x, y = np.meshgrid(*(np.arange(low, high + STEP, STEP) for low, high in (X_RANGE, Y_RANGE)))
         if POLDER:
-            z, inside, shelf, trees = polder(x, y)
+            z, inside, shelf, trees = (marsh if name == "westerheversand" else polder)(x, y)
         else:
             z, inside, trees, bare, *sand = {"ansesource": lagoon, "kelingking": cliffs}.get(name, headland)(x, y)
             # The root leaves more of the eight bits to the waves near the shore. It is 0 where the sea is deep,
             # as it is in the picture beyond the end of the terrain.
             shelf = ((inside > 0) | TROPIC) * (1 - np.sqrt(np.clip(inside / SEAS[name]["shelf"], 0, 1)))
         broad, water = z, smooth(-0.1, 0.1, inside)
+    elif name in RIDGES:
+        x, y = np.meshgrid(*(np.arange(low, high + STEP, STEP) for low, high in (X_RANGE, Y_RANGE)))
+        z, trees, bare = ridge(x, y)
+        broad, water = blur(z, 25), np.zeros(z.shape)
+    elif name in KARST:
+        x, y = np.meshgrid(*(np.arange(low, high + STEP, STEP) for low, high in (X_RANGE, Y_RANGE)))
+        z, trees, bare = plitvice.terrain(x, y, fractal)
+        broad, water = blur(z, 25), np.zeros(z.shape)
     else:
         x, y, z = height_grid()
         water = lakes(x, y, z)
@@ -1414,6 +1478,10 @@ def build(name):
         forest_share, rock = np.where(ISLE, 1.0, forest_share), np.where(ISLE, 0.0, rock)
     if POLDER:
         forest_share, rock = trees, np.zeros_like(rock)
+    if name in RIDGES:
+        forest_share, rock = trees, np.maximum(bare, rock)
+    if name in KARST:
+        forest_share, rock = trees, bare
     if COAST:
         forest_share, rock = trees, np.maximum(bare, 0.0 if TROPIC else rock * smooth(40, 25, -inside))
     if TROPIC:
@@ -1434,7 +1502,8 @@ def build(name):
     ground.data.materials.append(passes["data"][0])
     conifers, leafy, palmy, stones = passes["data"][1:]
     found = sites(name, x, y, z, water)
-    forest_share = clear_ground(forest_share, x, y, found)
+    if name not in KARST:       # the water would clear the whole canyon of trees
+        forest_share = clear_ground(forest_share, x, y, found)
     if found:
         passes["paint"] = [plain_material()] * 5
     built_materials = {kind: {role: built_material(kind, role) for role in PAINTS} for kind in passes}
@@ -1442,7 +1511,9 @@ def build(name):
     forest(x, y, z, forest_share, water, camera, conifers, leafy)
     shrubs(found, x, y, z, leafy)
     if POLDER:
-        banks(x, y, z, inside, leafy)
+        banks(x, y, z, inside, leafy, 0.35 if name == "westerheversand" else 1.0)   # a salt marsh stays low
+    if name in RIDGES or name == "vratno":      # the field before the mill is rough grass
+        banks(x, y, z, np.full(x.shape, -10.0), leafy)      # dry tufts, no water anywhere
     if COAST:
         # Tufts wherever the rock leaves them some soil.
         banks(x, y, z, 5 * np.maximum(rock, hold) - 1.7 if TROPIC else 5 * rock - 1.7, leafy)
@@ -1482,6 +1553,7 @@ def build(name):
         # Its buildings bring a picture of their colours.
         **({"paint": True} if found else {}),
         **({"fields": True} if name in LOWLANDS else {}),
+        **({"falls": True} if name in KARST else {}),
         # Up to this many metres above the water the leaves are reed and tall grass.
         **({"reeds": 3.5} if POLDER else {"reeds": 99} if COAST else {}),
         **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),

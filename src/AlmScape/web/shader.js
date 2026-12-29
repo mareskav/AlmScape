@@ -37,6 +37,7 @@ uniform float uSnow;
 uniform float uStorm;
 uniform float uReeds;     // up to so many metres above the lake there is reed, not trees
 uniform float uFields;    // 1 in farmed country, where the open ground is a patchwork of fields
+uniform float uFalls;     // 1 where what is built includes pools and falling water, marked in the relief picture
 uniform float uWind;      // km/h across the picture, positive to the right
 uniform float uSquall;    // km/h the gusts reach above the mean wind
 uniform float uFallen;    // metres the snowflakes have gone
@@ -737,6 +738,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   // Salt water keeps it off the rocks.
   if (uSea.x > 0.0) snow *= smoothstep(1.0, 4.5, above + 2.0 * (wide - 0.5));
   float window = 0.0;
+  float wet = 0.0, still = 0.0;   // falling and standing water
   if (built > 0.0) {
     // Their colours come from a picture of their own, as square roots. Snow lies on what is flat enough only.
     vec3 own = min(textureGrad(uPaint, t, dx, dy).rgb / all, 1.0);
@@ -744,6 +746,24 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     window = smoothstep(0.75, 1.0, built) * smoothstep(0.55, 0.9, tone) * smoothstep(0.90, 0.99, data.b);
     albedo = mix(albedo, own * own, built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
+    if (uFalls > 0.0) {
+      wet = built * smoothstep(0.30, 0.48, relief.b);
+      still = built * smoothstep(0.76, 0.92, relief.b);
+      // Water comes over the edge in strands with wet, mossy rock between them, and streaks of foam run down them.
+      float strand = 0.65 * noise(vec2(t.x * 620.0, t.y * 22.0)) + 0.35 * noise(vec2(t.x * 1700.0, t.y * 55.0));
+      float streak = noise(vec2(t.x * 1500.0, t.y * 240.0 + uTime * 7.0 * (1.0 - uFrozen)));
+      float foam = smoothstep(0.12, 0.85, strand + 0.30 * (streak - 0.5));
+      // Between the strands the water is a thin veil, through which the rock shows.
+      vec3 falling = mix(vec3(0.130, 0.175, 0.165), mix(vec3(0.55, 0.65, 0.68), vec3(0.83, 0.86, 0.87), streak), foam);
+      falling = mix(falling, vec3(0.50, 0.66, 0.76) * (0.6 + 0.5 * strand), 0.8 * uFrozen);
+      // The lakes are shallow over pale lime in places and deep in others.
+      float shallow = smoothstep(0.32, 0.68, fbm(t * vec2(9.0, 34.0), 4));
+      vec3 lake = albedo * mix(0.75, 1.5, shallow);
+      lake = mix(lake, vec3(0.42, 0.52, 0.58), uFrozen);
+      albedo = mix(albedo, falling, wet * (1.0 - still));
+      albedo = mix(albedo, lake, still);
+      snow *= (1.0 - still * (1.0 - smoothstep(0.3, 0.8, uFrozen))) * (1.0 - 0.7 * wet * (1.0 - still));
+    }
   }
   albedo = mix(albedo, snowWhite() * (0.93 + 0.10 * tone + 0.10 * crust.z), snow);
   load *= max(winter, uGround);
@@ -807,6 +827,14 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float glint = snow * (1.0 - grown) * (1.0 - smoothstep(60.0, 500.0, away));
   if (glint > 0.0) lit += sunColor() * glint * facing * baked * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast())
     * 0.35 * smoothstep(0.994, 1.0, hash(floor(t / (vec2(dx.x, dy.y) * 1.5))));
+
+  // The pools mirror the sky, the more the flatter they are looked across.
+  if (still > 0.0) {
+    vec2 ripple = vec2(noise(vec2(t.x * 240.0, t.y * 900.0 + uTime * 0.7)), noise(vec2(t.x * 610.0 + uTime * 0.9, t.y * 1900.0))) - 0.5;
+    vec3 way = normalize(view), back = reflect(way, normalize(vec3((0.05 + 0.002 * abs(uWind)) * ripple, 1.0)));
+    vec3 mirrored = mix(vec3(0.05, 0.09, 0.07), vec3(0.55, 0.72, 0.95), smoothstep(0.08, 0.45, back.z)) * horizonColor(day, dusk);
+    lit = mix(lit, mirrored, (0.04 + 0.96 * pow(1.0 - clamp(-way.z, 0.0, 1.0), 4.0)) * still * (1.0 - snow));
+  }
 
   // Some rooms have their light on at night.
   if (window > 0.0) {

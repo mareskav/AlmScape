@@ -1,4 +1,8 @@
 {
+  "Change background": "Střídat pozadí",
+  "Every hour": "Každou hodinu",
+  "Every day": "Každý den",
+  "The starred backgrounds take turns, or all of them while none is starred.": "Střídají se pozadí s hvězdičkou, a dokud žádné hvězdičku nemá, tak všechna.",
   "Download AlmScape {0}…": "Stáhnout AlmScape {0}…",
   "Background": "Pozadí",
   "Background: different on each monitor": "Pozadí: na každém monitoru jiné",
@@ -171,5 +175,11 @@
   "Could not download the background {0}. Click here for the log.": "Pozadí {0} se nepodařilo stáhnout. Klikněte sem pro protokol.",
   "A background not yet on this computer is downloaded from GitHub when you choose it.": "Pozadí, které v tomto počítači ještě není, se po výběru stáhne z GitHubu.",
   "Show in the tray menu": "Zobrazit v nabídce u hodin",
-  "Once you star some backgrounds, the tray menu offers only those and the one shown.": "Když některá pozadí označíš hvězdičkou, nabídka u hodin ukáže jen je a to právě zobrazené."
+  "Once you star some backgrounds, the tray menu offers only those and the one shown.": "Když některá pozadí označíš hvězdičkou, nabídka u hodin ukáže jen je a to právě zobrazené.",
+  "Spain": "Španělsko",
+  "Croatia": "Chorvatsko",
+  "Westerheversand Lighthouse": "Maják Westerheversand",
+  "Consuegra windmills": "Větrné mlýny v Consuegře",
+  "Plitvice Lakes": "Plitvická jezera",
+  "Vrátno windmill": "Mlýn Vrátno"
 }

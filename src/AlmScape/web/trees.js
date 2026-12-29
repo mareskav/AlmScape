@@ -163,6 +163,17 @@ const STANDS = {
     ],
     ground: () => 0,
   },
+  // Open marsh and a bare ridge: only low bushes in the corners.
+  westerheversand: {
+    sheets: { ...ALPINE, spring: 'alpine-green' },   // the sheet with the bushes
+    stand: [left('shrub', 0.09, 0.03, -0.03), right('shrub', 0.07, 0.01, -0.03, true)],
+    ground: () => 0,
+  },
+  consuegra: {
+    sheets: { ...ALPINE, spring: 'alpine-green' },   // the sheet with the bushes
+    stand: [left('shrub', 0.15, 0.02, -0.04), right('shrub', 0.11, 0.00, -0.04, true)],
+    ground: () => 0,
+  },
   // One palm leans over the beach, of another beyond the edge only the crown reaches in.
   ansesource: {
     sheets: TROPICS,
@@ -184,6 +195,22 @@ const STANDS = {
       right('scrub', 0.13, 0.40, -0.06),
     ],
     ground: () => 0,
+  },
+  // From the rim of the canyon: the beeches beside the viewpoint, at the edges of the picture.
+  plitvice: {
+    sheets: VALLEY,
+    stand: [
+      left('broadleaf', 0.40, 0.00, -0.08),
+      right('broadleaf', 0.30, 0.00, -0.07, true),
+      left('young', 0.17, 0.09, -0.03, true),
+      right('sapling', 0.12, 0.09, -0.02),
+      ground(0.07),
+    ],
+  },
+  // A few bushes at the edge of the field, clear of the mill and its fence.
+  vratno: {
+    sheets: { ...ALPINE, spring: 'alpine-green' },
+    stand: [left('shrub', 0.13, 0.01, -0.04), right('shrub', 0.09, 0.00, -0.04, true)],
   },
   bled: {
     sheets: VALLEY,

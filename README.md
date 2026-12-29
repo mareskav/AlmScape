@@ -31,10 +31,11 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 
 ## What it does
 
-- **Sixteen backgrounds** by country, the mountains made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
+- **Twenty backgrounds** by country, the mountains made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
   Eiger, Mönch and Jungfrau, the Watzmann, the Oeschinensee, Hallstatt, Štrbské pleso in the High Tatras and
   the view from Milešovka, Spiš Castle, Lake Bled, Mount Fuji, the windmills of Kinderdijk,
-  the lighthouse of Portland Head on the Atlantic, and the tropical beaches Anse Source d'Argent and Kelingking.
+  the lighthouse of Portland Head on the Atlantic, and the tropical beaches Anse Source d'Argent and Kelingking. Also the Westerheversand lighthouse on the Wadden Sea,
+  the windmills of Consuegra, the one at Vrátno and the waterfalls of the Plitvice Lakes.
   The Eibsee comes with the program; each of the others is downloaded from GitHub (1 to 2.5 MB) when you choose it.
 - **Real sky:** Sun, Moon with its phase, stars and the Milky Way where they stand above you.
 - **Live weather:** clouds, fog, rain, snow, thunderstorms and wind, torn clouds drifting through the valleys,
@@ -51,7 +52,7 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 Everything is in **Settings…** in the menu of the tray icon. Changes apply at once. The menu itself also
 switches the background, time of day, weather and quality, and pauses the wallpaper.
 
-- **Choose a background:** the **Background** tab, country first. With more monitors, pick the monitor first. Star the ones you like and the tray menu offers only those and the one shown.
+- **Choose a background:** the **Background** tab, country first. With more monitors, pick the monitor first. Star the ones you like and the tray menu offers only those and the one shown. **Change background** there can move on to the next one every hour or every day.
 - **Set your location:** the **Location** tab. Search a town, press **Use my location** or type coordinates.
   On a laptop that travels, turn on **Keep following this computer's location**.
 - **Time, season, weather:** the **Time and weather** tab. Leave it on automatic or choose your own, and pick
@@ -83,7 +84,7 @@ For those who edit the settings file or the code.
 
 ### Details
 
-- **Sixteen backgrounds**, chosen by country, the mountains built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
+- **Twenty backgrounds**, chosen by country, the mountains built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
   Blüemlisalp above the Oeschinensee, the Dachstein above the Hallstätter See and the High Tatras above Štrbské
   pleso with the Hotel Patria and the ski jumps, České středohoří from Milešovka with the castle of Házmburk, and
@@ -92,6 +93,8 @@ For those who edit the settings file or the code.
   ocean, whose swell and surf follow the wind and whose beam sweeps over the water at night. Two beaches in the tropics, where it never
   snows: Anse Source d'Argent in the Seychelles with its granite boulders and shallow lagoon, and Kelingking on
   Nusa Penida from the top of the cliffs. Their palms sway and stream with the wind.
+  Also the Westerheversand lighthouse in its salt marsh, the white windmills and the castle of Consuegra, the
+  windmill of Vrátno with Bezděz behind it, and the Plitvice Lakes with their falling water.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
   **Sun and Moon on every background** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.
@@ -167,6 +170,7 @@ hand switches it off.
 | `CloudsAtTheView` | fog and clouds by the weather at the background's place instead of yours | `false` |
 | `MonitorViews` | backgrounds by monitor device name where they differ from `View` | `{}` |
 | `Favourites` | starred backgrounds; when there are some, the tray menu offers only these | `[]` |
+| `Rotation` | `off`, `hour` or `day`: how often the background moves on; also in the tray menu | `off` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 
 ### Requests

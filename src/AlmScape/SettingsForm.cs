@@ -144,9 +144,11 @@ internal sealed partial class SettingsForm : Form
                 provider = Named(WeatherService.Providers),
                 forecastCard = Named(Settings.Corners),
                 forecastView = Named(Settings.ForecastViews),
+                rotation = Named(Settings.Rotations),
                 quality = Quality.Levels.Select(level => new { id = level.Id, name = level.Id == "custom" ? T("Custom") : T(level.Name) }),
             },
             timeOfDay = _settings.TimeOfDay,
+            rotation = _settings.Rotation,
             season = _settings.Season,
             weather = _settings.Weather,
             provider = _settings.Provider,
@@ -297,6 +299,8 @@ internal sealed partial class SettingsForm : Form
                 if (!Offers(Settings.TimesOfDay, time) && !Settings.IsClock(time)) return false;
                 _settings.TimeOfDay = time!;
                 return true;
+            case "rotation":
+                return One(Settings.Rotations, value, id => _settings.Rotation = id);
             case "season":
                 return One(Settings.Seasons, value, id => _settings.Season = id);
             case "weather":

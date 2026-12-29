@@ -8,6 +8,8 @@ of a lighthouse, a single point, and "shrub" the places of bushes, with their he
 import math
 from random import Random
 
+import plitvice
+
 
 def box(role, x0, x1, y0, y1, z0, z1):
     v = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
@@ -23,6 +25,16 @@ def beam(role, start, end, width, thick):
     v = [(p[0] + s * sx, p[1] + s * sy, p[2] + up) for p in (start, end) for up in (0, thick) for s in (-1, 1)]
     f = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
     return role, v, f
+
+
+def arch(role, centre, ahead, half, out, z0, z1):
+    """A round-headed opening in a wall that runs along ahead: out is how far it stands proud of the wall's middle."""
+    outline = [(-half, z0), (half, z0)] + [(half * math.cos(a), z1 - half + half * math.sin(a)) for a in (math.pi * i / 8 for i in range(9))]
+    n = len(outline)
+    v = [(centre[0] + ahead[0] * along - ahead[1] * side, centre[1] + ahead[1] * along + ahead[0] * side, z)
+         for side in (-out / 2, out / 2) for along, z in outline]
+    f = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
+    return role, v, f + [tuple(range(n)), tuple(range(n, 2 * n))]
 
 
 def hotel():
@@ -260,9 +272,10 @@ def ruin(points, thick, seed, holes=0.0):
                 z = top - random.choice((3.5, 3.5, 7.5, 11.5)) - high
                 if z < low + 2:
                     continue
-                for role, more, out in (("stone", 0.28, 0.16), ("dark", 0.0, 0.24)):
-                    parts.append(beam(role, (x - ahead[0] * (wide + more), y - ahead[1] * (wide + more), z - more),
-                                      (x + ahead[0] * (wide + more), y + ahead[1] * (wide + more), z - more), out, high + 2 * more))
+                # A frame of dressed stone, the dark inside, and in it what is left of the daylight on the far jamb.
+                parts.append(arch("stone", (x, y), ahead, wide + 0.28, 0.16, z - 0.28, z + high + 0.28))
+                parts.append(arch("dark", (x, y), ahead, wide, 0.24, z, z + high))
+                parts.append(arch("stone", (x + ahead[0] * 0.7 * wide, y + ahead[1] * 0.7 * wide), ahead, 0.2 * wide, 0.28, z, z + 0.8 * high))
     return parts
 
 
@@ -661,15 +674,136 @@ def portlandhead():
     return found + [stand(0, 0, fence)]
 
 
+# Westerheversand: metres ahead of the camera and to the right of it of the tower on its mound.
+WARFT = (215.0, 22.0)
+
+
+def on_bearing(heading, ahead, aside, parts, yaw=0.0, *level):
+    """A building placed by metres ahead of the camera and to the right of it, turned by yaw from facing it."""
+    bearing = math.degrees(math.atan2(aside, ahead))
+    return heading + bearing, math.hypot(ahead, aside), yaw + bearing, parts, *level
+
+
+def striped_tower():
+    """The cast iron tower of Westerheversand, red with white bands."""
+    bands = ((-1.0, "red"), (7.0, "white"), (13.0, "red"), (19.0, "white"), (25.0, "red"), (31.0, "red"))
+
+    def wide(z):
+        return 4.3 - 1.4 * max(z, 0) / 31.0
+
+    parts = [loft(role, [(0, 0, wide(low), wide(low), low), (0, 0, wide(high), wide(high), high)], 24) for (low, role), (high, _) in zip(bands, bands[1:])]
+    for role, low, high, r0, r1, sides in (("dark", 31.0, 31.35, 4.1, 4.1, 24), ("red", 31.35, 34.2, 2.7, 2.7, 24), ("white", 34.2, 34.5, 3.2, 3.2, 24),
+                                          ("window", 34.5, 36.9, 1.9, 1.9, 12), ("dark", 36.9, 37.4, 2.3, 2.1, 12), ("dark", 37.4, 39.2, 2.1, 0.2, 12),
+                                          ("dark", 39.2, 40.6, 0.1, 0.05, 8)):
+        parts.append(loft(role, [(0, 0, r0, r0, low), (0, 0, r1, r1, high)], sides))
+    at = [(3.95 * math.cos(2 * math.pi * i / 20), 3.95 * math.sin(2 * math.pi * i / 20)) for i in range(21)]
+    for a, b in zip(at, at[1:]):
+        parts += [box("dark", a[0] - 0.05, a[0] + 0.05, a[1] - 0.05, a[1] + 0.05, 31.3, 32.5), beam("dark", (*a, 32.5), (*b, 32.5), 0.08, 0.08)]
+    for z in (4.0, 10.0, 16.0, 22.0, 28.0):
+        parts.append(box("window", -0.35, 0.35, -wide(z) - 0.06, -wide(z) + 0.6, z, z + 1.1))
+    return parts + [("lamp", [(0.0, 0.0, 35.7)], [])]
+
+
+def westerheversand():
+    """The lighthouse between its two keepers' houses, which are alike, on a mound in the salt marsh."""
+    ahead, aside = WARFT
+
+    def stand(deeper, right, parts, yaw=0.0):
+        return on_bearing(285.0, ahead + deeper, aside + right, parts, yaw)
+
+    found = [stand(0, 0, striped_tower())]
+    for side in (-1, 1):
+        found.append(stand(1.0, side * 17.0, house(15.0, 9.0, 3.6, 4.6, 5, "brick", "tile", door=2, chimneys=2), 6.0))
+    return found
+
+
+def round_mill():
+    """A mill of La Mancha: a whitewashed drum under a black cone, with the long pole that turns the cap."""
+    parts = [loft("chalk", [(0, 0, 3.75, 3.75, -1.0), (0, 0, 3.45, 3.45, 8.6)], 24),
+             loft("dark", [(0, 0, 3.75, 3.75, 8.5), (0, 0, 3.7, 3.7, 8.85)], 24),
+             loft("slate", [(0, 0, r, r, z) for r, z in ((3.65, 8.85), (2.3, 10.6), (0.9, 12.2), (0.1, 13.0))], 24)]
+    parts += [beam("wood", (0, 2.6, 10.4), (0, 9.5, 0.2), 0.3, 0.3)]
+    # Small windows under the cap, all round, and the door.
+    for turns in range(4):
+        parts += quarter([box("window", -0.3, 0.3, -3.55, -3.0, 6.9, 7.6)], turns)
+    parts += doorway(0.0, -3.72, 0.0, 1.0, 2.0, "wood")
+    return parts + [("sails", [(0.0, -4.3, 9.3), (8.6, -4.3, 9.3)], [])]
+
+
+def tower_mill():
+    """The mill of Vrátno: a whitewashed round tower under a red cone, with four lattice sails."""
+    parts = [loft("stone", [(0, 0, 3.45, 3.45, -1.0), (0, 0, 3.4, 3.4, 0.5)], 24),
+             loft("chalk", [(0, 0, 3.3, 3.3, 0.5), (0, 0, 2.85, 2.85, 6.4)], 24),
+             loft("wood", [(0, 0, 3.1, 3.1, 6.3), (0, 0, 3.1, 3.1, 6.65)], 24),
+             loft("tile", [(0, 0, r, r, z) for r, z in ((3.35, 6.6), (2.2, 8.3), (1.0, 10.0), (0.08, 11.3))], 24),
+             beam("wood", (0, -2.0, 7.3), (0, -3.6, 7.3), 0.45, 0.45)]
+    for x, z in ((-1.3, 3.6), (1.5, 2.0)):
+        front = -math.sqrt(3.2 ** 2 - x * x)
+        parts += [box("wood", x - 0.4, x + 0.4, front - 0.08, front + 0.6, z - 0.1, z + 0.9), box("window", x - 0.3, x + 0.3, front - 0.12, front - 0.08, z, z + 0.8)]
+    parts += doorway(0.4, -3.34, 0.0, 1.0, 2.0, "wood")
+    return parts + [("sails", [(0.0, -3.7, 7.3), (6.3, -3.7, 7.3)], [])]
+
+
+def pickets(start, end, seed):
+    """A weathered fence of pales, none quite like its neighbour."""
+    rng, (x0, y0), (x1, y1) = Random(seed), start, end
+    count = int(math.hypot(x1 - x0, y1 - y0) / 0.28)
+    parts = [beam("wood", (x0, y0, high), (x1, y1, high), 0.06, 0.1) for high in (0.35, 0.85)]
+    for i in range(count + 1):
+        x, y = x0 + (x1 - x0) * i / count, y0 + (y1 - y0) * i / count
+        parts.append(box("wood", x - 0.07, x + 0.07, y - 0.09, y - 0.05, -0.1, rng.uniform(1.05, 1.22)))
+    return parts
+
+
+# Where Bezděz stands, seen from the field below the mill of Vrátno.
+VRATNO = (50.443670, 14.703822)
+BEZDEZ = (50.54050, 14.71850)
+
+
+def vratno():
+    """The mill in its field, a timbered cottage beside it and the castle of Bezděz far behind."""
+    fence = pickets((-7.5, -5.5), (7.0, -5.8), 5) + pickets((7.0, -5.8), (13.0, 2.0), 6) + pickets((-7.5, -5.5), (-10.0, 3.0), 7)
+    north, east = (BEZDEZ[0] - VRATNO[0]) * 111_200, (BEZDEZ[1] - VRATNO[1]) * 111_200 * math.cos(math.radians(VRATNO[0]))
+    castle = [box("stone", -40, 40, -10, 10, -12.0, 9.0), drum("stone", 30, 0, 9.0, -12.0, 34.0), drum("stone", -38, 0, 8.0, -12.0, 17.0),
+              box("stone", -20, -6, -9, 9, 9.0, 18.0), box("stone", 0, 12, -9, 9, 9.0, 15.0)]
+    # What has no level of its own stands a metre deep in the ground.
+    return [(357.0, 33.0, 14.0, lift(tower_mill(), 1.0)), (357.0, 33.0, 0.0, lift(fence, 1.0)),
+            (16.0, 52.0, -28.0, lift(house(6.5, 4.6, 2.5, 3.0, 3, "wood", "slate"), 1.0)),
+            (math.degrees(math.atan2(east, north)), math.hypot(east, north), 0.0, castle)]
+
+
+# The crest of the ridge of Consuegra: metres ahead, to the right, and above the sea.
+CREST = ((-150, -4, 826), (0, 0, 830), (70, 8, 828), (150, -6, 833), (260, -30, 829), (380, -18, 838), (470, 6, 854), (560, 30, 846), (800, 90, 712), (1200, 140, 700))
+
+
+def consuegra():
+    """White mills in a file along the ridge, the castle at its end and the town below."""
+    def stand(ahead, aside, parts, yaw=0.0):
+        return on_bearing(150.0, ahead, aside, parts, yaw)
+
+    found = [stand(ahead, aside, round_mill(), yaw) for ahead, aside, yaw in (
+        (62, 13, 34), (112, -9, 26), (160, 3, 40), (214, -30, 30), (268, -26, 36), (322, -27, 28))]
+    # The castle: a long wall with round towers and the keep.
+    castle = [box("stone", -24, 24, -8, 8, -5.0, 11.0), box("stone", -9, 9, -7, 7, 11.0, 19.0), box("stone", -26, -18, -10, -1, -5.0, 15.0)]
+    for x, y, high in ((-24, -8, 13.0), (24, -8, 14.0), (24, 8, 13.0), (-2, -9, 15.0), (10, 5, 23.0)):
+        castle += [drum("stone", x, y, 5.0, -5.0, high), drum("stone", x, y, 5.4, high, high + 1.0)]
+    castle += [box("window", x, x + 0.8, -8.1, -8.0, 6.0, 7.6) for x in (-14.0, -7.0, 8.0, 15.0)]
+    found.append(stand(472, 8, castle, 20))
+    for bearing, away, count, spread, seed in ((128.0, 560.0, 90, 110.0, 21), (112.0, 820.0, 140, 170.0, 22), (176.0, 900.0, 80, 130.0, 23)):
+        found += village(bearing, away, count, spread, seed, ("tile",), ("white", "white", "plaster"))
+    return found
+
+
 # Where a town or a viewpoint keeps the woods away: bearing from the camera, metres, radius and how much of it is paved.
-CLEARINGS = {"fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900, 750.0, 0.75), (196, 3300, 1000.0, 0.75)]}
+CLEARINGS = {"vratno": [(6, 250, 190.0, 0.0), (6, 700, 320.0, 0.0), (6, 1400, 450.0, 0.0)], "fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900, 750.0, 0.75), (196, 3300, 1000.0, 0.75)]}
 # Terraces the DEM is too coarse for: bearing, metres, level above sea and radius of the flat top.
 MOUNDS = {"fuji": [(180, 80, 875.0, 14.0)]}
 
 # Metres the snow line lies higher than in the Alps: Fuji is bare in high summer.
-SNOW_RISE = {"fuji": 1400, "kinderdijk": -700, "portlandhead": -1200, "ansesource": 9000, "kelingking": 9000}
+SNOW_RISE = {"fuji": 1400, "kinderdijk": -700, "portlandhead": -1200, "westerheversand": -1100, "consuegra": 900, "ansesource": 9000, "kelingking": 9000}
 
 # Islands of the views: where, half the length east to west and north to south, and the height, in metres.
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}
 
-VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk, "portlandhead": portlandhead}
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk, "portlandhead": portlandhead,
+         "westerheversand": westerheversand, "consuegra": consuegra, "plitvice": lambda: plitvice.view(box), "vratno": vratno}
