@@ -22,7 +22,7 @@ Wszystko znajdziesz w oknie **Ustawienia…** w menu ikony. Zmiany działają od
 
 ### Wybór tła
 
-Na karcie **Tło** wybierz kraj, a potem obraz. Przy kilku monitorach najpierw wybierz monitor; każdy może mieć inne tło. To samo w menu ikony: **Tło → kraj → miejsce**.
+Na karcie **Tło** wybierz kraj, a potem obraz. Przy kilku monitorach najpierw wybierz monitor; każdy może mieć inne tło. To samo w menu ikony: **Tło → kraj → miejsce**. Gdy w oknie oznaczysz tła gwiazdką, menu pokaże tylko je i tło aktualnie wyświetlane.
 
 ### Ustawienie położenia
 

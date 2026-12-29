@@ -169,5 +169,7 @@
   "Downloading…": "Wird heruntergeladen…",
   "Download failed": "Herunterladen fehlgeschlagen",
   "Could not download the background {0}. Click here for the log.": "Der Hintergrund {0} konnte nicht heruntergeladen werden. Klicken Sie hier für das Protokoll.",
-  "A background not yet on this computer is downloaded from GitHub when you choose it.": "Ein Hintergrund, der noch nicht auf diesem Computer ist, wird bei der Auswahl von GitHub heruntergeladen."
+  "A background not yet on this computer is downloaded from GitHub when you choose it.": "Ein Hintergrund, der noch nicht auf diesem Computer ist, wird bei der Auswahl von GitHub heruntergeladen.",
+  "Show in the tray menu": "Im Menü des Infobereichs anzeigen",
+  "Once you star some backgrounds, the tray menu offers only those and the one shown.": "Sobald Hintergründe mit einem Stern markiert sind, zeigt das Menü nur diese und den aktuellen."
 }

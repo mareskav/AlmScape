@@ -9,6 +9,7 @@ The output is not a picture but what the wallpaper needs to light one itself:
     <scene>.json         its name and the camera
     <scene>-data.webp    R distance (logarithmic), G material, B land: the rest is sky, but lake under the horizon of a view in WATER
     <scene>-shadow.webp  sunlight reaching the point in the morning (R), at noon (G), in the evening (B)
+    <scene>-paint.webp   the colour of the buildings as its square root, for a view that has some
     <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree and depth of water, B how well
                          snow stays
 
@@ -882,6 +883,12 @@ class Material:
         self.feed(node.inputs[1], b)
         return node.outputs[0]
 
+    def grey(self, value):
+        node = self.node("ShaderNodeCombineXYZ")
+        for socket in node.inputs:
+            self.feed(socket, value)
+        return node.outputs[0]
+
     def attribute(self, name, kind):
         node = self.node("ShaderNodeAttribute", attribute_name=name, attribute_type=kind)
         return node.outputs["Fac"]
@@ -1047,11 +1054,88 @@ def materials(kind, classes, lie):
     return tuple(m.material for m in (ground, conifers, leafy, palmy, stones))
 
 
-BUILT = ("dark", "gold", "light", "white", "red", "window", "brick", "thatch")
+# What buildings are made of: two colours, between which every building has its own, the pattern (height and width
+# of a course in metres, how much one piece differs from the next, how dark the joint is) and how dirty it gets.
+PAINTS = {
+    "dark": ((0.085, 0.066, 0.052), (0.120, 0.095, 0.075), (0.25, 3.0, 0.3, 0.3), 0.3),
+    "wood": ((0.200, 0.135, 0.085), (0.130, 0.090, 0.060), (0.20, 3.0, 0.4, 0.4), 0.5),
+    "slate": ((0.090, 0.097, 0.110), (0.170, 0.155, 0.140), (0.32, 0.40, 0.5, 0.45), 0.4),
+    "tile": ((0.300, 0.130, 0.080), (0.170, 0.092, 0.072), (0.33, 0.36, 0.5, 0.45), 0.7),
+    "red": ((0.215, 0.088, 0.070), (0.185, 0.080, 0.066), (0.26, 0.45, 0.45, 0.4), 0.6),
+    "lacquer": ((0.340, 0.062, 0.036), (0.300, 0.056, 0.034), None, 0.7),
+    "green": ((0.045, 0.095, 0.060), (0.045, 0.095, 0.060), None, 0.4),
+    "gold": ((0.480, 0.340, 0.110), (0.480, 0.340, 0.110), None, 0.4),
+    "brick": ((0.265, 0.112, 0.074), (0.200, 0.092, 0.066), (0.13, 0.40, 0.55, -0.35), 0.7),
+    "thatch": ((0.215, 0.182, 0.135), (0.165, 0.145, 0.118), (0.9, 0.12, 0.25, 0.12), 0.9),
+    "white": ((0.740, 0.735, 0.710), (0.680, 0.690, 0.690), (0.21, 4.0, 0.08, 0.38), 0.5),
+    "chalk": ((0.690, 0.680, 0.650), (0.690, 0.680, 0.650), None, 1.0),
+    "fence": ((0.600, 0.590, 0.560), (0.600, 0.590, 0.560), None, 0.8),   # its heights are above the ground under it
+    "trim": ((0.720, 0.710, 0.680), (0.660, 0.655, 0.630), None, 0.35),
+    "plaster": ((0.680, 0.610, 0.490), (0.580, 0.575, 0.550), None, 0.8),
+    "light": ((0.500, 0.495, 0.480), (0.400, 0.400, 0.395), None, 0.8),
+    "stone": ((0.430, 0.410, 0.365), (0.330, 0.320, 0.295), (0.45, 0.80, 0.45, 0.3), 0.9),
+    "lime": ((0.530, 0.490, 0.410), (0.430, 0.400, 0.340), (0.42, 0.75, 0.45, 0.22), 1.3),
+    "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
+    "window": ((0.040, 0.050, 0.060), (0.055, 0.060, 0.065), None, 0.0),
+}
+
+
+AROUND = (0.42, 0.42, 0.37)
+
+
+def paint(m, role):
+    """The colour of a part of a building, as its square root, which is fairer to the dark ones: courses of brick,
+    boards or tiles, stains, dirt near the ground and the shade in every corner. Its place on the face and its height
+    come from raise_buildings()."""
+    one, two, courses, dirt = PAINTS[role]
+    place_, luck = m.node("ShaderNodeAttribute", attribute_name="facade").outputs["Vector"], m.attribute("luck", "GEOMETRY")
+    split = m.node("ShaderNodeSeparateXYZ")
+    m.feed(split.inputs[0], place_)
+    along, up, high = split.outputs
+    shade = 1.0
+    if courses:
+        tall, wide, differ, joint = courses
+        if role == "lime":
+            # Rubble as it came from the rock, in courses that no one drew with a line. Of its render only patches are left.
+            for axis, seed in ((0, 1.7), (1, 9.3)):
+                bent = m.math("MULTIPLY", m.math("SUBTRACT", m.noise(m.vector("ADD", place_, (seed, seed, seed)), 1.1, 3, 0.6), 0.5), 1.5)
+                along, up = (m.math("ADD", along, bent), up) if axis == 0 else (along, m.math("ADD", up, bent))
+            patch = m.noise(m.vector("ADD", m.geometry.outputs["Position"], (31, 7, 19)), 0.13, 5, 0.65)
+            render = m.math("MULTIPLY", m.math("SUBTRACT", patch, 0.52), 9.0)
+            render = m.math("MINIMUM", m.math("MAXIMUM", render, 0.0), 1.0)
+        row = m.math("DIVIDE", up, tall)
+        number = m.math("FLOOR", row)
+        piece = m.node("ShaderNodeCombineXYZ")
+        m.feed(piece.inputs[0], m.math("FLOOR", m.math("ADD", m.math("DIVIDE", along, wide), m.math("MULTIPLY", number, 0.5))))
+        m.feed(piece.inputs[1], number)
+        m.feed(piece.inputs[2], m.math("MULTIPLY", luck, 100))
+        each = m.node("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        m.feed(each.inputs["Vector"], piece.outputs[0])
+        shade = m.math("ADD", m.math("MULTIPLY", each.outputs["Value"], differ), 1 - differ / 2)
+        # The edge of a tile or board casts a shadow on the next; the mortar between bricks is pale.
+        shade = m.math("MULTIPLY", shade, m.math("SUBTRACT", 1.0, m.math("MULTIPLY", m.math("LESS_THAN", m.math("FRACT", row), 0.24), joint)))
+        if role == "lime":
+            shade = m.math("ADD", m.math("MULTIPLY", shade, m.math("SUBTRACT", 1.0, render)), m.math("MULTIPLY", render, 1.16))
+    if dirt:
+        spots = m.noise(m.vector("ADD", m.geometry.outputs["Position"], (3, 5, 7)), 0.45, 5, 0.62)
+        runs = m.noise(m.vector("MULTIPLY", place_, (2.6, 0.16, 0.16)), 1.0, 4, 0.6)
+        for pattern, much in ((spots, 0.9), (runs, 0.7)):
+            shade = m.math("MULTIPLY", shade, m.math("ADD", m.math("MULTIPLY", pattern, much * dirt), 1 - 0.5 * much * dirt))
+        # Rain splashes the soil up the foot of a wall.
+        foot = m.math("MAXIMUM", m.math("SUBTRACT", 1.0, m.math("DIVIDE", m.math("MAXIMUM", high, 0.0), m.math("ADD", 0.4, m.math("MULTIPLY", runs, 1.6)))), 0.0)
+        shade = m.math("MULTIPLY", shade, m.math("SUBTRACT", 1.0, m.math("MULTIPLY", foot, 0.45 * dirt)))
+    near = m.node("ShaderNodeAmbientOcclusion", samples=4)
+    near.inputs["Distance"].default_value = 0.8
+    shade = m.math("MULTIPLY", shade, m.math("ADD", 0.52, m.math("MULTIPLY", near.outputs["AO"], 0.48)))
+    spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(luck)))
+    root = m.node("ShaderNodeGamma")
+    m.feed(root.inputs["Color"], m.vector("MULTIPLY", spread, m.grey(shade)))
+    root.inputs["Gamma"].default_value = 0.5
+    return root.outputs[0]
 
 
 def built_material(kind, role):
-    """What the pass writes for a part of a building. Material: 0.8 dark, 0.9 gold, 1 light or, with a high tone, white; tone 1 marks a window, a half thatch, next to none red."""
+    """What the pass writes for a part of a building. Its material is 1, and only a window has a tone of 1."""
     m = Material(f"{role}-{kind}")
     if kind == "normal":
         m.emit(m.vector("ADD", m.vector("MULTIPLY", m.geometry.outputs["True Normal"], (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
@@ -1059,11 +1143,13 @@ def built_material(kind, role):
         camera = m.node("ShaderNodeCameraData")
         depth = m.math("DIVIDE", m.math("LOGARITHM", m.math("MAXIMUM", m.math("DIVIDE", camera.outputs["View Distance"], 10), 1), math.e),
                        math.log(FAR / 10))
-        m.emit(depth, {"light": 1.0, "white": 1.0, "gold": 0.9}.get(role, 0.8), 1.0)
+        m.emit(depth, 1.0, 1.0)
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         near.inputs["Distance"].default_value = 8
-        m.emit(near.outputs["AO"], {"window": 1.0, "white": 0.85, "red": 0.05, "brick": 0.165, "thatch": 0.5}.get(role, 0.3), 0.0)
+        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, 0.0)
+    elif kind == "paint":
+        m.emit(paint(m, role))
     else:
         surface = None
         for channel, sun in enumerate(SUNS):
@@ -1077,6 +1163,13 @@ def built_material(kind, role):
                 facing = both
             surface = facing.outputs[0]
         m.tree.links.new(surface, m.output.inputs["Surface"])
+    return m.material
+
+
+def plain_material():
+    """What the paint of the buildings has around them: grey as ground, so that their edges take on no odd colour."""
+    m = Material("no-paint")
+    m.emit((*AROUND, 1))
     return m.material
 
 
@@ -1099,7 +1192,7 @@ def sites(name, x, y, z, water):
 def clear_ground(share, x, y, found):
     """No trees grow where a building stands."""
     for (east, north, _), turn, parts in found:
-        points = np.array([v for _, vertices, _ in parts for v in vertices])
+        points = np.array([v for role, vertices, _ in parts for v in vertices if role != "shrub"] or [(0, 0, 0)])
         right, deep = points[:, 0], points[:, 1]
         u = (x - east) * math.cos(turn) + (y - north) * math.sin(turn)
         w = -(x - east) * math.sin(turn) + (y - north) * math.cos(turn)
@@ -1107,26 +1200,59 @@ def clear_ground(share, x, y, found):
     return share
 
 
-def raise_buildings(found, materials_of):
+def raise_buildings(found, materials_of, z):
     """The meshes of the buildings by role, to be dressed for every pass."""
     meshes = {}
-    for role in BUILT:
-        vertices, faces = [], []
-        for (east, north, foot), turn, parts in found:
+    for role in PAINTS:
+        vertices, faces, facade, lucks = [], [], [], []
+        for number, ((east, north, foot), turn, parts) in enumerate(found):
             c, s = math.cos(turn), math.sin(turn)
+            luck = random.Random(number).random()
             for kind, points, sides in parts:
                 if kind != role:
                     continue
                 first = len(vertices)
                 vertices += [(east + px * c - py * s, north + px * s + py * c, foot + pz - 1.0) for px, py, pz in points]
-                faces += [tuple(first + i for i in side) for side in sides]
+                if kind == "fence":
+                    vertices[first:] = [(px, py, float(bilinear(z, np.array([(py - Y_RANGE[0]) / STEP]), np.array([(px - X_RANGE[0]) / STEP]))[0]) + p[2])
+                                        for (px, py, _), p in zip(vertices[first:], points)]
+                for side in sides:
+                    faces.append(tuple(first + i for i in side))
+                    # Metres along the face and up it, and above the foot.
+                    corners = [Vector(points[i]) for i in side]
+                    normal = (corners[1] - corners[0]).cross(corners[2] - corners[0])
+                    level = Vector((-normal.y, normal.x, 0))
+                    level = level.normalized() if level.length > 1e-3 * normal.length else Vector((1, 0, 0))
+                    up = normal.normalized().cross(level)
+                    up = -up if up.z < 0 else up
+                    facade += [value for p in corners for value in (p.dot(level), p.dot(up), p.z)]
+                    lucks += [luck] * len(side)
         if not faces:
             continue
         mesh = new_mesh(f"built-{role}", vertices, faces, smooth_faces=False)
+        mesh.attributes.new("facade", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", facade)
+        mesh.attributes.new("luck", "FLOAT", "CORNER").data.foreach_set("value", lucks)
         mesh.materials.append(materials_of["data"][role])
         bpy.context.collection.objects.link(bpy.data.objects.new(f"built-{role}", mesh))
         meshes[role] = mesh
     return meshes
+
+
+def shrubs(found, x, y, z, leafy):
+    """The bushes about the houses."""
+    at = [(east + px * math.cos(turn) - py * math.sin(turn), north + px * math.sin(turn) + py * math.cos(turn), high)
+          for (east, north, _), turn, parts in found for role, points, _ in parts if role == "shrub" for px, py, high in points]
+    if not at:
+        return
+    px, py, high = np.array(at).T
+    foot = bilinear(z, (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP) - 0.15 * high
+    kind = rng.integers(3, size=px.shape)
+    for i in range(3):
+        own = kind == i
+        if own.any():
+            mesh = broadleaf(f"shrub{i}", 26)
+            mesh.materials.append(leafy)
+            scatter(f"shrub{i}", mesh, np.column_stack([px, py, foot])[own], 1.15 * high[own], 1.5 * high[own] ** 0.9, rng.random(own.sum()))
 
 
 def wheels(found, eye):
@@ -1226,6 +1352,8 @@ def preview(name, paths):
     depth, material = data[:, :, 0], data[:, :, 1]
     colours = np.array([[0.42, 0.42, 0.45], [0.24, 0.38, 0.12], [0.07, 0.14, 0.07], [0.05, 0.12, 0.07], [0.14, 0.09, 0.06], [0.05, 0.3, 0.35]])
     albedo = np.stack([np.interp(material, [0, 0.2, 0.4, 0.6, 0.8, 1], colours[:, i]) for i in range(3)], axis=-1)
+    if "paint" in paths:
+        albedo = np.where(material[:, :, None] > 0.72, read_render(paths["paint"]) ** 2, albedo)
     azimuth, altitude = map(math.radians, (135, 30))
     sun = np.array([math.sin(azimuth) * math.cos(altitude), math.cos(azimuth) * math.cos(altitude), math.sin(altitude)])
     direct = np.clip(normal @ sun, 0, 1) * (shadow[:, :, 0] + shadow[:, :, 1]) / 2
@@ -1307,9 +1435,12 @@ def build(name):
     conifers, leafy, palmy, stones = passes["data"][1:]
     found = sites(name, x, y, z, water)
     forest_share = clear_ground(forest_share, x, y, found)
-    built_materials = {kind: {role: built_material(kind, role) for role in BUILT} for kind in passes}
-    built = raise_buildings(found, built_materials)
+    if found:
+        passes["paint"] = [plain_material()] * 5
+    built_materials = {kind: {role: built_material(kind, role) for role in PAINTS} for kind in passes}
+    built = raise_buildings(found, built_materials, z)
     forest(x, y, z, forest_share, water, camera, conifers, leafy)
+    shrubs(found, x, y, z, leafy)
     if POLDER:
         banks(x, y, z, inside, leafy)
     if COAST:
@@ -1334,7 +1465,7 @@ def build(name):
         paths[kind] = OUT / f"{name}-{kind}.{'png' if PREVIEW else 'webp'}"
         bpy.context.scene.render.filepath = str(paths[kind])
         # Distance and material must stay exact (100 is lossless); the others may be a little off.
-        bpy.context.scene.render.image_settings.quality = {"data": 100, "normal": 80}.get(kind, 72)
+        bpy.context.scene.render.image_settings.quality = {"data": 100, "normal": 80, "paint": 85}.get(kind, 72)
         # Every sample tries only one of the three Suns.
         # Fewer different values along the edges make the lossless picture much smaller.
         bpy.context.scene.cycles.samples = 8 if PREVIEW else {"shadow": 72, "data": 12}.get(kind, 32)
@@ -1348,6 +1479,8 @@ def build(name):
         # Where the terrain of a long view ends, over a plain some 200 m up, in pictures 1.6 times as wide as high.
         **({"cloudBase": round(HORIZON - 1.6 * (camera.location.z - 200) / FARTHER[name] / (2 * math.tan(math.radians(FOV / 2))), 3)}
            if name in FARTHER else {}),
+        # Its buildings bring a picture of their colours.
+        **({"paint": True} if found else {}),
         **({"fields": True} if name in LOWLANDS else {}),
         # Up to this many metres above the water the leaves are reed and tall grass.
         **({"reeds": 3.5} if POLDER else {"reeds": 99} if COAST else {}),

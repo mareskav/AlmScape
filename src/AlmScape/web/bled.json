@@ -7,6 +7,7 @@
   "fov": 56.0,
   "horizon": 0.66,
   "height": 624,
+  "paint": true,
   "water": [
     0.022,
     0.105,

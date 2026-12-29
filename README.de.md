@@ -22,7 +22,7 @@ Alles findest du im Fenster **Einstellungen…** im Menü des Symbols. Änderung
 
 ### Hintergrund wählen
 
-Wähle auf der Seite **Hintergrund** ein Land und dann ein Bild. Bei mehreren Monitoren wählst du zuerst den Monitor; jeder kann einen eigenen Hintergrund haben. Dasselbe geht im Menü des Symbols: **Hintergrund → Land → Ort**.
+Wähle auf der Seite **Hintergrund** ein Land und dann ein Bild. Bei mehreren Monitoren wählst du zuerst den Monitor; jeder kann einen eigenen Hintergrund haben. Dasselbe geht im Menü des Symbols: **Hintergrund → Land → Ort**. Markierst du Hintergründe im Fenster mit einem Stern, zeigt das Menü nur diese und den aktuellen.
 
 ### Standort festlegen
 

@@ -85,10 +85,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         var menu = new ToolStripMenuItem(T(title));
         foreach (var country in Views.All.GroupBy(view => T(view.Country)).OrderBy(group => group.Key, StringComparer.CurrentCulture))
         {
-            var views = Choice(title, country.Select(view => (view.Id, view.Name)), current, chosen);
-            // Those still to be downloaded.
-            foreach (var (item, view) in views.DropDownItems.Cast<ToolStripMenuItem>().Zip(country))
-                if (!_files.Usable(view.Id)) item.ShortcutKeyDisplayString = "↓";
+            var views = ViewChoice(title, country, current, chosen);
             if (country.Any(view => view.Id == current))
             {
                 menu.Text = views.Text;
@@ -100,12 +97,29 @@ internal sealed class TrayMenu : ContextMenuStrip
         return menu;
     }
 
+    private ToolStripMenuItem ViewChoice(string title, IEnumerable<(string Id, string Name, string Country)> views,
+        string? current, Action<string> chosen)
+    {
+        var listed = views.ToArray();
+        var menu = Choice(title, listed.Select(view => (view.Id, view.Name)), current, chosen);
+        // Those still to be downloaded.
+        foreach (var (item, view) in menu.DropDownItems.Cast<ToolStripMenuItem>().Zip(listed))
+            if (!_files.Usable(view.Id)) item.ShortcutKeyDisplayString = "↓";
+        return menu;
+    }
+
+    /// <summary>The starred views and the current one, or all of them by country while none is starred.</summary>
+    private ToolStripMenuItem Offered(string title, string? current, Action<string> chosen) =>
+        _settings.Favourites.Count == 0
+            ? ByCountry(title, current, chosen)
+            : ViewChoice(title, Views.All.Where(view => _settings.Favourites.Contains(view.Id) || view.Id == current), current, chosen);
+
     /// <summary>The view of all monitors and, with more than one, of each of them.</summary>
     private ToolStripMenuItem ViewMenu()
     {
         var screens = Screen.AllScreens;
         var shown = screens.Select(screen => _settings.ViewFor(screen.DeviceName)).Distinct().ToArray();
-        var menu = ByCountry("Background", shown.Length == 1 ? shown[0] : null, id =>
+        var menu = Offered("Background", shown.Length == 1 ? shown[0] : null, id =>
         {
             _settings.View = id;
             _settings.MonitorViews.Clear();
@@ -121,7 +135,7 @@ internal sealed class TrayMenu : ContextMenuStrip
             var title = screen.Primary
                 ? T("Monitor {0} ({1} × {2}, main)", i + 1, screen.Bounds.Width, screen.Bounds.Height)
                 : T("Monitor {0} ({1} × {2})", i + 1, screen.Bounds.Width, screen.Bounds.Height);
-            menu.DropDownItems.Add(ByCountry(title, _settings.ViewFor(screen.DeviceName),
+            menu.DropDownItems.Add(Offered(title, _settings.ViewFor(screen.DeviceName),
                 id => _settings.MonitorViews[screen.DeviceName] = id));
         }
         return menu;

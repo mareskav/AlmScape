@@ -64,12 +64,18 @@ function showViews() {
     picture.src = `${id}-preview.webp`;
     tile.insertBefore(picture, tile.querySelector('span'));
     tile.append(document.createElement('small'));
+    const star = document.createElement('button');
+    Object.assign(star, { type: 'button', className: 'star', textContent: '★', onclick: () => set('favourite', id) });
+    tile.append(star);
     return tile;
   });
   [...$('views').children].forEach((tile, i) => {
-    const { country, files } = state.views[i];
+    const { country, files, favourite } = state.views[i];
     tile.hidden = !!chosenCountry && country !== chosenCountry;
-    const said = tile.lastChild;
+    const star = tile.querySelector('.star');
+    star.title = star.ariaLabel = t('Show in the tray menu');
+    star.ariaPressed = favourite;
+    const said = tile.querySelector('small');
     said.hidden = files === 'ready';
     if (files === 'missing') said.textContent = t('Not downloaded yet');
     if (files === 'downloading') said.textContent = t('Downloading…');

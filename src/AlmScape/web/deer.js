@@ -5,7 +5,7 @@
 
 /** Views with meadows and woods around. Deer do not live up among the glaciers. */
 export const DEER_VIEWS = ['eibsee', 'hallstatt', 'oeschinensee', 'watzmann'];
-export const MOST_PARTS = 40;
+export const MOST_PARTS = 72;
 
 const SLOT = 240;       // s, at most one visit in each
 const HEIGHT = 0.080;   // shoulder of a stag, in screen heights
@@ -42,75 +42,114 @@ function hoof(phase, walk) {
   return [reach * (smooth(swing) - 0.5) * walk, 0.13 * Math.sin(Math.PI * swing) * walk];
 }
 
-// The near antler of a stag standing with its head up, from where it grows out of the skull: beam, then tines.
+// The near antler of a stag standing with its head up, from where it grows out of the skull: the beam, then brow, bay
+// and tray tine and the crown. Points, each with the radius there.
 const ANTLER = [
-  [[0, 0], [-0.11, 0.12], 0.028, 0.024],
-  [[-0.11, 0.12], [-0.21, 0.31], 0.024, 0.021],
-  [[-0.21, 0.31], [-0.29, 0.55], 0.021, 0.017],
-  [[-0.29, 0.55], [-0.24, 0.82], 0.017, 0.007],
-  [[-0.02, 0.04], [0.23, 0.17], 0.017, 0.006],
-  [[-0.21, 0.31], [0.04, 0.46], 0.015, 0.006],
-  [[-0.29, 0.55], [-0.47, 0.73], 0.014, 0.005],
+  [[0, 0, 0.026], [-0.06, 0.07, 0.023], [-0.14, 0.17, 0.021], [-0.21, 0.30, 0.019], [-0.24, 0.44, 0.017], [-0.21, 0.58, 0.013], [-0.215, 0.74, 0.004]],
+  [[-0.02, 0.025, 0.015], [0.10, 0.04, 0.011], [0.17, 0.12, 0.004]],
+  [[-0.07, 0.09, 0.012], [0.03, 0.13, 0.009], [0.09, 0.21, 0.004]],
+  [[-0.22, 0.33, 0.013], [-0.11, 0.37, 0.010], [-0.05, 0.46, 0.004]],
+  [[-0.23, 0.51, 0.012], [-0.33, 0.66, 0.004]],
+  [[-0.21, 0.58, 0.011], [-0.12, 0.69, 0.004]],
 ];
 
 /**
- * The parts of one red deer: capsules [from, to, radius at each end, material, on the far side]. Materials: 0 coat,
- * 1 hoof, 2 antler. walk and graze are 0..1, phase counts step cycles, antlers is their size: 0 for a hind.
+ * The parts of one red deer: capsules [from, to, radius at each end, material, nearness]. Materials: 0 coat, 1 hoof,
+ * 2 antler, 3 mane, 4 the dark lower leg. Nearness is how far towards the viewer it is, negative on the far side.
+ * walk and graze are 0..1, phase counts step cycles, antlers is their size: 0 for a hind.
  */
 export function pose({ phase = 0, walk = 0, graze = 0, antlers = 0, time = 0 }) {
   const parts = [];
-  const add = (from, to, start, end, material = 0, far = 0) => parts.push({ from, to, radius: [start, end], material, far });
-  const bob = 0.012 * Math.sin(phase * 4 * Math.PI) * walk;
+  const add = (from, to, start, end, material = 0, near = 0) => parts.push({ from, to, radius: [start, end], material, near });
+  const between = ([ax, ay], [bx, by], t) => [ax + (bx - ax) * t, ay + (by - ay) * t];
+  const bob = 0.010 * Math.sin(phase * 4 * Math.PI) * walk;
   // Now and then an ear turns after a sound and the tail swishes.
   const flick = period => Math.max(Math.sin(time * 2 * Math.PI / period), 0) ** 40;
 
   // Left hind, left fore, right hind, right fore; the right ones are on the far side.
-  [[-0.46, 0, false, 0], [0.34, 0.25, true, 0], [-0.39, 0.5, false, 1], [0.41, 0.75, true, 1]].forEach(([x, offset, fore, far]) => {
-    const hip = [x, (fore ? 0.70 : 0.72) + bob];
+  [[-0.47, 0, false, 0.10], [0.35, 0.25, true, 0.10], [-0.41, 0.5, false, -0.12], [0.41, 0.75, true, -0.12]].forEach(([x, offset, fore, near]) => {
     const [ahead, lifted] = hoof(phase + offset, walk);
-    // At rest the hind hooves stand a little behind the hip.
-    const foot = [x + ahead + (fore ? 0.02 : -0.04) * (1 - walk), 0.045 + lifted];
-    const knee = joint(hip, foot, fore ? 0.34 : 0.37, fore ? 0.33 : 0.36, fore ? 1 : -1);
-    add(hip, knee, fore ? 0.105 : 0.165, fore ? 0.040 : 0.046, 0, far);
-    add(knee, foot, fore ? 0.036 : 0.040, 0.023, 0, far);
-    add([foot[0], foot[1] - 0.013], [foot[0] + 0.03, foot[1] - 0.017], 0.036, 0.028, 1, far);
+    if (fore) {
+      const elbow = [x, 0.655 + bob];
+      const fetlock = [x + ahead + 0.01, 0.095 + lifted];
+      const knee = joint(elbow, fetlock, 0.345, 0.225, 1);
+      add([x - 0.07, 0.84 + bob], [x + 0.03, 0.62 + bob], 0.10, 0.095, 0, near);   // shoulder
+      add(elbow, knee, 0.076, 0.031, 0, near);
+      add(knee, fetlock, 0.029, 0.020, 4, near);
+      foot(fetlock, near);
+    } else {
+      // At rest the hind hooves stand a little behind the hip.
+      const hip = [x, 0.77 + bob];
+      const fetlock = [x + ahead - 0.07, 0.095 + lifted];
+      const lean = -0.05 - 0.25 * ahead - 0.5 * lifted;
+      const hock = [fetlock[0] + lean, fetlock[1] + Math.sqrt(0.27 ** 2 - lean ** 2)];
+      const stifle = joint(hip, hock, 0.215, 0.235, 1);
+      add(hip, stifle, 0.150, 0.080, 0, near);
+      add([x - 0.08, 0.74 + bob], between(stifle, hock, 0.55), 0.110, 0.042, 0, near);
+      add(stifle, hock, 0.074, 0.032, 0, near);
+      add(hock, fetlock, 0.029, 0.021, 4, near);
+      foot(fetlock, near);
+    }
   });
+  function foot([x, y], near) {
+    add([x, y], [x + 0.035, y - 0.045], 0.025, 0.021, 4, near);
+    add([x + 0.035, y - 0.055], [x + 0.055, y - 0.070], 0.026, 0.022, 1, near);
+  }
 
-  add([-0.40, 0.80 + bob], [0.24, 0.76 + bob], 0.165, 0.215);
-  add([-0.52, 0.79 + bob], [-0.38, 0.76 + bob], 0.185, 0.205);
-  add([0.24, 0.73 + bob], [0.38, 0.75 + bob], 0.24, 0.20);
-  add([0.18, 0.90 + bob], [0.36, 0.89 + bob], 0.09, 0.10);
+  // A deep chest, a belly drawn up behind it, and a rounded rump.
+  add([0.25, 0.725 + bob], [-0.06, 0.765 + bob], 0.262, 0.205);
+  add([-0.06, 0.765 + bob], [-0.38, 0.790 + bob], 0.205, 0.180);
+  add([-0.38, 0.790 + bob], [-0.53, 0.775 + bob], 0.180, 0.155);
+  add([0.08, 0.905 + bob], [0.34, 0.900 + bob], 0.070, 0.095);
+  add([0.36, 0.70 + bob], [0.43, 0.76 + bob], 0.200, 0.165);
   const wag = flick(7.3);
-  add([-0.70, 0.87 + bob], [-0.77 - 0.09 * wag, 0.74 + 0.06 * wag + bob], 0.05, 0.03);
+  add([-0.66, 0.86 + bob], [-0.71 - 0.09 * wag, 0.74 + 0.06 * wag + bob], 0.034, 0.022);
 
   // The neck swings down to graze and stretches a little on the way. A stag's is heavy and maned.
   const nod = 0.025 * Math.sin(phase * 4 * Math.PI + 1) * walk + 0.015 * Math.sin(phase * 17) * graze;
-  const neck = (55 - 100 * graze) * (Math.PI / 180);
-  const long = 0.52 + 0.14 * graze;
-  const base = [0.40, 0.84 + bob];
+  const neck = (56 - 8 * walk - 102 * graze) * (Math.PI / 180);
+  const long = 0.53 + 0.15 * graze;
+  const base = [0.38, 0.82 + bob];
   const head = [base[0] + long * Math.cos(neck), base[1] + long * Math.sin(neck) + nod];
-  const look = (-22 - 50 * graze) * (Math.PI / 180);
+  const look = (-24 - 44 * graze) * (Math.PI / 180);
   const at = (length, turn = 0) => [head[0] + length * Math.cos(look + turn), head[1] + length * Math.sin(look + turn)];
-  add(base, head, antlers ? 0.175 : 0.140, antlers ? 0.092 : 0.075);
-  add(head, at(0.10), 0.104, 0.087);
-  add(at(0.10), at(0.285), 0.068, 0.034);
+  // It is bent: hollow above the withers, and below while grazing.
+  const sag = 0.045 * (1 - 2 * graze);
+  const middle = between(base, head, 0.5);
+  middle[0] += sag * Math.sin(neck);
+  middle[1] -= sag * Math.cos(neck);
+  const thick = antlers ? 1.10 : 0.80;
+  add(base, middle, 0.185 * thick, 0.125 * thick, antlers ? 3 : 0);
+  add(middle, head, 0.125 * thick, 0.082 * thick, antlers ? 3 : 0);
+  if (antlers) add([0.47, 0.70 + bob], between(middle, head, 0.55), 0.150, 0.088, 3);
+  // Skull, cheek and muzzle.
+  add(at(0.0), at(0.10), 0.080, 0.070);
+  add(at(0.035, -1.1), at(0.17, -0.18), 0.062, 0.040);
+  add(at(0.10), at(0.290), 0.064, 0.037);
   // Ears stand up and back from the head, the far one behind the near one.
-  const ear = (turn, far) => add(at(0.0, 1.9), at(0.24, turn), 0.043, 0.014, 0, far);
-  ear(2.45 + 0.5 * flick(5.1), 0);
-  ear(1.85 - 0.4 * flick(8.7), 1);
+  const ear = (turn, near) => {
+    add(at(0.055, 1.9), at(0.14, turn), 0.020, 0.032, 0, near);
+    add(at(0.14, turn), at(0.235, turn + 0.08), 0.032, 0.007, 0, near);
+  };
+  ear(2.50 + 0.4 * flick(5.1), 0.09);
+  ear(1.95 - 0.4 * flick(8.7), -0.09);
   if (antlers) {
     // They tip over with the head.
-    const tip = -50 * graze * (Math.PI / 180);
-    const [x0, y0] = at(0.07, 1.4);
-    for (const far of [0, 1]) {
+    const tip = -44 * graze * (Math.PI / 180);
+    const [x0, y0] = at(0.075, 1.35);
+    for (const far of [1, 0]) {
+      const size = antlers * (1 - 0.05 * far);
+      // Seen a little from the front, the far one leans the other way.
       const place = ([x, y]) => [
-        x0 + far * 0.10 + antlers * (x * Math.cos(tip) - y * Math.sin(tip)),
-        y0 + far * 0.01 + antlers * (x * Math.sin(tip) + y * Math.cos(tip)),
+        x0 + far * (0.035 + 0.12 * y) + size * (x * Math.cos(tip) - y * Math.sin(tip)),
+        y0 + size * (x * Math.sin(tip) + y * Math.cos(tip)),
       ];
-      for (const [from, to, start, end] of ANTLER) add(place(from), place(to), start, end, 2, far);
+      for (const line of ANTLER) {
+        line.slice(1).forEach((to, i) => add(place(line[i]), place(to), line[i][2], to[2], 2, far ? -0.1 : 0.1));
+      }
     }
   }
-  return { parts, muzzle: at(0.285), eye: at(0.095, 0.45), rump: [-0.66, 0.80 + bob] };
+  return { parts, muzzle: at(0.30), eye: at(0.095, 0.42), rump: [-0.66, 0.79 + bob] };
 }
 
 // The visit in seconds: walk in, graze, look about, walk on, graze, look, turn and walk out.
@@ -190,13 +229,13 @@ export function deerAt(seconds, view, { sunAltitude, rain = 0, snow = 0, storm =
   return animals;
 }
 
-/** The numbers for the shader: ends of the capsules and their radii, material and side. */
+/** The numbers for the shader: ends of the capsules and their radii, material and nearness. */
 export function packDeer({ parts }) {
   const ends = new Float32Array(4 * MOST_PARTS);
   const looks = new Float32Array(4 * MOST_PARTS);
   parts.forEach((part, i) => {
     ends.set([...part.from, ...part.to], 4 * i);
-    looks.set([...part.radius, part.material, part.far], 4 * i);
+    looks.set([...part.radius, part.material, part.near], 4 * i);
   });
   return { ends, looks, count: parts.length };
 }
