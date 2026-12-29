@@ -1,0 +1,24 @@
+{
+  "name": "Westerheversand Lighthouse",
+  "country": "Germany",
+  "latitude": 54.3733,
+  "longitude": 8.6398,
+  "heading": 285.0,
+  "fov": 46.0,
+  "horizon": 0.36,
+  "height": 4,
+  "paint": true,
+  "reeds": 3.5,
+  "water": [
+    0.045,
+    0.055,
+    0.05
+  ],
+  "lake": 0,
+  "lamp": [
+    22.0,
+    215.0,
+    34.48
+  ],
+  "snowRise": -1100
+}

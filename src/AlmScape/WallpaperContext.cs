@@ -239,6 +239,8 @@ internal sealed class WallpaperContext : ApplicationContext
             TellIfBroken();
         }
         if (!_locked) _updates.Tick();
+        // Not over a file with a mistake in it: only the user's own change may replace that.
+        if (!_locked && !_settings.Broken && _settings.Rotate(DateTime.Now)) SaveChange();
         if (!_locked && !_power.DisplayOff && _settings.FollowLocation && !_locating && DateTime.UtcNow >= _locateAt)
             _ = FollowAsync();
         if (_building) return;

@@ -1,0 +1,12 @@
+{
+  "name": "Plitvice Lakes",
+  "country": "Croatia",
+  "latitude": 44.8955,
+  "longitude": 15.614,
+  "heading": 0.0,
+  "fov": 48.0,
+  "horizon": 0.7,
+  "height": 539,
+  "paint": true,
+  "falls": true
+}

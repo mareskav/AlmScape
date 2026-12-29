@@ -1,4 +1,8 @@
 {
+  "Change background": "Cambiar el fondo",
+  "Every hour": "Cada hora",
+  "Every day": "Cada día",
+  "The starred backgrounds take turns, or all of them while none is starred.": "Se turnan los fondos con estrella, o todos si ninguno la tiene.",
   "Download AlmScape {0}…": "Descargar AlmScape {0}…",
   "Background": "Fondo",
   "Background: different on each monitor": "Fondo: distinto en cada monitor",
@@ -171,5 +175,11 @@
   "Could not download the background {0}. Click here for the log.": "No se pudo descargar el fondo {0}. Haga clic aquí para ver el registro.",
   "A background not yet on this computer is downloaded from GitHub when you choose it.": "Un fondo que aún no está en este equipo se descarga de GitHub al elegirlo.",
   "Show in the tray menu": "Mostrar en el menú de la bandeja",
-  "Once you star some backgrounds, the tray menu offers only those and the one shown.": "Cuando marques fondos con una estrella, el menú de la bandeja ofrecerá solo esos y el que se ve."
+  "Once you star some backgrounds, the tray menu offers only those and the one shown.": "Cuando marques fondos con una estrella, el menú de la bandeja ofrecerá solo esos y el que se ve.",
+  "Spain": "España",
+  "Croatia": "Croacia",
+  "Westerheversand Lighthouse": "Faro de Westerheversand",
+  "Consuegra windmills": "Molinos de Consuegra",
+  "Plitvice Lakes": "Lagos de Plitvice",
+  "Vrátno windmill": "Molino de Vrátno"
 }

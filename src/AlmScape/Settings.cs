@@ -60,11 +60,18 @@ internal sealed partial class Settings
     // Starred in the settings window; when there are some, the tray menu offers only these.
     public List<string> Favourites { get; set; } = [];
     public double PauseWhenCovered { get; set; } = 0.95;
+    public string Rotation { get; set; } = "off";  // how often View moves on, of Rotations
+    public string RotatedIn { get; set; } = "";    // the hour or day View was last moved on, or left, in
 
     public static readonly (string Id, string Name)[] TimesOfDay =
     [
         ("auto", "Automatic"), ("dawn", "Dawn"), ("morning", "Morning"), ("noon", "Noon"),
         ("afternoon", "Afternoon"), ("sunset", "Sunset"), ("night", "Night"),
+    ];
+
+    public static readonly (string Id, string Name)[] Rotations =
+    [
+        ("off", "Off"), ("hour", "Every hour"), ("day", "Every day"),
     ];
 
     public static readonly (string Id, string Name)[] ForecastViews =
@@ -192,6 +199,8 @@ internal sealed partial class Settings
         CardTransparency = Math.Clamp(CardTransparency, 0, 100);
         CardSize = Math.Clamp(CardSize, 60, 140);
         ForecastView = Known(ForecastView, ForecastViews, defaults.ForecastView);
+        Rotation = Known(Rotation, Rotations, defaults.Rotation);
+        RotatedIn ??= "";
         Quality = Known(Quality, AlmScape.Quality.Levels, defaults.Quality);
         Fps = Math.Clamp(Fps, 1, 60);
         RenderScale = Math.Clamp(RenderScale, 0.25, 1);
@@ -203,6 +212,27 @@ internal sealed partial class Settings
         TmepSensors = [.. (TmepSensors ?? []).Where(IsAddress)];
         MonitorViews = (MonitorViews ?? []).Where(pair => Views.All.Any(view => view.Id == pair.Value)).ToDictionary();
         Favourites = [.. (Favourites ?? []).Where(id => Views.All.Any(view => view.Id == id)).Distinct()];
+    }
+
+    /// <summary>
+    /// Moves View on when a new hour or day has begun: through the starred views, or all while none is starred.
+    /// A view picked by hand stays until the next one. True when there is something to save.
+    /// </summary>
+    public bool Rotate(DateTime now)
+    {
+        var period = Rotation == "off" ? ""
+            : now.ToString(Rotation == "hour" ? "yyyy-MM-dd HH" : "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (period == RotatedIn) return false;
+        // Just switched on, or the interval changed: the view shown has its whole turn first.
+        if (period.Length > 0 && period.Length == RotatedIn.Length)
+        {
+            var all = Views.All.Select(view => view.Id).ToList();
+            var at = all.IndexOf(View);
+            View = Enumerable.Range(1, all.Count).Select(step => all[(at + step) % all.Count])
+                .First(id => Favourites.Count == 0 || Favourites.Contains(id));
+        }
+        RotatedIn = period;
+        return true;
     }
 
     private static string Known(string? id, IEnumerable<(string Id, string Name)> choices, string fallback)

@@ -32,14 +32,15 @@ PALMS = {
     "kelingking": [(22, 236, 11), (30, 243, 13), (27, 231, 9), (88, 236, 12), (97, 243, 14), (104, 238, 10), (112, 250, 12)],
 }
 
-# Kelingking. The ridge that has the shape of a tyrannosaurus: right (in
-# the picture everything is mirrored, see cliffs() in build.py), ahead, height, half the width of its green back.
-RIDGE = ((2, -30, 122, 26), (0, 0, 119, 10), (-3, 30, 95, 5), (-6, 70, 70, 4), (-9, 120, 53, 3), (-17, 172, 42, 2.5), (-30, 212, 42, 4),
-         (-48, 256, 60, 15), (-64, 300, 74, 23), (-88, 340, 70, 22), (-118, 368, 50, 12), (-146, 382, 34, 7), (-166, 388, 22, 4))
+# Kelingking. The ridge that has the shape of a tyrannosaurus: right, ahead, height, half the width of its green back.
+# It runs away from the camera, sags into a neck and rises to the head; the jaw is the last, low branch to the right.
+RIDGE = ((2, -30, 122, 26), (0, 0, 119, 10), (-8, 40, 90, 5), (-20, 110, 62, 4), (-34, 190, 46, 4), (-48, 265, 62, 9),
+         (-56, 330, 80, 16), (-57, 372, 97, 9), (-50, 398, 74, 14), (-38, 420, 34, 8), (-30, 436, 8, 3))
 # The foot of the cliffs of the island, a closed line of (right, ahead).
 CLIFFS = ((-90, -200), (-70, 6), (0, 14), (40, 45), (104, 130), (154, 215), (170, 290), (186, 352), (226, 420), (214, 505), (262, 590), (340, 670), (322, 790),
           (420, 900), (452, 1060), (600, 1210), (980, 1330), (1400, 1330), (1400, -200))
-STACKS = ((196, 560, 12, 34), (178, 592, 7, 15), (300, 835, 13, 38), (-122, 470, 5, 7))
+# The islet off its back, to the left, and two more along the far coast: right, ahead, radius, height.
+STACKS = ((-150, 400, 34, 50), (300, 835, 13, 38), (240, 640, 9, 22))
 # The line of the water along its beach: right, ahead.
 SURF = ((-60, 318), (0, 306), (30, 290), (72, 281), (112, 287), (146, 306), (172, 340), (260, 460))
 

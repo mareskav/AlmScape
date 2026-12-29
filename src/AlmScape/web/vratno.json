@@ -1,0 +1,22 @@
+{
+  "name": "Vr\u00e1tno windmill",
+  "country": "Czechia",
+  "latitude": 50.44367,
+  "longitude": 14.703822,
+  "heading": 8.0,
+  "fov": 52.0,
+  "horizon": 0.32,
+  "height": 337,
+  "cloudBase": 0.304,
+  "paint": true,
+  "fields": true,
+  "sails": [
+    [
+      -4.73,
+      29.04,
+      4.59,
+      5.71,
+      2.66
+    ]
+  ]
+}

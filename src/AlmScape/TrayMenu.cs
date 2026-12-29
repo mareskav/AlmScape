@@ -124,7 +124,13 @@ internal sealed class TrayMenu : ContextMenuStrip
             _settings.View = id;
             _settings.MonitorViews.Clear();
         });
-        if (screens.Length < 2) return menu;
+        var rotation = Choice("Change background", Settings.Rotations, _settings.Rotation, id => _settings.Rotation = id);
+        if (screens.Length < 2)
+        {
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            menu.DropDownItems.Add(rotation);
+            return menu;
+        }
 
         if (shown.Length > 1) menu.Text = T("Background: different on each monitor");
         menu.DropDownItems.Insert(0, new ToolStripMenuItem(T("All monitors")) { Enabled = false });
@@ -138,6 +144,8 @@ internal sealed class TrayMenu : ContextMenuStrip
             menu.DropDownItems.Add(Offered(title, _settings.ViewFor(screen.DeviceName),
                 id => _settings.MonitorViews[screen.DeviceName] = id));
         }
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add(rotation);
         return menu;
     }
 

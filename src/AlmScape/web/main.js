@@ -389,6 +389,7 @@ function draw(now) {
     uSnow: tropic ? 0 : weather.snow,
     uStorm: weather.storm,
     uFields: camera.fields ? 1 : 0,
+    uFalls: camera.falls ? 1 : 0,
     uReeds: camera.reeds ?? 0,
     uWind: wind,
     uSquall: weather.gust - weather.wind,
