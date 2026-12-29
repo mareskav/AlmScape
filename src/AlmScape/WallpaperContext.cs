@@ -306,10 +306,10 @@ internal sealed class WallpaperContext : ApplicationContext
     private string Card(Screen monitor)
     {
         var (bounds, free) = (monitor.Bounds, monitor.WorkingArea);
-        var forecast = _weather.Forecast;
-        return new JsonObject
+        var corner = monitor.Primary ? _settings.ForecastCard : "off";
+        var card = new JsonObject
         {
-            ["corner"] = monitor.Primary ? _settings.ForecastCard : "off",
+            ["corner"] = corner,
             ["place"] = T(_settings.Place ?? ""),
             ["language"] = Language,
             ["layout"] = _settings.ForecastView,
@@ -323,7 +323,6 @@ internal sealed class WallpaperContext : ApplicationContext
                 ["bottom"] = bounds.Bottom - free.Bottom,
                 ["left"] = free.Left - bounds.Left,
             },
-            ["forecast"] = forecast,
             ["sensors"] = _tmep.Readings,
             ["shows"] = new JsonObject
             {
@@ -333,6 +332,8 @@ internal sealed class WallpaperContext : ApplicationContext
                 ["co2"] = _settings.SensorCo2,
             },
         }.ToJsonString();
+        // Put in as text: taking the whole answer apart twice a second would be a waste.
+        return $"{card[..^1]},\"forecast\":{(corner == "off" ? "null" : _weather.Forecast)}}}";
     }
 
     /// <summary>Makes the windows anew at the next tick.</summary>

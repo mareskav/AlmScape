@@ -139,12 +139,13 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global BEECH, POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
+    global BEECH, RAVINE, POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
     FOV, HORIZON = LENSES.get(name, LENS)
     ROCK_FROM = ROCKIER.get(name, ROCKY)
     TREELINE, ROCKLINE = LOWER.get(name, LINES)
     BEECH = name in KARST      # beech woods with a few firs
+    RAVINE = name == "oirase"  # looked at from the water, right under the trees
     LOWLAND, POLDER, COAST = name in LOWLANDS, name in POLDERS, name in SEAS
     SCRUB = SCRUBBY.get(name, 1.0)
     TROPIC = "sand" in SEAS.get(name, {})
@@ -632,7 +633,7 @@ def conifer(name, whorls, wide, loose, bare):
     return new_mesh(name, vertices, faces, smooth_faces=False)
 
 
-def broadleaf(name, puffs, leaves=170):
+def broadleaf(name, puffs, leaves=170, size_of=1.0):
     """A beech or maple one unit tall: a trunk and a dome of overlapping clumps, each of so many sprays of leaves."""
     vertices = [(0.02 * math.cos(a), 0.02 * math.sin(a), h) for h in (0, 0.4) for a in (0, 2.1, 4.2)]
     faces = [(s, (s + 1) % 3, (s + 1) % 3 + 3, s + 3) for s in range(3)]
@@ -647,7 +648,7 @@ def broadleaf(name, puffs, leaves=170):
             middle = centre + way * size * random.uniform(0.55, 1.1)
             a = way.cross(Vector([random.gauss(0, 1) for _ in range(3)])).normalized()
             b = (a.cross(way) + way * random.uniform(-0.6, 0.6)) * 0.7
-            spread = random.uniform(0.012, 0.024)
+            spread = random.uniform(0.012, 0.024) * size_of
             start = len(vertices)
             vertices += [middle - a * spread, middle + b * spread, middle + a * spread, middle - b * spread]
             faces.append((start, start + 1, start + 2, start + 3))
@@ -704,11 +705,12 @@ def scatter(name, mesh, points, tall, wide, tone, turned=None):
 def forest(x, y, z, share, water, camera, conifers, leafy):
     """Grows a closed forest where the ground is wooded and the camera can see it."""
     # The mixture: spruces and slimmer firs, larches higher up, beeches and maples lower down.
+    leaves_of = (1100, 0.40) if RAVINE else (170, 1.0)      # where they hang close by, the sprays must not look like cards
     kinds = {
         "spruce": [conifer(f"spruce{i}", n, w, 0.3, 0.04) for i, (n, w) in enumerate(((30, 0.17), (34, 0.15), (27, 0.19), (32, 0.16)))],
         "fir": [conifer(f"fir{i}", n, w, 0.25, 0.07) for i, (n, w) in enumerate(((34, 0.115), (30, 0.13)))],
         "larch": [conifer(f"larch{i}", n, w, 0.5, 0.12) for i, (n, w) in enumerate(((22, 0.18), (20, 0.16)))],
-        "broadleaf": [broadleaf(f"broadleaf{i}", n) for i, n in enumerate((26, 32, 22))],
+        "broadleaf": [broadleaf(f"broadleaf{i}", n, *leaves_of) for i, n in enumerate((26, 32, 22))],
     }
     for kind, meshes in kinds.items():
         for mesh in meshes:
@@ -1129,16 +1131,31 @@ PAINTS = {
     "lime": ((0.530, 0.490, 0.410), (0.430, 0.400, 0.340), (0.42, 0.75, 0.45, 0.22), 1.3),
     "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
     "pool": ((0.012, 0.150, 0.150), (0.016, 0.175, 0.165), None, 0.0),
-    "brook": ((0.050, 0.075, 0.068), (0.060, 0.088, 0.078), None, 0.0),
     "moss": ((0.055, 0.125, 0.022), (0.200, 0.210, 0.045), None, 0.9),
     "wet": ((0.070, 0.072, 0.070), (0.125, 0.120, 0.110), None, 0.8),
     "bark": ((0.060, 0.047, 0.036), (0.135, 0.115, 0.095), None, 0.8),
+    "stream": ((0.040, 0.062, 0.054), (0.760, 0.790, 0.800), None, 0.0),    # smooth and foaming, see flow()
     "fall": ((0.700, 0.750, 0.770), (0.660, 0.720, 0.750), None, 0.0),
     "window": ((0.040, 0.050, 0.060), (0.055, 0.060, 0.065), None, 0.0),
 }
 
 
+ROUND = ("stream", "moss", "wet")     # what has no flat faces
 AROUND = (0.42, 0.42, 0.37)
+
+
+def flow(m):
+    """How much of a stream is foam: drawn out along its way, finer than the net that oirase.water() gives."""
+    at = m.node("ShaderNodeAttribute", attribute_name="facade").outputs["Vector"]     # across, along, whiteness
+    split = m.node("ShaderNodeSeparateXYZ")
+    m.feed(split.inputs[0], at)
+    broad = m.noise(m.vector("MULTIPLY", at, (1.0, 0.24, 0.0)), 1.5, 5, 0.6)
+    # Its threads wander with the water rather than run dead straight.
+    bent = m.vector("ADD", m.vector("MULTIPLY", at, (1.0, 0.13, 0.0)), m.vector("MULTIPLY", m.grey(broad), (0.9, 0.0, 0.0)))
+    threads = m.noise(bent, 7.0, 4, 0.65)
+    foam = m.math("ADD", split.outputs[2], m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", broad, 0.5), 2.0),
+                                                  m.math("MULTIPLY", m.math("SUBTRACT", threads, 0.5), 1.3)))
+    return m.math("MINIMUM", m.math("MAXIMUM", m.math("DIVIDE", m.math("SUBTRACT", foam, 0.10), 0.80), 0.0), 1.0)
 
 
 def paint(m, role):
@@ -1186,13 +1203,15 @@ def paint(m, role):
     near.inputs["Distance"].default_value = 0.8
     shade = m.math("MULTIPLY", shade, m.math("ADD", 0.52, m.math("MULTIPLY", near.outputs["AO"], 0.48)))
     spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(luck)))
+    if role == "stream":
+        spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(flow(m))))
     if role == "moss":
         # Cushions of moss, thickest on top, with the grey stone showing through down the sides.
         here = m.geometry.outputs["Position"]
         fine = m.noise(here, 7.0, 4, 0.7)
         spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(m.noise(here, 1.7, 3, 0.6))))
         upright = m.node("ShaderNodeSeparateXYZ")
-        m.feed(upright.inputs[0], m.geometry.outputs["True Normal"])
+        m.feed(upright.inputs[0], m.geometry.outputs["Normal"])
         green = m.math("ADD", m.math("MULTIPLY", upright.outputs["Z"], 1.6), m.math("MULTIPLY", m.math("SUBTRACT", m.noise(here, 1.1, 5, 0.65), 0.5), 9.0))
         green = m.math("MINIMUM", m.math("MAXIMUM", m.math("ADD", green, 0.2), 0.0), 1.0)
         rock = m.vector("MULTIPLY", (0.115, 0.108, 0.095), m.grey(m.math("ADD", fine, 0.45)))
@@ -1208,7 +1227,16 @@ def built_material(kind, role):
     """What the pass writes for a part of a building. Its material is 1, and only a window has a tone of 1."""
     m = Material(f"{role}-{kind}")
     if kind == "normal":
-        m.emit(m.vector("ADD", m.vector("MULTIPLY", m.geometry.outputs["True Normal"], (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
+        facing = m.geometry.outputs["True Normal"]
+        if role in ROUND:
+            facing = m.geometry.outputs["Normal"]
+        if role in ("moss", "wet"):
+            here = m.geometry.outputs["Position"]
+            bump = m.node("ShaderNodeBump")
+            m.feed(bump.inputs["Height"], m.math("ADD", m.noise(here, 2.4, 6, 0.62), m.math("MULTIPLY", m.noise(here, 16.0, 3, 0.7), 0.25 if role == "moss" else 0.08)))
+            bump.inputs["Distance"].default_value = 0.30
+            facing = bump.outputs["Normal"]
+        m.emit(m.vector("ADD", m.vector("MULTIPLY", facing, (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
     elif kind == "data":
         camera = m.node("ShaderNodeCameraData")
         depth = m.math("DIVIDE", m.math("LOGARITHM", m.math("MAXIMUM", m.math("DIVIDE", camera.outputs["View Distance"], 10), 1), math.e),
@@ -1217,7 +1245,8 @@ def built_material(kind, role):
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         near.inputs["Distance"].default_value = 8
-        m.emit(near.outputs["AO"], 1.0 if role == "window" else 0.3, {"pool": 1.0, "brook": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
+        tone = m.math("MULTIPLY", flow(m), 0.5) if role == "stream" else 1.0 if role == "window" else 0.3
+        m.emit(near.outputs["AO"], tone, {"pool": 1.0, "stream": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
     elif kind == "paint":
         m.emit(paint(m, role))
     else:
@@ -1282,12 +1311,16 @@ def raise_buildings(found, materials_of, z):
                 if kind != role:
                     continue
                 first = len(vertices)
-                vertices += [(east + px * c - py * s, north + px * s + py * c, foot + pz - 1.0) for px, py, pz in points]
+                vertices += [(east + px * c - py * s, north + px * s + py * c, foot + pz - 1.0) for px, py, pz, *_ in points]
                 if kind == "fence":
                     vertices[first:] = [(px, py, float(bilinear(z, np.array([(py - Y_RANGE[0]) / STEP]), np.array([(px - X_RANGE[0]) / STEP]))[0]) + p[2])
                                         for (px, py, _), p in zip(vertices[first:], points)]
                 for side in sides:
                     faces.append(tuple(first + i for i in side))
+                    lucks += [luck] * len(side)
+                    if kind == "stream":
+                        facade += [value for i in side for value in (points[i][3], points[i][1], points[i][4])]
+                        continue
                     # Metres along the face and up it, and above the foot.
                     corners = [Vector(points[i]) for i in side]
                     normal = (corners[1] - corners[0]).cross(corners[2] - corners[0])
@@ -1296,10 +1329,9 @@ def raise_buildings(found, materials_of, z):
                     up = normal.normalized().cross(level)
                     up = -up if up.z < 0 else up
                     facade += [value for p in corners for value in (p.dot(level), p.dot(up), p.z)]
-                    lucks += [luck] * len(side)
         if not faces:
             continue
-        mesh = new_mesh(f"built-{role}", vertices, faces, smooth_faces=False)
+        mesh = new_mesh(f"built-{role}", vertices, faces, smooth_faces=role in ROUND)
         mesh.attributes.new("facade", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", facade)
         mesh.attributes.new("luck", "FLOAT", "CORNER").data.foreach_set("value", lucks)
         mesh.materials.append(materials_of["data"][role])
@@ -1572,6 +1604,8 @@ def build(name):
         **({"paint": True} if found else {}),
         **({"fields": True} if name in LOWLANDS else {}),
         **({"falls": True} if name in KARST else {}),
+        # Metres from the water of a stream up to the camera.
+        **({"stream": round(camera.location.z - oirase.BASE, 2)} if RAVINE else {}),
         # Up to this many metres above the water the leaves are reed and tall grass.
         **({"reeds": 3.5} if POLDER else {"reeds": 99} if COAST else {}),
         **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),

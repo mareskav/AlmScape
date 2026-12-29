@@ -800,8 +800,9 @@ CLEARINGS = {"vratno": [(6, 250, 190.0, 0.0), (6, 700, 320.0, 0.0), (6, 1400, 45
 # Terraces the DEM is too coarse for: bearing, metres, level above sea and radius of the flat top.
 MOUNDS = {"fuji": [(180, 80, 875.0, 14.0)]}
 
-# Metres the snow line lies higher than in the Alps: Fuji is bare in high summer.
-SNOW_RISE = {"fuji": 1400, "kinderdijk": -700, "portlandhead": -1200, "westerheversand": -1100, "consuegra": 900, "ansesource": 9000, "kelingking": 9000}
+# Metres the snow line lies higher than in the Alps: Fuji is bare in high summer, and so are the
+# meadows round the Riffelsee in the dry valley of Zermatt.
+SNOW_RISE = {"fuji": 1400, "matterhorn": 500, "kinderdijk": -700, "portlandhead": -1200, "westerheversand": -1100, "consuegra": 900, "oirase": -1000, "ansesource": 9000, "kelingking": 9000}
 
 # Islands of the views: where, half the length east to west and north to south, and the height, in metres.
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}

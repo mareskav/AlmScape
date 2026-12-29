@@ -13,6 +13,8 @@ const VALLEY = { spring: 'green', summer: 'green', autumn: 'green', winter: 'win
 // In spring the land up here is still under snow.
 const ALPINE = { spring: 'alpine-winter', summer: 'alpine-green', autumn: 'alpine-green', winter: 'alpine-winter' };
 
+// The sheet with the bushes. Its snowy one makes white balls of them, over fields that mostly lie bare in winter.
+const LOWLAND = { spring: 'alpine-green', summer: 'alpine-green', autumn: 'alpine-green', winter: 'alpine-green' };
 // Palms are green all the year round.
 const TROPICS = { spring: 'tropic-green', summer: 'tropic-green', autumn: 'tropic-green', winter: 'tropic-green' };
 
@@ -144,7 +146,6 @@ const STANDS = {
       left('young', 0.16, 0.30, -0.06, true),
       right('sapling', 0.13, 0.27, -0.03),
     ],
-    ground: () => 0,
   },
   // Low ground: nothing that would hide a mill, a tree only at the left edge.
   kinderdijk: {
@@ -152,7 +153,6 @@ const STANDS = {
     stand: [
       left('broadleaf', 0.50, 0.015, -0.05),
     ],
-    ground: () => 0,
   },
   // Spruces frame the lighthouse on the left; on the right the sea lies open.
   portlandhead: {
@@ -161,18 +161,15 @@ const STANDS = {
       left('spruce', 0.62, -0.02, -0.10),
       left('young', 0.24, 0.10, -0.08, true),
     ],
-    ground: () => 0,
   },
   // Open marsh and a bare ridge: only low bushes in the corners.
   westerheversand: {
-    sheets: { ...ALPINE, spring: 'alpine-green' },   // the sheet with the bushes
+    sheets: LOWLAND,
     stand: [left('shrub', 0.09, 0.03, -0.03), right('shrub', 0.07, 0.01, -0.03, true)],
-    ground: () => 0,
   },
   consuegra: {
-    sheets: { ...ALPINE, spring: 'alpine-green' },   // the sheet with the bushes
+    sheets: LOWLAND,
     stand: [left('shrub', 0.15, 0.02, -0.04), right('shrub', 0.11, 0.00, -0.04, true)],
-    ground: () => 0,
   },
   // One palm leans over the beach, of another beyond the edge only the crown reaches in.
   ansesource: {
@@ -182,7 +179,6 @@ const STANDS = {
       left('palm', 0.93, 0.14, 0.02),
       left('scrub', 0.15, 0.02, -0.03),
     ],
-    ground: () => 0,
   },
   kelingking: {
     sheets: TROPICS,
@@ -194,7 +190,6 @@ const STANDS = {
       left('scrub', 0.15, 0.10, -0.03),
       right('scrub', 0.13, 0.40, -0.06),
     ],
-    ground: () => 0,
   },
   // From the rim of the canyon: the beeches beside the viewpoint, at the edges of the picture.
   plitvice: {
@@ -219,7 +214,7 @@ const STANDS = {
   },
   // A few bushes at the edge of the field, clear of the mill and its fence.
   vratno: {
-    sheets: { ...ALPINE, spring: 'alpine-green' },
+    sheets: LOWLAND,
     stand: [left('shrub', 0.13, 0.01, -0.04), right('shrub', 0.09, 0.00, -0.04, true)],
   },
   bled: {
@@ -249,7 +244,8 @@ const STANDS = {
 };
 
 // Three colours for what is grey on the green sheets: most leaves are between the first two, the rest and the
-// flowers have the third. In winter those of autumn or spring stay until the snowy sheet takes over.
+// flowers have the third. In winter those of autumn or spring stay until the snowy sheet takes over;
+// only the shrubs stand without one and have bare twigs.
 const COLOURS = {
   broadleaf: {
     spring: [[0.28, 0.35, 0.16], [0.44, 0.51, 0.26], [0.89, 0.79, 0.79]],
@@ -265,6 +261,7 @@ const COLOURS = {
     spring: [[0.17, 0.24, 0.12], [0.27, 0.34, 0.18], [0.35, 0.43, 0.23]],
     summer: [[0.12, 0.19, 0.10], [0.22, 0.30, 0.15], [0.50, 0.16, 0.22]],
     autumn: [[0.33, 0.15, 0.10], [0.51, 0.19, 0.13], [0.59, 0.35, 0.19]],
+    winter: [[0.17, 0.13, 0.09], [0.26, 0.20, 0.14], [0.33, 0.27, 0.19]],
   },
   meadow: {
     spring: [[0.21, 0.27, 0.12], [0.35, 0.42, 0.20], [0.84, 0.71, 0.35]],
@@ -309,11 +306,12 @@ export function treesOf(view, season) {
 
 /** Per tree how much the wind moves it, and its three colours as nine numbers, mixed as the seasons are. */
 export function dressTrees({ sheet, stand }, season) {
-  const { winter, ...shares } = sharesOf(season);
-  const all = 1 - winter;
+  const { winter, ...others } = sharesOf(season);
   const colours = stand.flatMap(({ sprite }) => {
     const by = COLOURS[sprite === 'ground' ? (sheet.startsWith('alpine') ? 'alp' : 'meadow') : sprite];
     if (!by) return PLAIN.flat();
+    const shares = by.winter ? { ...others, winter } : others;
+    const all = by.winter ? 1 : 1 - winter;
     if (all <= 0) return by.autumn.flat();
     return by.summer.flat().map((_, i) => Object.entries(shares)
       .reduce((sum, [name, share]) => sum + (by[name].flat()[i] * share) / all, 0));
@@ -322,13 +320,13 @@ export function dressTrees({ sheet, stand }, season) {
 }
 
 /**
- * How much snow lies on them, 0..1: the rule of the shader for the land, at the height of the camera. In winter
- * never little, or the trees stand dark in a white land.
+ * How much snow lies on them, 0..1: the rule of the shader for the land, at the height of the camera. On the snowy
+ * sheet in winter never little, or the trees stand dark in a white land.
  */
-export function snowOnTrees({ snowLine, winter = 0 }, lying, height) {
+export function snowOnTrees({ snowLine, winter = 0 }, lying, height, green = false) {
   const line = snowLine * (1 - lying);
   const t = Math.min(Math.max((height - line + 350) / 700, 0), 1);
-  return Math.max(t * t * (3 - 2 * t), 0.65 * winter);
+  return Math.max(t * t * (3 - 2 * t), green ? 0 : 0.65 * winter);
 }
 
 /**

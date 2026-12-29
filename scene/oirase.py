@@ -7,7 +7,7 @@ import random
 
 import numpy as np
 
-from beaches import granite
+from beaches import granite, noise3
 
 BASE = 250.0      # metres above sea level of the water in front
 STEPS = ((15, 0.45), (25, 0.35), (34, 0.50), (47, 0.30), (59, 0.45), (76, 0.40), (96, 0.55))   # (ahead, height)
@@ -85,71 +85,52 @@ ROCKS = ((21, 1.6, 1.0, 1.0), (11, -4.6, 1.5, 1.0), (14, 4.9, 1.2, 0.8), (31, -2
          (46, -0.5, 0.9, 0.7), (58, 2.0, 1.3, 1.0), (8, 5.6, 1.6, 1.1), (27, -5.0, 1.8, 1.4))
 
 
+def whiteness(u, y, rocks):
+    """How much of the water is foam, before the fine pattern of build.flow(): white below the lips of the steps and in
+    the wakes of the boulders, at (right of the middle, ahead, half width), darker where it runs smoothly."""
+    white = 0.30 + 0.20 * waves(u * 1.1, y * 0.22, 3)
+    for number, (away, high) in enumerate(STEPS):
+        after = away + 2.2 * waves(u, 0.0, number) + 0.5 - y
+        white = np.maximum(white, np.where(after > 0, (0.75 + 0.6 * high) * np.exp(-after / (5.5 + 1.5 * waves(u * 1.7, 0.0, number + 9))), 0))
+    for aside, away, half in rocks:
+        after = away + 0.7 * half - y
+        wide = 1.15 * half + 0.10 * np.maximum(after, 0)
+        white = np.maximum(white, np.where(after > 0, 0.95 * np.exp(-((u - aside) / wide) ** 2 - after / (3.2 * half)), 0))
+    return white
+
+
+def water(rocks):
+    """The surface, as a net whose points also say how far they are from the middle and how white the water is there."""
+    ahead = np.concatenate([np.arange(2.0, 45.0, 0.15), np.arange(45.0, 150.5, 0.5)])[:, None]
+    u = (half_width(ahead) + 2.5) * np.linspace(-1, 1, 101)
+    y = np.broadcast_to(ahead, u.shape)
+    white = whiteness(u, y, rocks)
+    # It heaves over what lies on the bed.
+    z = level(y, u) + 0.07 * waves(u * 1.9, y * 1.3, 4) + 0.04 * waves(u * 4.7, y * 2.6, 5)
+    points = np.stack([middle(y) + u, y, z, u, white], axis=-1).reshape(-1, 5).tolist()
+    index = np.arange(u.size).reshape(u.shape)
+    faces = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1).reshape(-1, 4).tolist()
+    return "stream", points, faces
+
+
 def view():
     """The parts that the ground cannot hold: the water, boulders, trunks and bushes."""
-    parts, dice = [], random.Random(7)
-
-    def quad(role, corners):
-        parts.append((role, [(float(a), float(b), float(c)) for a, b, c in corners], [(0, 1, 2, 3)]))
-
-    # The water as a fine net of triangles, cut along the edge of the foam so that the edge is smooth: white below
-    # the lips of the steps and in streaks that run downstream, dark between them.
-    def white(u, y):
-        below = 0.0
-        for n, (away, _) in enumerate(STEPS):
-            lip = away + 2.2 * float(waves(u, 0.0, n))
-            if y < lip + 0.5:
-                below = max(below, math.exp(-max(lip - y, 0) / 3.0))
-        streak = 0.6 * float(waves(u * 2.6, y * 0.35, 3)) + 0.4 * float(waves(u * 6.1, y * 1.1, 8))
-        threads = max(float(waves(u * 7.5, y * 0.9, 6)), float(waves(u * 4.3, y * 0.5, 1)))
-        return max(below * 0.75 + streak + 0.12 * float(waves(u * 9, y * 3.1, 4)) - 0.16, threads - 0.46)
-
-    def cut(corners):
-        """A triangle of (u, y, whiteness) as the piece of it that is foam and the piece that is not."""
-        foamy, dark = [], []
-        for here, after in zip(corners, corners[1:] + corners[:1]):
-            (foamy if here[2] > 0 else dark).append(here)
-            if (here[2] > 0) != (after[2] > 0):
-                t = here[2] / (here[2] - after[2])
-                between = tuple(p + (q - p) * t for p, q in zip(here, after))
-                foamy.append(between)
-                dark.append(between)
-        return ("fall", foamy), ("brook", dark)
-
-    ys = np.concatenate([np.arange(2.0, 45.0, 0.2), np.arange(45.0, 150.5, 0.5)])
-    for start, stop, across in ((2.0, 45.0, 80), (45.0, 150.0, 40)):
-        rows = [[(u, float(y), white(u, float(y))) for u in (float(half_width(y) + 2.5) * (2 * i / across - 1) for i in range(across + 1))]
-                for y in ys[(ys >= start) & (ys <= stop)]]
-        for near, far in zip(rows, rows[1:]):
-            for i in range(across):
-                for triangle in ([near[i], near[i + 1], far[i + 1]], [near[i], far[i + 1], far[i]]):
-                    for role, piece in cut(triangle):
-                        if len(piece) > 2:
-                            parts.append((role, [(float(middle(y)) + u, float(y), float(level(y, u))) for u, y, _ in piece],
-                                          [tuple(range(len(piece)))]))
+    parts, dice, rocks = [], random.Random(7), []
 
     points, faces = ball(4)
 
     def boulder(role, x, y, z, half, high, seed):
         rock = granite(points, (half, half * dice.uniform(0.7, 1.1), high / 0.62), seed)
+        # Broken and pitted, where the granite of a beach is polished.
+        rock = rock * (1 + 0.34 * (noise3(rock * 1.1 / half + 5, seed) - 0.5) + 0.16 * (noise3(rock * 3.1 / half + 11, seed) - 0.5))[:, None]
+        rocks.append((float(x - middle(y)), float(y), half))
         turn = dice.uniform(0, math.pi)
         c, s = math.cos(turn), math.sin(turn)
         parts.append((role, [(float(x + p[0] * c - p[1] * s), float(y + p[0] * s + p[1] * c), float(z + p[2])) for p in rock], faces))
 
-    def foam(x, y, half):
-        """The wake of a boulder, towards the camera."""
-        for _ in range(26):
-            back = dice.random() ** 1.5 * half * 3.0
-            px = x + dice.uniform(-1, 1) * half * (1.3 - back / (half * 4))
-            py = y - back + half * 0.5
-            z = float(level(py, px - float(middle(py)))) + 0.09
-            long, thin = dice.uniform(0.3, 1.0), dice.uniform(0.06, 0.18)
-            quad("fall", [(px - thin, py, z), (px, py - long, z), (px + thin, py, z), (px, py + long, z)])
-
     for number, (y, aside, half, high) in enumerate(ROCKS):
         x = float(middle(y)) + aside
         boulder("moss", x, y, float(level(y, aside)), half, high, 300 + number)
-        foam(x, y, half)
     # Any number of them along both edges, mossy, and a few bare and wet.
     seed = 320
     for side in (-1, 1):
@@ -162,6 +143,7 @@ def view():
                         float(level(y)) + dice.uniform(-0.1, 0.35), half, half * dice.uniform(0.6, 0.95), seed)
                 seed += 1
             y += dice.uniform(1.4, 2.6)
+    parts.append(water(rocks))
 
     def limb(start, end, thick, thin, bend):
         """A trunk or bough that tapers and is bowed."""

@@ -390,6 +390,7 @@ function draw(now) {
     uStorm: weather.storm,
     uFields: camera.fields ? 1 : 0,
     uFalls: camera.falls ? 1 : 0,
+    uStream: camera.stream ?? 0,
     uReeds: camera.reeds ?? 0,
     uWind: wind,
     uSquall: weather.gust - weather.wind,
@@ -515,7 +516,7 @@ function drawStand(trees, values, shown) {
   const { bends, hubs, colours } = dressTrees(trees, sky.season);
   use(woods, {
     ...values,
-    uTreeSnow: camera.sea?.sand ? 0 : snowOnTrees(sky.season, weather.ground, camera.height - (camera.snowRise ?? 0)),
+    uTreeSnow: camera.sea?.sand ? 0 : snowOnTrees(sky.season, weather.ground, camera.height - (camera.snowRise ?? 0), trees.green),
     uGreen: trees.green ? 1 : 0,
     uShown: Math.min(Math.max(shown, 0), 1),
   });

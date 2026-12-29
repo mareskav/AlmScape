@@ -38,6 +38,7 @@ uniform float uStorm;
 uniform float uReeds;     // up to so many metres above the lake there is reed, not trees
 uniform float uFields;    // 1 in farmed country, where the open ground is a patchwork of fields
 uniform float uFalls;     // 1 where what is built includes pools and falling water, marked in the relief picture
+uniform float uStream;    // metres from the eye down to the water of a stream full of foam; 0 where there is none
 uniform float uWind;      // km/h across the picture, positive to the right
 uniform float uSquall;    // km/h the gusts reach above the mean wind
 uniform float uFallen;    // metres the snowflakes have gone
@@ -631,6 +632,10 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float floor_ = clamp((material - 0.6 * grown) / max(1.0 - grown, 0.05), 0.0, 0.4);
   // By the sea thin conifers stand against the sky, and would pass for leafy trees.
   float leafy = smoothstep(0.595, 0.625, material + (uSea.x > 0.0 && uTropic == 0.0 ? 0.0 : 0.35) * (1.0 - grown)) * grown;
+  // At one's feet in the lowlands grow blades of grass, too thin to be told from needles, and no wood floor is there.
+  float blades = uFields * (1.0 - smoothstep(90.0, 150.0, away));
+  leafy = max(leafy, blades * grown);
+  floor_ = min(floor_, mix(0.4, 0.2, blades));
   if (grown > 0.0) {
     // Distant crowns are a few pixels wide and differ so little in the pictures that, in the soft light the needles
     // get, a wood looks smeared. So each is set off against the wood around it.
@@ -746,19 +751,43 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     window = smoothstep(0.75, 1.0, built) * smoothstep(0.55, 0.9, tone) * smoothstep(0.90, 0.99, data.b);
     albedo = mix(albedo, own * own, built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
-    if (uFalls > 0.0) {
+    if (uStream > 0.0) {
+      // The tone of the picture is how white the water is. The foam itself drifts along, softly as in a long exposure.
+      wet = built * smoothstep(0.76, 0.92, relief.b);
+      float foam = clamp(tone / 0.5, 0.0, 1.0);
+      // The stream comes down towards the eye, some 4 cm in every metre.
+      vec2 at = view.xy * uStream / max(0.037 * length(view.xy) - view.z, 0.004);
+      float run = uTime * 0.9, bent = 0.5 * noise(at * 0.6);
+      float threads = 0.55 * noise(vec2(at.x * 2.3 + bent, at.y * 0.5 + run)) + 0.45 * noise(vec2(at.x * 7.0 + 3.0 * bent, at.y * 0.9 + 1.7 * run));
+      float drift = clamp(foam + (threads - 0.5) * (0.25 + 2.4 * foam * (1.0 - foam)), 0.0, 1.0) - foam;
+      albedo += vec3(0.68, 0.70, 0.71) * drift * wet;
+      still = wet * (1.0 - clamp(1.6 * (foam + drift), 0.0, 1.0));
+      snow *= 1.0 - wet;      // it runs too fast to freeze over
+    } else if (uFalls > 0.0) {
       wet = built * smoothstep(0.30, 0.48, relief.b);
       still = built * smoothstep(0.76, 0.92, relief.b);
       // Water comes over the edge in strands with wet, mossy rock between them, and streaks of foam run down them.
-      float strand = 0.65 * noise(vec2(t.x * 620.0, t.y * 22.0)) + 0.35 * noise(vec2(t.x * 1700.0, t.y * 55.0));
-      float streak = noise(vec2(t.x * 1500.0, t.y * 240.0 + uTime * 7.0 * (1.0 - uFrozen)));
-      float foam = smoothstep(0.12, 0.85, strand + 0.30 * (streak - 0.5));
+      // They sway and split on the way, or they would stand there like the bars of a fence.
+      float bent = t.x + 0.0025 * (noise(vec2(t.x * 90.0, t.y * 30.0)) - 0.5) + 0.0008 * (noise(t * vec2(400.0, 120.0)) - 0.5);
+      float strand = 0.60 * noise(vec2(bent * 330.0, t.y * 16.0)) + 0.40 * noise(vec2(bent * 1050.0, t.y * 45.0));
+      float streak = noise(vec2(bent * 1300.0, t.y * 200.0 + uTime * 7.0 * (1.0 - uFrozen)));
+      // Towards the sides of a fall the water thins out.
+      float rim = smoothstep(0.25, 0.60, textureLod(uRelief, t, 3.5).b);
+      float foam = smoothstep(0.10, 0.62, strand + 0.30 * (streak - 0.5) - 0.45 * (1.0 - rim));
       // Between the strands the water is a thin veil, through which the rock shows.
-      vec3 falling = mix(vec3(0.130, 0.175, 0.165), mix(vec3(0.55, 0.65, 0.68), vec3(0.83, 0.86, 0.87), streak), foam);
+      vec3 falling = mix(vec3(0.150, 0.185, 0.165), mix(vec3(0.62, 0.70, 0.72), vec3(0.85, 0.87, 0.88), streak), foam);
       falling = mix(falling, vec3(0.50, 0.66, 0.76) * (0.6 + 0.5 * strand), 0.8 * uFrozen);
       // The lakes are shallow over pale lime in places and deep in others.
       float shallow = smoothstep(0.32, 0.68, fbm(t * vec2(9.0, 34.0), 4));
-      vec3 lake = albedo * mix(0.75, 1.5, shallow);
+      vec3 lake = albedo * mix(0.95, 1.9, shallow);
+      // Where a fall comes down the water is white, and the foam drifts off and thins out.
+      float under = 0.0;
+      for (float k = 1.0; still > 0.0 && k <= 4.0; k++) {
+        float over = textureLod(uRelief, t + vec2(0.0, 0.0042 * k), 1.0).b;
+        under += 0.25 * smoothstep(0.45, 0.55, over) * smoothstep(0.75, 0.65, over);
+      }
+      float churn = noise(vec2(t.x * 420.0, t.y * 900.0 + uTime * 0.8)) * 0.6 + noise(vec2(t.x * 1100.0 - uTime * 0.5, t.y * 2100.0)) * 0.4;
+      lake = mix(lake, vec3(0.74, 0.80, 0.81), smoothstep(0.35, 0.9, under + 0.7 * (churn - 0.5)) * (1.0 - uFrozen));
       lake = mix(lake, vec3(0.42, 0.52, 0.58), uFrozen);
       albedo = mix(albedo, falling, wet * (1.0 - still));
       albedo = mix(albedo, lake, still);
@@ -783,6 +812,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       leaves = mix(leaves, mix(vec3(0.29, 0.235, 0.135), vec3(0.47, 0.39, 0.235), tone), reed * (winter + 0.75 * autumn + 0.35 * spring));
       leafy = max(leafy, reed);
     }
+    // What stood in summer is straw by winter, down to the last green at the roots.
+    leaves = mix(leaves, mix(lush, dry, clamp(0.2 + tone, 0.0, 1.0)) * 1.1, blades);
     vec3 tree = mix(needles, leaves, leafy) * (0.86 + 0.28 * grain);
     // Snow lies on the upper branches, more on some trees than on others.
     float laden = load * smoothstep(0.22, 1.05, open * 0.7 + 0.35 * n.z + 0.5 * (tone - 0.5) + 0.4 * (grain - 0.5)) * (1.0 - 0.55 * leafy);
@@ -819,6 +850,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float thickness = 0.65 * noise(under) + 0.35 * noise(under * 2.7 + 11.0);
     baked *= 1.0 - 0.6 * smoothstep(0.66 - 0.35 * uCloud, 0.86 - 0.35 * uCloud, thickness);
   }
+  // Under a canopy the light comes through the leaves, more than the baked shade of solid ones lets in.
+  if (uStream > 0.0) open += 0.55 * (1.0 - wet) * (1.0 - 0.5 * open);
   float facing = sunFacing(n, max(snow, 0.8 * grown));   // light spreads among the needles, too
   vec3 lit = albedo * illumination(n, facing * baked, mix(0.18, 0.45, grown) + mix(0.92, 0.75, grown) * open, snow, day, dusk);
   // The sunny ground lights up the shaded walls, or they would be too dark for what they are.
