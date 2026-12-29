@@ -35,6 +35,7 @@ uniform float uFog;
 uniform float uRain;
 uniform float uSnow;
 uniform float uStorm;
+uniform float uReeds;     // up to so many metres above the lake there is reed, not trees
 uniform float uFields;    // 1 in farmed country, where the open ground is a patchwork of fields
 uniform float uWind;      // km/h across the picture, positive to the right
 uniform float uSquall;    // km/h the gusts reach above the mean wind
@@ -348,8 +349,75 @@ vec3 finish(vec3 col, float land, float day) {
 }
 `;
 
+// Where things are in the picture, and the air before them.
+const air = `
+// The view ray through a point of the pictures: x right, y ahead, z up.
+vec3 ray(vec2 t) {
+  return vec3((t.x - 0.5) * 2.0 * uTanHalf, 1.0, (t.y - uHorizon) * 2.0 * uTanHalf / PICTURE);
+}
+
+float metres(float encoded) {
+  return 10.0 * exp(encoded * log(FAR / 10.0));
+}
+
+// The share of the sunlight that the mountains let through.
+float sunlight(vec3 shadows) {
+  return uSunAz < 180.0
+    ? mix(shadows.r, shadows.g, smoothstep(105.0, 180.0, uSunAz))
+    : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uSunAz));
+}
+
+// Air, mist and fog in front of something.
+vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
+  // The air scatters blue light the most: distant shadows turn blue before the sunlit parts fade.
+  float off = abs(mod(uHeading + (t.x - 0.5) * 62.0 - uSunAz + 540.0, 360.0) - 180.0);
+  float toward = exp(-off * off / 1800.0);
+  vec3 cool = mix(vec3(0.085, 0.135, 0.240), vec3(0.60, 0.69, 0.79), day);
+  vec3 haze = mix(horizonColor(day, dusk), cool, max(dusk * (0.85 - 0.6 * toward), 0.6 * day * (1.0 - dusk)) * (1.0 - max(overcast(), uFog))) * 0.95;
+  // Most of it lies in the valleys.
+  float air = away * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
+  lit = mix(lit, haze, 1.0 - exp(-air * mix(vec3(3.8e-5, 5.0e-5, 6.8e-5), vec3(1.9e-4 + 3.8e-4 * uSnow * uSnow), max(uRain, uSnow))));
+  float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
+  float mist = uMist * smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
+  if (mist > 0.0) {
+    mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uTime * 0.006, t.y * 26.0)));
+    lit = mix(lit, haze * 1.05, mist * (0.12 + 0.68 * morning));
+  }
+  // Weather fog, thinner around the summits and thick on a plain by the sea, where nothing is far away.
+  lit = mix(lit, haze, uFog * (1.0 - exp(-away / mix(350.0, 3000.0, smoothstep(30.0, 100.0, height)))) * mix(1.0, 0.6, smoothstep(1500.0, 3200.0, height)));
+  return lit;
+}
+
+// Turned so that the wind blows along x.
+vec2 downwind(vec2 place) {
+  vec2 along = (uBreeze + vec2(0.01, 0.0)) / (length(uBreeze) + 0.01);
+  return vec2(dot(place, along), dot(place, vec2(-along.y, along.x)));
+}
+
+// The water at a place, in metres to the right and ahead: the waves there as slopes, how much of them is not lost
+// in a pixel this tall, in metres, how steep they are and how rough the wind makes it.
+vec4 ripples(vec2 place, float tall) {
+  // Gusts wander over it with the wind and leave calm places between them.
+  float speed = length(uBreeze);
+  vec2 q = downwind(place);
+  float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 + 31.0);
+  // Where a gust is, the water feels its full speed.
+  float felt = speed + uSquall * smoothstep(0.45, 0.75, gust);
+  float rough = smoothstep(0.25, 0.75, gust + 0.030 * (min(felt, 30.0) - 7.0) + 0.35 * uRain);
+  // Waves of three lengths, as slopes. Those smaller than a pixel only blur the mirror image.
+  float waves = 0.0, seen = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float size = 3.0 * pow(2.4, float(i));
+    float shown = smoothstep(0.7, 2.5, size / tall) * (0.5 - 0.1 * float(i));
+    if (shown > 0.0) waves += shown * (noise(vec2(q.x - uTime * (0.6 + 0.05 * size + 0.05 * speed), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
+    seen += shown;
+  }
+  return vec4(waves, seen, mix(0.010, 0.055, rough), rough);
+}
+`;
+
 // The scenery, or only the lakes in it. In one program the mirror would slow down every pixel, not only those of the water.
-const scenery = lakes => `${common}${lighting}
+const scenery = lakes => `${common}${lighting}${air}
 const bool LAKES = ${lakes};
 out vec4 color;
 
@@ -440,43 +508,6 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
   sky = mix(sky, horizonColor(day, dusk), uFog * (1.0 - 0.5 * smoothstep(0.4, 1.0, uv.y)));
   sky += lightning() * vec3(0.45, 0.50, 0.65) * (0.3 + shape);
   return mix(sky, vec3(1.5, 1.55, 1.75), bolt(p, aspect));
-}
-
-// The view ray through a point of the pictures: x right, y ahead, z up.
-vec3 ray(vec2 t) {
-  return vec3((t.x - 0.5) * 2.0 * uTanHalf, 1.0, (t.y - uHorizon) * 2.0 * uTanHalf / PICTURE);
-}
-
-float metres(float encoded) {
-  return 10.0 * exp(encoded * log(FAR / 10.0));
-}
-
-// The share of the sunlight that the mountains let through.
-float sunlight(vec3 shadows) {
-  return uSunAz < 180.0
-    ? mix(shadows.r, shadows.g, smoothstep(105.0, 180.0, uSunAz))
-    : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uSunAz));
-}
-
-// Air, mist and fog in front of something.
-vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
-  // The air scatters blue light the most: distant shadows turn blue before the sunlit parts fade.
-  float off = abs(mod(uHeading + (t.x - 0.5) * 62.0 - uSunAz + 540.0, 360.0) - 180.0);
-  float toward = exp(-off * off / 1800.0);
-  vec3 cool = mix(vec3(0.085, 0.135, 0.240), vec3(0.60, 0.69, 0.79), day);
-  vec3 haze = mix(horizonColor(day, dusk), cool, max(dusk * (0.85 - 0.6 * toward), 0.6 * day * (1.0 - dusk)) * (1.0 - max(overcast(), uFog))) * 0.95;
-  // Most of it lies in the valleys.
-  float air = away * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
-  lit = mix(lit, haze, 1.0 - exp(-air * mix(vec3(3.8e-5, 5.0e-5, 6.8e-5), vec3(1.9e-4 + 3.8e-4 * uSnow * uSnow), max(uRain, uSnow))));
-  float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
-  float mist = uMist * smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
-  if (mist > 0.0) {
-    mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uTime * 0.006, t.y * 26.0)));
-    lit = mix(lit, haze * 1.05, mist * (0.12 + 0.68 * morning));
-  }
-  // Weather fog, thinner around the summits.
-  lit = mix(lit, haze, uFog * (1.0 - exp(-away / 3000.0)) * mix(1.0, 0.6, smoothstep(1500.0, 3200.0, height)));
-  return lit;
 }
 
 // The lit land at a point of the pictures; coverage goes to alpha.
@@ -581,6 +612,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     window = built * smoothstep(0.6, 0.9, tone) * (1.0 - smoothstep(0.83, 0.89, material));
     // Painted wood has next to no tone.
     own = mix(own, vec3(0.50, 0.075, 0.035), (1.0 - smoothstep(0.1, 0.2, tone)) * (1.0 - smoothstep(0.83, 0.89, material)));
+    // Thatch, weathered grey, in between; combed downwards.
+    float thatch = smoothstep(0.38, 0.46, tone) * (1.0 - smoothstep(0.54, 0.62, tone)) * (1.0 - smoothstep(0.83, 0.89, material));
+    own = mix(own, vec3(0.205, 0.178, 0.140) * (0.74 + 0.28 * noise(ground * vec2(1.9, 0.16)) + 0.32 * noise(ground * vec2(0.13, 0.21) + 5.0)), thatch);
     albedo = mix(albedo, mix(own, vec3(0.16, 0.19, 0.23), window), built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
   }
@@ -594,6 +628,12 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float turned = clamp(0.5 + 1.3 * (tone - 0.5) + 0.8 * (wide - 0.5), 0.0, 1.0);
     vec3 leaves = summer * mix(vec3(0.125, 0.165, 0.065), vec3(0.235, 0.275, 0.11), tone) + spring * mix(vec3(0.18, 0.24, 0.08), vec3(0.31, 0.37, 0.14), tone)
       + winter * mix(vec3(0.20, 0.175, 0.145), vec3(0.29, 0.26, 0.215), tone) + autumn * mix(vec3(0.42, 0.33, 0.12), vec3(0.36, 0.185, 0.075), turned);
+    // Reed dries to straw, which stands until the new blades come through it.
+    if (uReeds > 0.0) {
+      float reed = 1.0 - smoothstep(0.7, 1.0, (height - uLake) / uReeds);
+      leaves = mix(leaves, mix(vec3(0.29, 0.235, 0.135), vec3(0.47, 0.39, 0.235), tone), reed * (winter + 0.75 * autumn + 0.35 * spring));
+      leafy = max(leafy, reed);
+    }
     vec3 tree = mix(needles, leaves, leafy) * (0.86 + 0.28 * grain);
     // Snow lies on the upper branches, more on some trees than on others.
     float laden = load * smoothstep(0.22, 1.05, open * 0.7 + 0.35 * n.z + 0.5 * (tone - 0.5) + 0.4 * (grain - 0.5)) * (1.0 - 0.55 * leafy);
@@ -680,24 +720,9 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   if (textureLod(uData, t, 0.0).b > 0.02 && textureLod(uData, clear, 0.0).b < 0.02) depth = textureLod(uRelief, clear, 0.0).g;
   float sunny = sunlight(textureGrad(uShadow, t, dx, dy).rgb) * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast());
 
-  // Gusts wander over it with the wind and leave calm places between them.
-  float speed = length(uBreeze);
-  vec2 along = (uBreeze + vec2(0.01, 0.0)) / (speed + 0.01);
-  vec2 q = vec2(dot(place, along), dot(place, vec2(-along.y, along.x)));
-  float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 + 31.0);
-  // Where a gust is, the water feels its full speed.
-  float felt = speed + uSquall * smoothstep(0.45, 0.75, gust);
-  float rough = smoothstep(0.25, 0.75, gust + 0.030 * (min(felt, 30.0) - 7.0) + 0.35 * uRain);
-  // Waves of three lengths, as slopes. Those smaller than a pixel only blur the mirror image.
-  float pixel = 2.0 * uTanHalf * dx.x * away, tall = pixel / down;
-  float waves = 0.0, seen = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float size = 3.0 * pow(2.4, float(i));
-    float shown = smoothstep(0.7, 2.5, size / tall) * (0.5 - 0.1 * float(i));
-    if (shown > 0.0) waves += shown * (noise(vec2(q.x - uTime * (0.6 + 0.05 * size + 0.05 * speed), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
-    seen += shown;
-  }
-  float tilt = mix(0.010, 0.055, rough);
+  float pixel = 2.0 * uTanHalf * dx.x * away;
+  vec4 wind = ripples(place, pixel / down);
+  float waves = wind.x, seen = wind.y, tilt = wind.z, rough = wind.w;
 
   // Ice grows from the shallows out.
   float ice = uFrozen > 0.0 ? smoothstep(-0.07, 0.07, 1.5 * uFrozen - 0.15 - 0.75 * depth + 0.5 * (noise(place / 150.0 + 3.0) - 0.5) + 0.2 * (noise(place / 31.0) - 0.5)) : 0.0;
@@ -707,12 +732,13 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     // Mirror: walk up the picture until the reflected ray runs into something, then close in on it.
     vec2 hit = vec2(t.x, 2.0 * uHorizon - t.y);
     bool found = false;
-    float loose = 1.0 + 0.045 * (hash(gl_FragCoord.xy + 3.0) - 0.5);
-    float stride = (hit.y + 0.35 - t.y) / 40.0;
+    float loose = 1.0 + (uReeds > 0.0 ? 0.0 : 0.045) * (hash(gl_FragCoord.xy + 3.0) - 0.5);
+    // Below a bank that is only as high as its reed the first steps have to be short ones.
+    float stride = hit.y + 0.35 - t.y, bend = uReeds > 0.0 ? 2.0 : 1.0;
     for (int i = 1; uReflections > 0.0 && i <= 40; i++) {
-      float y = t.y + stride * (float(i) - hash(gl_FragCoord.xy));
+      float s = float(i) - hash(gl_FragCoord.xy), y = t.y + stride * pow(s / 40.0, bend);
       if (!meets(vec2(t.x, y), away, slope, loose)) continue;
-      float low = y - stride;
+      float low = t.y + stride * pow(max(s - 1.0, 0.0) / 40.0, bend);
       for (int k = 0; k < 4; k++) {
         float middle = 0.5 * (low + y);
         if (meets(vec2(t.x, middle), away, slope, loose)) y = middle; else low = middle;
@@ -745,7 +771,7 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   }
   if (ice > 0.0) {
     // Snow on it, in drifts along the wind, and between them bare ice, dark and smooth.
-    vec2 g = vec2(q.x * 0.7, q.y);
+    vec2 q = downwind(place), g = vec2(q.x * 0.7, q.y);
     float drift = drifts(g);
     float cover = smoothstep(0.34, 0.50, drift + 0.12 * (noise(g / 2.3) - 0.5));
     // Their slopes turn to the sun or away from it, and the wind has combed the surface.
@@ -1192,4 +1218,114 @@ void main() {
   vec3 seen = finish(precipitation(lit, 2, 4, day, vec3(0.0)), 1.0, day);
   float alpha = opaque + (1.0 - opaque) * shade;
   color = vec4(seen * opaque, alpha);
+}`;
+
+// The sails of windmills, turning before the baked towers: a flat square around each hub, and once more in the water.
+export const MOST_SAILS = 16;
+export const sailVertex = `${common}
+uniform vec4 uHubs[${MOST_SAILS}];   // metres to the right, ahead and up from the camera, and the angle
+uniform vec2 uArms[${MOST_SAILS}];   // an arm lying level: metres to the right and ahead
+uniform float uMills;
+out vec2 at;          // around the hub, in lengths of an arm
+out vec3 spot;        // from the camera
+flat out float angle;
+flat out float mirrored;
+flat out vec2 arm;
+void main() {
+  int i = gl_InstanceID % int(uMills);
+  mirrored = gl_InstanceID < int(uMills) ? 0.0 : 1.0;
+  vec4 hub = uHubs[i];
+  angle = hub.w;
+  arm = uArms[i];
+  at = (vec2(gl_VertexID & 1, gl_VertexID / 2) * 2.0 - 1.0) * 1.03;
+  spot = hub.xyz + vec3(arm * at.x, length(arm) * at.y);
+  vec3 p = spot;
+  // In the water stands what is as far below its surface.
+  if (mirrored > 0.5) p.z = -p.z - 2.0 * (uCameraZ - uLake);
+  // As ray() the other way round; the depth in w keeps the perspective right across the square.
+  vec2 t = vec2(0.5 + p.x / (2.0 * uTanHalf * p.y), uHorizon + p.z * PICTURE / (2.0 * uTanHalf * p.y));
+  vec2 scale = pictureScale();
+  gl_Position = vec4(vec2((t.x - 0.5) / scale.x * 2.0, t.y / scale.y * 2.0 - 1.0) * p.y, 0.0, p.y);
+}`;
+
+export const sailFragment = `${common}${lighting}${air}
+in vec2 at;
+in vec3 spot;
+flat in float angle;
+flat in float mirrored;
+flat in vec2 arm;
+out vec4 color;
+
+// The share of a pixel, wide across, that a bar covers.
+float bar(float off, float thick, float wide) {
+  return clamp((0.5 * thick - abs(off)) / wide + 0.5, 0.0, 1.0) * min(thick / wide, 1.0);
+}
+
+// The same for bars that repeat at every whole number.
+float bars(float x, float thick, float wide) {
+  vec2 e = x + vec2(0.5, -0.5) * wide;
+  vec2 sum = floor(e) * thick + min(fract(e), thick);
+  return (sum.x - sum.y) / wide;
+}
+
+// What covers a pixel this large at a point around the hub: the wood of the spars, the boards before them, everything.
+vec3 wood(vec2 p, vec2 dx, vec2 dy) {
+  // Along one of the four arms, and across it.
+  vec2 along = vec2(cos(angle), sin(angle));
+  vec2 q = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
+  if (abs(q.y) > abs(q.x)) { q = vec2(q.y, -q.x); along = vec2(-along.y, along.x); }
+  if (q.x < 0.0) { q = -q; along = -along; }
+  vec2 across = vec2(-along.y, along.x);
+  vec2 wide = max(vec2(abs(dot(dx, along)) + abs(dot(dy, along)), abs(dot(dx, across)) + abs(dot(dy, across))), 1e-4);
+
+  // The spar with a board along its front, and behind it a lattice for the cloth.
+  float spar = bar(q.y, mix(0.036, 0.018, q.x), wide.y) * step(q.x, 1.0);
+  float reach = clamp((q.x - 0.16) / wide.x + 0.5, 0.0, 1.0) * clamp((0.99 - q.x) / wide.x + 0.5, 0.0, 1.0);
+  float board = reach * bar(q.y - 0.028, 0.034, wide.y);
+  float rungs = bars(q.x / 0.031, 0.17, wide.x / 0.031) * bar(q.y + 0.078, 0.150, wide.y);
+  float rails = bar(q.y + 0.060, 0.0055, wide.y) + bar(q.y + 0.105, 0.0055, wide.y) + bar(q.y + 0.150, 0.0075, wide.y);
+  float lattice = reach * (1.0 - (1.0 - rungs) * (1.0 - min(rails, 1.0)));
+  float solid = max(spar, clamp((0.045 - length(p)) / wide.y + 0.5, 0.0, 1.0));
+  return vec3(solid, board, 1.0 - (1.0 - solid) * (1.0 - board) * (1.0 - lattice));
+}
+
+void main() {
+  vec2 scale = pictureScale();
+  vec2 t = vec2(0.5 + (gl_FragCoord.x / uSize.x - 0.5) * scale.x, gl_FragCoord.y / uSize.y * scale.y);
+  vec2 dx = dFdx(at), dy = dFdy(at);
+  vec3 data = texture(uData, t).rgb, parts;
+  float away = length(spot), shown, strength = 1.0;
+  if (mirrored > 0.5) {
+    // Broken by the same waves as the mirror image of the tower, see lake().
+    if (t.y > uHorizon) discard;
+    vec3 r = ray(t);
+    vec2 place = r.xy * (uCameraZ - uLake) / max(-r.z, 0.004);
+    float down = -r.z / length(r);
+    vec4 wind = ripples(place, 2.0 * uTanHalf * scale.x / uSize.x * length(place) / down);
+    // From lengths of the picture to those of an arm.
+    vec2 swing = PICTURE / uTanHalf * wind.z * abs(vec2(dx.x, dy.y)) * uSize / scale;
+    float blur = (1.5 + 140.0 * wind.z * (1.0 - wind.y)) * uSize.y / 1200.0;
+    vec2 p = at + vec2(0.25 * wind.x, 0.9 * wind.x + 0.35 * (1.0 - wind.y)) * swing;
+    dx *= min(blur, 6.0);
+    dy *= blur;
+    parts = 0.5 * (wood(p, dx, dy) + wood(p + vec2(0.0, 0.8 * swing.y), dx, dy));
+    strength = 0.02 + 0.98 * pow(1.0 - min(down + 0.9 * wind.z, 1.0), 5.0);
+    shown = (1.0 - data.b) * (1.0 - 0.85 * wind.w) * (1.0 - smoothstep(0.1, 0.5, uFrozen)) * strength / (strength + 0.06);
+  } else {
+    parts = wood(at, dx, dy);
+    // Hidden by what is nearer.
+    shown = metres(data.r / (t.y < uShore ? 1.0 : max(data.b, 0.004))) < 0.93 * away ? 1.0 - data.b : 1.0;
+  }
+  if (parts.z * shown < 0.004) discard;
+  vec3 albedo = mix(mix(vec3(0.25, 0.20, 0.155), vec3(0.36, 0.31, 0.25), parts.y), vec3(0.115, 0.090, 0.072), parts.x) * (1.0 - 0.2 * uRain);
+
+  float day = smoothstep(-8.0, 8.0, uSunAlt);
+  float dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
+  vec3 ahead = direction(0.0, uHeading);
+  vec3 normal = normalize(vec3(ahead.y, -ahead.x, 0.0) * arm.y - ahead * arm.x);
+  // Thin wood: with the Sun behind it some of the light still comes round its edges.
+  float facing = max(sunFacing(normal, 0.0), 0.45 * sunFacing(-normal, 0.0));
+  vec3 lit = veil(albedo * illumination(normal, facing, 0.95, 0.0, day, dusk), t, away, uCameraZ + spot.z, day, dusk);
+  vec3 seen = finish(precipitation(lit * strength, 3, 6, day, vec3(0.0)), 1.0, day);
+  color = vec4(seen, 1.0) * parts.z * shown;
 }`;

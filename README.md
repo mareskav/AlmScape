@@ -31,15 +31,15 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 
 ## What it does
 
-- **Twelve backgrounds** by country, made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
+- **Thirteen backgrounds** by country, the mountains made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
   Eiger, Mönch and Jungfrau, the Watzmann, the Oeschinensee, Hallstatt, Štrbské pleso in the High Tatras and
-  the view from Milešovka, Spiš Castle, Lake Bled and Mount Fuji.
+  the view from Milešovka, Spiš Castle, Lake Bled, Mount Fuji and the windmills of Kinderdijk.
   The Eibsee comes with the program; each of the others is downloaded from GitHub (1 to 2.5 MB) when you choose it.
 - **Real sky:** Sun, Moon with its phase, stars and the Milky Way where they stand above you.
 - **Live weather:** clouds, fog, rain, snow, thunderstorms and wind, torn clouds drifting through the valleys,
   lakes that freeze when it is cold enough.
 - **Seasons** follow the date, and snow lying at your location covers the landscape.
-- **Movement:** birds, trees swaying in the wind and now and then grazing red deer.
+- **Movement:** birds, trees swaying in the wind, windmills turning with it and now and then grazing red deer.
 - **Forecast card** (optional) with the next hours or days and your own [TMEP](https://tmep.cz) sensors.
 - **Light on the PC:** it stops while windows cover the desktop.
 - **English, Czech, German, French, Polish and Spanish**, following the language of Windows.
@@ -81,11 +81,12 @@ For those who edit the settings file or the code.
 
 ### Details
 
-- **Twelve backgrounds**, chosen by country, built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
+- **Thirteen backgrounds**, chosen by country, the mountains built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
   Blüemlisalp above the Oeschinensee, the Dachstein above the Hallstätter See and the High Tatras above Štrbské
   pleso with the Hotel Patria and the ski jumps, České středohoří from Milešovka with the castle of Házmburk, and
-  Spiš Castle from the hills to its south, Lake Bled with its island from Mala Osojnica, and Mount Fuji from the Chureito Pagoda.
+  Spiš Castle from the hills to its south, Lake Bled with its island from Mala Osojnica, Mount Fuji from the Chureito Pagoda, and the
+  windmills along a canal at Kinderdijk, whose sails turn as fast as the wind blows.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
   **Sun and Moon on every background** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.

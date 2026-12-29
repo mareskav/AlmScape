@@ -77,6 +77,9 @@ export const frozen = ({ temperature }, winter, level) => (Number.isFinite(tempe
   ? clamp((1 - temperature) / 9)
   : winter * smoothstep(600, 1350, level));
 
+/** How fast the sails of a windmill turn, in radians a second: they stand in a calm and turn 20 times a minute in a strong wind. */
+export const sailSpeed = ({ wind }) => 2.1 * clamp((wind - 5) / 45) ** 0.75;
+
 /** Torn cloud around the mountains, 0..1: it comes with clouds and rain, and rises on fine mornings; dense fog hides it. */
 export const rags = ({ cloud, fog, rain, snow }, sun) => {
   const morning = sun.azimuth < 180 ? Math.exp(-(((sun.altitude - 8) / 14) ** 2)) : 0;

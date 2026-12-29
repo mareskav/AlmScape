@@ -2,7 +2,8 @@
 
 A building is a list of parts (role, vertices, faces) in metres around its own foot: x to the right and y away as
 the camera sees it, z up. The role says what it is made of: "dark" wood and roofing, "light" concrete and metal,
-"gold" the trim of a roof, "red" painted wood, "window" glass that is lit at night.
+"gold" the trim of a roof, "red" painted wood, "brick", "thatch", "window" glass that is lit at night. "sails" is no body but the hub of a wheel
+and the tip of an arm of it, which the wallpaper draws turning.
 """
 import math
 from random import Random
@@ -330,15 +331,78 @@ def fuji():
     return found
 
 
+# The canal of Kinderdijk: its bearing, and its two banks in metres to the right of the camera, across it.
+KINDERDIJK, CANAL = 308.0, (3.0, 36.0)
+
+
+def along_canal(x, y):
+    """Metres along the canal and to the right of the camera across it."""
+    c, s = math.cos(math.radians(KINDERDIJK)), math.sin(math.radians(KINDERDIJK))
+    return x * s + y * c, x * c - y * s
+
+
+def loft(role, rings, sides):
+    """A body through level ellipses (x, y, half the width, half the depth, z)."""
+    turns = [2 * math.pi * (i + 0.5) / sides for i in range(sides)]
+    v = [(x + a * math.cos(t), y + b * math.sin(t), z) for x, y, a, b, z in rings for t in turns]
+    f = [(k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i)
+         for k in range(len(rings) - 1) for i in range(sides)]
+    return role, v, f + [tuple(range(len(v) - sides, len(v)))]
+
+
+def windmill(tall=1.0):
+    """A thatched ground sailer: an eight-sided body on a brick foot, the cap, its tail and the sails."""
+    parts = [loft("brick", [(0, 0, 5.7, 5.7, -1.0), (0, 0, 5.3, 5.3, 3.0)], 8),
+             loft("light", [(0, 0, 5.45, 5.45, 3.0), (0, 0, 5.4, 5.4, 3.25)], 8),
+             loft("thatch", [(0, 0, r, r, z) for r, z in ((5.4, 3.25), (4.75, 5.5), (4.2, 8.0), (3.7, 11.0), (3.35, 14.5))], 8),
+             loft("dark", [(0, 0, 3.55, 3.55, 14.3), (0, 0, 3.55, 3.55, 14.9)], 16),
+             # The cap, a boat turned upside down.
+             loft("thatch", [(0, 0.1, 3.3, 4.2, 14.9), (0, 0.1, 3.0, 4.0, 16.0), (0, 0.2, 2.3, 3.6, 17.2), (0, 0.4, 1.3, 2.9, 18.1), (0, 0.5, 0.3, 2.3, 18.5)], 16),
+             box("light", -1.5, 1.5, -4.35, -4.1, 15.0, 15.5), box("dark", -0.5, 0.5, -5.0, -3.0, 16.0, 17.0)]
+    # The tail, by which the miller turns the cap into the wind.
+    parts += [beam("dark", (0, 3.5, 15.5), (0, 10.5, 1.5), 0.35, 0.35)]
+    for side in (-1, 1):
+        parts += [beam("dark", (side * 3.6, 0.6, 15.2), (side * 0.4, 9.8, 2.6), 0.22, 0.22), beam("dark", (side * 3.4, 2.0, 15.0), (side * 1.2, 7.4, 7.4), 0.18, 0.18)]
+    parts += [beam("dark", (-4.6, 1.2, 15.4), (4.6, 1.2, 15.4), 0.3, 0.3)]
+    # Windows in white frames and the door; the faces lean back, so each stands on its own small box.
+    for x, z, half, high in ((-1.1, 1.0, 0.45, 1.3), (1.2, 1.0, 0.45, 1.3), (0.0, 6.6, 0.4, 1.0), (0.0, 10.6, 0.35, 0.8)):
+        front = -(5.35 if z < 3 else 4.75 - 0.19 * (z - 5.5)) * math.cos(math.pi / 8) - 0.12
+        parts += [box("light", x - half - 0.15, x + half + 0.15, front, front + 1.2, z - 0.15, z + high + 0.15),
+                  box("window", x - half, x + half, front - 0.05, front, z, z + high)]
+    parts = [(role, [(x * tall, y * tall, z * tall) for x, y, z in v], f) for role, v, f in parts]
+    return parts + [("sails", [(0.0, -5.0 * tall, 16.5 * tall), (14.0 * tall, -5.0 * tall, 16.5 * tall)], [])]
+
+
+def cottage(long, deep, walls, roof):
+    """A low brick house with a chimney."""
+    return [("brick" if role == "light" else role, v, f) for role, v, f in house(long, deep, walls, roof, 3)] + [
+        box("light", i * long / 3 - 0.95, i * long / 3 + 0.95, -deep / 2 - 0.25, -deep / 2, 1.05, 3.15) for i in (-1, 0, 1)] + [
+        box("brick", long * 0.3, long * 0.3 + 0.8, -0.4, 0.4, walls, walls + roof + 0.9)]
+
+
+def kinderdijk():
+    """Two rows of mills along the canal, all turned to the same wind, with the millers' houses."""
+    def stand(ahead, aside, parts, facing=None, yaw=0.0):
+        bearing = KINDERDIJK + math.degrees(math.atan2(aside, ahead))
+        return bearing, math.hypot(ahead, aside), yaw if facing is None else bearing + 180 - facing, parts
+
+    found = [stand(ahead, aside, windmill(tall), 176.0) for ahead, aside, tall in (
+        (107, 51, 1.0), (205, 54, 1.02), (312, 52, 0.98), (430, 55, 1.0), (560, 53, 1.03), (700, 54, 1.0), (860, 54, 1.0),
+        (520, -78, 1.0), (640, -80, 1.02), (770, -79, 1.0), (910, -80, 0.98))]
+    found += [stand(150, 66, cottage(11, 6.5, 2.9, 3.6), yaw=-38), stand(262, 68, cottage(10, 6.0, 2.8, 3.4), yaw=30),
+              stand(366, 66, cottage(12, 6.5, 3.0, 3.6), yaw=-30), stand(575, -92, cottage(12, 7.0, 3.0, 3.6), yaw=20)]
+    return found
+
+
 # Where a town or a viewpoint keeps the woods away: bearing from the camera, metres, radius and how much of it is paved.
 CLEARINGS = {"fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900, 750.0, 0.75), (196, 3300, 1000.0, 0.75)]}
 # Terraces the DEM is too coarse for: bearing, metres, level above sea and radius of the flat top.
 MOUNDS = {"fuji": [(180, 80, 875.0, 14.0)]}
 
 # Metres the snow line lies higher than in the Alps: Fuji is bare in high summer.
-SNOW_RISE = {"fuji": 1400}
+SNOW_RISE = {"fuji": 1400, "kinderdijk": -700}
 
 # Islands of the views: where, half the length east to west and north to south, and the height, in metres.
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}
 
-VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji}
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk}
