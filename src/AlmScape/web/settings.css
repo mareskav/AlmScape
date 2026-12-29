@@ -67,6 +67,22 @@ p { margin: 0; }
 .row small { display: block; color: var(--dim); }
 select { min-width: 210px; padding: 6px 10px; border: 1px solid var(--strong); border-radius: 6px; background: var(--panel); }
 
+.apart { margin-top: 18px; }
+.row output { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.row input[type="range"] { width: 210px; accent-color: var(--accent); }
+.row select { flex: none; }
+#clock { margin-top: 10px; padding: 5px 10px; border: 1px solid var(--strong); border-radius: 6px; background: var(--panel); }
+#battery { color: var(--warn); }
+
+/* The corners of the forecast card, on a picture of the screen; "Off" in its middle. */
+.screen { position: relative; width: min(420px, 100%); aspect-ratio: 16 / 10; border: 1px solid var(--strong); border-radius: 10px; background: var(--nav); }
+.screen .chip { position: absolute; max-width: 46%; text-align: center; }
+.screen .chip:has([value="off"]) { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.screen .chip:has([value^="top"]) { top: 10px; }
+.screen .chip:has([value^="bottom"]) { bottom: 10px; }
+.screen .chip:has([value$="-left"]) { left: 10px; }
+.screen .chip:has([value$="-right"]) { right: 10px; }
+
 .switch { appearance: none; width: 40px; height: 20px; margin: 0; border-radius: 10px; border: 1px solid var(--strong); background: transparent; cursor: pointer; position: relative; flex: none; }
 .switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--strong); transition: left .12s; }
 .switch:checked { background: var(--accent); border-color: var(--accent); }

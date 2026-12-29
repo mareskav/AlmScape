@@ -123,5 +123,11 @@
   "Once a day on GitHub. Nothing is downloaded by itself.": "Jednou denně na GitHubu. Nic se samo nestahuje.",
   "Files": "Soubory",
   "Changes saved in the file show here within a few seconds.": "Změny uložené v souboru se během pár vteřin projeví i tady.",
-  "The settings window could not be opened.": "Okno nastavení se nepodařilo otevřít."
+  "The settings window could not be opened.": "Okno nastavení se nepodařilo otevřít.",
+  "Time and weather": "Čas a počasí",
+  "Quality and effects": "Kvalita a efekty",
+  "Custom": "Vlastní",
+  "Frame rate": "Snímková frekvence",
+  "Resolution": "Rozlišení",
+  "Stop the picture when windows cover this much of the screen": "Zastavit obraz, když okna zakryjí tuto část obrazovky"
 }

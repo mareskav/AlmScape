@@ -14,7 +14,7 @@ test('the settings page loads nothing from elsewhere and takes text only as text
 });
 
 test('the program takes every change and request the page can send', () => {
-  const sent = [...all(html, /data-set="(\w+)"/g), ...all(script, /\bset\('(\w+)'/g)];
+  const sent = [...all(html, /data-(?:set|group)="(\w+)"/g), ...all(script, /\bset\('(\w+)'/g)];
   const opened = all(html, /data-open="(\w+)"/g);
   assert.ok(sent.length >= 5 && opened.length >= 4);
   const taken = all(form, /case "(\w+)"/g);

@@ -119,6 +119,37 @@ internal sealed class SettingsForm : Form
             languageChoice = _settings.Language,
             autostart = Autostart.Enabled,
             checkForUpdates = _settings.CheckForUpdates,
+            // What a group of buttons or a list offers, under the name of the setting it changes.
+            lists = new
+            {
+                timeOfDay = Named(Settings.TimesOfDay),
+                season = Named(Settings.Seasons),
+                weather = Named(WeatherService.Modes),
+                provider = Named(WeatherService.Providers),
+                forecastCard = Named(Settings.Corners),
+                forecastView = Named(Settings.ForecastViews),
+                quality = Quality.Levels.Select(level => new { id = level.Id, name = level.Id == "custom" ? T("Custom") : T(level.Name) }),
+            },
+            timeOfDay = _settings.TimeOfDay,
+            season = _settings.Season,
+            weather = _settings.Weather,
+            provider = _settings.Provider,
+            sunAndMoon = _settings.SunAndMoonOnEveryView,
+            forecastCard = _settings.ForecastCard,
+            forecastView = _settings.ForecastView,
+            cardTransparency = _settings.CardTransparency,
+            quality = _settings.Quality,
+            loweredOnBattery = _settings.LowerOnBattery && Quality.OnBattery,
+            fps = _settings.Fps,
+            renderScale = Percent(_settings.RenderScale),
+            lowerOnBattery = _settings.LowerOnBattery,
+            pauseWhenCovered = Percent(_settings.PauseWhenCovered),
+            reflections = _settings.Reflections,
+            precipitation = _settings.Precipitation,
+            mist = _settings.Mist,
+            lightning = _settings.Lightning,
+            birds = _settings.Birds,
+            movingTrees = _settings.MovingTrees,
         });
         try
         {
@@ -129,6 +160,36 @@ internal sealed class SettingsForm : Form
         {
             Log.Write($"settings window: {error.GetType().Name}");
         }
+    }
+
+    private static IEnumerable<object> Named((string Id, string Name)[] choices) =>
+        choices.Select(choice => new { id = choice.Id, name = T(choice.Name) });
+
+    private static int Percent(double share) => (int)Math.Round(share * 100);
+
+    private static bool Offers((string Id, string Name)[] choices, string? id) => choices.Any(choice => choice.Id == id);
+
+    /// <summary>Takes a text which is one of these.</summary>
+    private static bool One((string Id, string Name)[] choices, JsonElement value, Action<string> take)
+    {
+        var id = value.GetString();
+        if (!Offers(choices, id)) return false;
+        take(id!);
+        return true;
+    }
+
+    /// <summary>Takes a whole number within these bounds.</summary>
+    private static bool Within(int least, int most, JsonElement value, Action<int> take)
+    {
+        if (!value.TryGetInt32(out var number) || number < least || number > most) return false;
+        take(number);
+        return true;
+    }
+
+    private static bool Switch(JsonElement value, Action<bool> take)
+    {
+        take(value.GetBoolean());
+        return true;
     }
 
     private void Receive(JsonElement message)
@@ -168,19 +229,61 @@ internal sealed class SettingsForm : Form
                 _settings.MonitorViews[name!] = view!;
                 return true;
             case "language":
-                var language = value.GetString();
-                if (!Texts.Languages.Any(known => known.Id == language)) return false;
-                _settings.Language = language!;
+                return One(Texts.Languages, value, id => _settings.Language = id);
+            case "timeOfDay":
+                var time = value.GetString();
+                if (!Offers(Settings.TimesOfDay, time) && !Settings.IsClock(time)) return false;
+                _settings.TimeOfDay = time!;
                 return true;
+            case "season":
+                return One(Settings.Seasons, value, id => _settings.Season = id);
+            case "weather":
+                return One(WeatherService.Modes, value, id => _settings.Weather = id);
+            case "provider":
+                return One(WeatherService.Providers, value, id =>
+                {
+                    _settings.Provider = id;
+                    // These two need something typed in first. Asked for later, outside the page's message.
+                    if ((id == "openweathermap" && _settings.OpenWeatherMapKey.Length == 0)
+                        || (id == "custom" && _settings.CustomAddress.Length == 0))
+                        BeginInvoke(_menu.AskSource);
+                });
+            case "forecastCard":
+                return One(Settings.Corners, value, id => _settings.ForecastCard = id);
+            case "forecastView":
+                return One(Settings.ForecastViews, value, id => _settings.ForecastView = id);
+            case "cardTransparency":
+                return Within(0, 100, value, percent => _settings.CardTransparency = percent);
+            case "quality":
+                return One(Quality.Levels, value, id => _settings.Quality = id);
+            case "fps":
+                return Within(1, 60, value, fps => _settings.Fps = fps);
+            case "renderScale":
+                return Within(25, 100, value, percent => _settings.RenderScale = percent / 100.0);
+            case "pauseWhenCovered":
+                return Within(5, 100, value, percent => _settings.PauseWhenCovered = percent / 100.0);
+            case "lowerOnBattery":
+                return Switch(value, on => _settings.LowerOnBattery = on);
+            case "sunAndMoon":
+                return Switch(value, on => _settings.SunAndMoonOnEveryView = on);
+            case "reflections":
+                return Switch(value, on => _settings.Reflections = on);
+            case "precipitation":
+                return Switch(value, on => _settings.Precipitation = on);
+            case "mist":
+                return Switch(value, on => _settings.Mist = on);
+            case "lightning":
+                return Switch(value, on => _settings.Lightning = on);
+            case "birds":
+                return Switch(value, on => _settings.Birds = on);
+            case "movingTrees":
+                return Switch(value, on => _settings.MovingTrees = on);
             case "paused":
-                _menu.Paused = value.GetBoolean();
-                return true;
+                return Switch(value, on => _menu.Paused = on);
             case "autostart":
-                Autostart.Set(value.GetBoolean());
-                return true;
+                return Switch(value, on => Autostart.Set(on));
             case "checkForUpdates":
-                _settings.CheckForUpdates = value.GetBoolean();
-                return true;
+                return Switch(value, on => _settings.CheckForUpdates = on);
             default:
                 return false;
         }
@@ -194,6 +297,7 @@ internal sealed class SettingsForm : Form
             case "settingsFile": TrayMenu.EditSettings(_settings); break;
             case "log": TrayMenu.Open(Log.FilePath); break;
             case "licences": TrayMenu.OpenLicences(); break;
+            case "source": BeginInvoke(_menu.AskSource); break;
             case "download" when _updates.Newer is not null: TrayMenu.Browse(_updates.Page); break;
         }
     }
