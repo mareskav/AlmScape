@@ -111,5 +111,17 @@
   "Could not start the wallpaper. Click here for the log.": "Nie udało się uruchomić tapety. Kliknij, aby otworzyć dziennik.",
   "(paused)": "(wstrzymano)",
   "AlmScape is already running. Its icon is in the notification area of the taskbar.": "AlmScape już działa. Jego ikona jest w obszarze powiadomień na pasku zadań.",
-  "To start another version, choose Exit in the menu of that icon first.": "Aby uruchomić inną wersję, najpierw wybierz Zakończ w menu tej ikony."
+  "To start another version, choose Exit in the menu of that icon first.": "Aby uruchomić inną wersję, najpierw wybierz Zakończ w menu tej ikony.",
+  "Settings…": "Ustawienia…",
+  "AlmScape settings": "AlmScape – ustawienia",
+  "Settings": "Ustawienia",
+  "Program": "Program",
+  "Monitor": "Monitor",
+  "Continue": "Wznów",
+  "The wallpaper is paused, so changes show as a still picture.": "Tapeta jest wstrzymana, zmiany zobaczysz jako nieruchomy obraz.",
+  "The pictures show spring on a sunny day. The wallpaper itself follows the time and weather.": "Obrazki pokazują wiosnę w słoneczny dzień. Sama tapeta zależy od pory dnia i pogody.",
+  "Once a day on GitHub. Nothing is downloaded by itself.": "Raz dziennie na GitHubie. Nic nie pobiera się samo.",
+  "Files": "Pliki",
+  "Changes saved in the file show here within a few seconds.": "Zmiany zapisane w pliku pojawią się tutaj w ciągu kilku sekund.",
+  "The settings window could not be opened.": "Nie udało się otworzyć okna ustawień."
 }

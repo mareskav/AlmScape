@@ -22,6 +22,11 @@ function shown() {
   for (const file of ['Settings.cs', 'Quality.cs', 'WeatherService.cs', 'Texts.cs']) {
     for (const m of read(file).matchAll(/\("[a-z-]+", "((?:[^"\\]|\\.)*)"\)/g)) found.add(unescape(m[1]));
   }
+  // The settings page: data-t attributes, and the texts its script translates.
+  for (const m of read('web/settings.html').matchAll(/data-t(?:-label)?="([^"]+)"/g)) found.add(m[1]);
+  for (const m of read('web/settings.js').matchAll(/\b(?:t|filled)\((?:[^'()]*\? )?'([^']+)'(?: : '([^']+)')?/g)) {
+    for (const text of m.slice(1)) if (text) found.add(text);
+  }
   for (const file of readdirSync(new URL('web/', app)).filter(name => name.endsWith('.json'))) {
     const { name } = JSON.parse(read(`web/${file}`));
     if (name) found.add(name);

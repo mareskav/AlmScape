@@ -111,5 +111,17 @@
   "Could not start the wallpaper. Click here for the log.": "Impossible de lancer le fond d’écran. Cliquez ici pour voir le journal.",
   "(paused)": "(en pause)",
   "AlmScape is already running. Its icon is in the notification area of the taskbar.": "AlmScape est déjà en cours d’exécution. Son icône se trouve dans la zone de notification de la barre des tâches.",
-  "To start another version, choose Exit in the menu of that icon first.": "Pour lancer une autre version, choisissez d’abord Quitter dans le menu de cette icône."
+  "To start another version, choose Exit in the menu of that icon first.": "Pour lancer une autre version, choisissez d’abord Quitter dans le menu de cette icône.",
+  "Settings…": "Paramètres…",
+  "AlmScape settings": "AlmScape – paramètres",
+  "Settings": "Paramètres",
+  "Program": "Programme",
+  "Monitor": "Écran",
+  "Continue": "Reprendre",
+  "The wallpaper is paused, so changes show as a still picture.": "Le fond d’écran est en pause : les changements apparaissent sur une image fixe.",
+  "The pictures show spring on a sunny day. The wallpaper itself follows the time and weather.": "Les images montrent le printemps par une journée ensoleillée. Le fond d’écran, lui, suit l’heure et la météo.",
+  "Once a day on GitHub. Nothing is downloaded by itself.": "Une fois par jour sur GitHub. Rien n’est téléchargé automatiquement.",
+  "Files": "Fichiers",
+  "Changes saved in the file show here within a few seconds.": "Les changements enregistrés dans le fichier apparaissent ici en quelques secondes.",
+  "The settings window could not be opened.": "Impossible d’ouvrir la fenêtre des paramètres."
 }

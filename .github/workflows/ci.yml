@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/stars.test.mjs tests/trees.test.mjs tests/skyline.test.mjs tests/card.test.mjs tests/providers.test.mjs tests/texts.test.mjs tests/previews.test.mjs
+      - run: node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/stars.test.mjs tests/trees.test.mjs tests/skyline.test.mjs tests/card.test.mjs tests/providers.test.mjs tests/texts.test.mjs tests/previews.test.mjs tests/settings.test.mjs
       # Not on every runner image.
       - run: choco install innosetup --no-progress -y
       - run: ./build.ps1 -Installer

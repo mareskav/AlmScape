@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlmScape</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<div id="paused" hidden>
+  <span data-t="The wallpaper is paused, so changes show as a still picture."></span>
+  <button class="button" id="continue" data-t="Continue"></button>
+</div>
+
+<div class="body">
+  <nav>
+    <div role="tablist" aria-orientation="vertical" data-t-label="Settings">
+      <button role="tab" id="t-view" aria-controls="p-view" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 6l5 9 3-4 5 8z"/></svg><span data-t="View"></span></button>
+      <button role="tab" id="t-app" aria-controls="p-app" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span data-t="Program"></span></button>
+    </div>
+    <div id="version"></div>
+  </nav>
+
+  <main>
+    <section role="tabpanel" id="p-view" aria-labelledby="t-view">
+      <h1 data-t="View"></h1>
+      <div class="chips" id="monitors" role="radiogroup" data-t-label="Monitor"></div>
+      <div id="views" role="radiogroup" data-t-label="View"></div>
+      <p class="note" data-t="The pictures show spring on a sunny day. The wallpaper itself follows the time and weather."></p>
+    </section>
+
+    <section role="tabpanel" id="p-app" aria-labelledby="t-app" hidden>
+      <h1 data-t="Program"></h1>
+      <div class="rows">
+        <label class="row"><span data-t="Start with Windows"></span><input class="switch" type="checkbox" role="switch" data-set="autostart"></label>
+        <label class="row"><span data-t="Language"></span><select id="language" data-set="language"></select></label>
+        <label class="row"><span><span data-t="Check for updates"></span><small data-t="Once a day on GitHub. Nothing is downloaded by itself."></small></span><input class="switch" type="checkbox" role="switch" data-set="checkForUpdates"></label>
+      </div>
+      <p id="update" hidden><button class="button main" data-open="download"></button></p>
+      <h2 data-t="Files"></h2>
+      <div class="chips">
+        <button class="button" data-open="settingsFile" data-t="Edit settings file"></button>
+        <button class="button" data-open="log" data-t="Log"></button>
+        <button class="button" data-open="licences" data-t="Licences"></button>
+      </div>
+      <p class="note" data-t="Changes saved in the file show here within a few seconds."></p>
+    </section>
+  </main>
+</div>
+<script src="settings.js"></script>
+</body>
+</html>

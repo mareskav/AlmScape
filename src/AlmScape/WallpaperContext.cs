@@ -23,7 +23,9 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly PowerWatcher _power = new();
     private readonly WeatherService _weather;
     private readonly UpdateService _updates;
-    private CoreWebView2Environment? _environment;
+    // Shared by the wallpaper and the settings window.
+    private Task<CoreWebView2Environment>? _environment;
+    private SettingsForm? _settingsForm;
     private bool _locked;
     private LocationDialog? _locationDialog;
     private TmepDialog? _tmepDialog;
@@ -45,14 +47,15 @@ internal sealed class WallpaperContext : ApplicationContext
         _weather = new WeatherService(_settings);
         _tmep = new TmepService(_settings);
         _updates = new UpdateService(_settings);
-        _updates.Found += () => Tell(T("AlmScape {0} is available. Click here to download it.", _updates.Newer!),
-            ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
-        _menu = new TrayMenu(_settings, _weather, _updates);
-        _menu.Changed += () =>
+        _updates.Found += () =>
         {
-            _settings.Save();
-            SettingsChanged();
+            Tell(T("AlmScape {0} is available. Click here to download it.", _updates.Newer!),
+                ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
+            _settingsForm?.Push();
         };
+        _menu = new TrayMenu(_settings, _weather, _updates);
+        _menu.Changed += SaveChange;
+        _menu.SettingsWanted += () => _ = ShowSettingsAsync();
         _menu.LocationWanted += AskLocation;
         _menu.SensorsWanted += AskSensors;
         _menu.SourceWanted += AskSource;
@@ -90,7 +93,13 @@ internal sealed class WallpaperContext : ApplicationContext
                 () => TrayMenu.Open(Log.FilePath));
     }
 
-    /// <summary>Passes on settings changed in the menu, the location dialog or the file.</summary>
+    private void SaveChange()
+    {
+        _settings.Save();
+        SettingsChanged();
+    }
+
+    /// <summary>Passes on settings changed in the menu, a window or the file.</summary>
     private void SettingsChanged()
     {
         ShowState();
@@ -98,6 +107,7 @@ internal sealed class WallpaperContext : ApplicationContext
         // After giving up, any change is a reason to try again.
         if (_windows.Count == 0 && !_building) Rebuild();
         Update();
+        _settingsForm?.Push();
     }
 
     /// <summary>The tooltip: the place, and whether the wallpaper is paused.</summary>
@@ -187,6 +197,59 @@ internal sealed class WallpaperContext : ApplicationContext
         };
         dialog.Show();
         dialog.Activate();
+    }
+
+    private async Task ShowSettingsAsync()
+    {
+        if (_settingsForm is { } open)
+        {
+            if (open.WindowState == FormWindowState.Minimized) open.WindowState = FormWindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var form = _settingsForm = new SettingsForm(_settings, _menu, _updates);
+        form.FormClosed += (_, _) => _settingsForm = null;
+        form.Changed += SaveChange;
+        form.Show();
+        form.Activate();
+        try
+        {
+            await form.StartAsync(await EnvironmentAsync());
+        }
+        catch (Exception error)
+        {
+            // Closed again before it was ready.
+            if (form.IsDisposed) return;
+            Log.Write($"settings window: {error.Message}");
+            form.Close();
+            OfferFiles();
+        }
+    }
+
+    /// <summary>Without WebView2 there is no window; the file and the log are what is left.</summary>
+    private void OfferFiles()
+    {
+        var edit = new TaskDialogCommandLinkButton(T("Edit settings file"));
+        var log = new TaskDialogCommandLinkButton(T("Log"));
+        var chosen = TaskDialog.ShowDialog(new TaskDialogPage
+        {
+            Caption = "AlmScape",
+            Heading = T("The settings window could not be opened."),
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { edit, log, TaskDialogButton.Close },
+        });
+        if (chosen == edit) TrayMenu.EditSettings(_settings);
+        if (chosen == log) TrayMenu.Open(Log.FilePath);
+    }
+
+    private Task<CoreWebView2Environment> EnvironmentAsync()
+    {
+        if (_environment is null || _environment.IsFaulted)
+            _environment = CoreWebView2Environment.CreateAsync(null,
+                Path.Combine(Settings.Folder, "webview2"),
+                // Behind the icons Chromium can wrongly decide it is hidden; we decide that ourselves.
+                new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion"));
+        return _environment;
     }
 
     /// <summary>Moves the location along with the computer.</summary>
@@ -320,10 +383,7 @@ internal sealed class WallpaperContext : ApplicationContext
             // Before the first await: whoever asks from now on gets another round.
             _rebuildWanted = false;
 
-            _environment ??= await CoreWebView2Environment.CreateAsync(null,
-                Path.Combine(Settings.Folder, "webview2"),
-                // Behind the icons Chromium can wrongly decide it is hidden; we decide that ourselves.
-                new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion"));
+            var environment = await EnvironmentAsync();
 
             foreach (var screen in Screen.AllScreens)
             {
@@ -335,9 +395,10 @@ internal sealed class WallpaperContext : ApplicationContext
                     throw new InvalidOperationException("could not attach behind the desktop icons");
                 Update();
                 form.Show();
-                await form.StartAsync(_environment);
+                await form.StartAsync(environment);
             }
             _startedAt = DateTime.UtcNow;
+            _settingsForm?.Push(); // the monitors may be others
         }
         catch (Exception error)
         {
@@ -382,6 +443,7 @@ internal sealed class WallpaperContext : ApplicationContext
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         _locationDialog?.Close();
+        _settingsForm?.Close();
         CloseWindows();
         _power.Dispose();
         _tray.Visible = false;
