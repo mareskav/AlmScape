@@ -1,5 +1,7 @@
 # AlmScape
 
+**English** · [Čeština](README.cs.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Polski](README.pl.md)
+
 A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills behind your desktop icons, with the time, weather and season of the moment.
 
 ![The Zugspitze above the Eibsee on a summer afternoon](docs/images/hero.jpg)
@@ -25,10 +27,58 @@ settings and the log stay in `%LOCALAPPDATA%\AlmScape` until you delete that fol
 There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file where you want it and tick
 **Start with Windows** in the settings window.
 
-**Requirements:** Windows 11 with the WebView2 Runtime (part of Windows 11), x64 or ARM64. The wallpaper relies
-on undocumented Explorer behaviour, so a Windows update may break it.
+**Requirements:** Windows 11, x64 or ARM64. There is no Linux or macOS version.
 
 ## What it does
+
+- **Nine backgrounds** by country, made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
+  Eiger, Mönch and Jungfrau, the Watzmann, the Oeschinensee, Hallstatt, Štrbské pleso in the High Tatras and
+  the view from Milešovka.
+- **Real sky:** Sun, Moon with its phase, stars and the Milky Way where they stand above you.
+- **Live weather:** clouds, fog, rain, snow, thunderstorms and wind, torn clouds drifting through the valleys,
+  lakes that freeze when it is cold enough.
+- **Seasons** follow the date, and snow lying at your location covers the landscape.
+- **Movement:** birds, trees swaying in the wind and now and then grazing red deer.
+- **Forecast card** (optional) with the next hours or days and your own [TMEP](https://tmep.cz) sensors.
+- **Light on the PC:** it stops while windows cover the desktop.
+- **English, Czech, German, French, Polish and Spanish**, following the language of Windows.
+
+## How to
+
+Everything is in **Settings…** in the menu of the tray icon. Changes apply at once. The menu itself also
+switches the background, time of day, weather and quality, and pauses the wallpaper.
+
+- **Choose a background:** the **Background** tab, country first. With more monitors, pick the monitor first.
+- **Set your location:** the **Location** tab. Search a town, press **Use my location** or type coordinates.
+  On a laptop that travels, turn on **Keep following this computer's location**.
+- **Time, season, weather:** the **Time and weather** tab. Leave it on automatic or choose your own, and pick
+  the weather source.
+  - **Sun and Moon on every background** shows them even where the real sky would not.
+  - **Lakes freeze by the temperature at their place** and **Fog and clouds by the weather at the background's
+    place** take these from the place in the picture instead of yours.
+- **Forecast card:** the **Forecast card** tab: screen corner, hours or days, size and transparency.
+  For TMEP sensors turn on **Show readings from tmep.cz sensors** and paste the address of each JSON export
+  (add `&extended=1` for pressure and CO₂).
+- **Slow PC or battery:** the **Quality and effects** tab. The **Mist** effect also turns off the torn clouds.
+- **Start with Windows, updates, language:** the **Program** tab.
+
+## When something does not work
+
+- **No wallpaper:** open the log (**Program** tab) and check that the WebView2 Runtime is installed.
+- **Weather without data:** check the connection and the weather source; the app tries again.
+- **Gone after a Windows update:** the wallpaper relies on undocumented Explorer behaviour; try a newer version.
+
+## Privacy
+
+For the weather, only your location rounded to 0.1° (about 10 km) is sent to the weather source. A place
+search sends the typed name, and the app looks up the name of your location and checks GitHub for a new
+version once a day. No account, no telemetry. Every request is described under [Advanced](#requests).
+
+## Advanced
+
+For those who edit the settings file or the code.
+
+### Details
 
 - **Nine backgrounds**, chosen by country, built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
@@ -65,7 +115,7 @@ itself keeps what you may change on a whim: view, time of day, weather, quality 
 The app and the installer speak **English, Czech, German, French, Polish and Spanish**, following the language of Windows;
 the **Program** tab of the settings window chooses one.
 
-## Settings
+### Settings file
 
 `%LOCALAPPDATA%\AlmScape\settings.json` is created on first start. Most of it is also in the settings
 window. Changes made in the file apply within seconds of saving it, without a restart. Unknown names in it
@@ -110,7 +160,7 @@ hand switches it off.
 | `MonitorViews` | backgrounds by monitor device name where they differ from `View` | `{}` |
 | `PauseWhenCovered` | covered fraction of the desktop that pauses rendering (0.05–1) | 0.95 |
 
-## Privacy
+### Requests
 
 A search on the **Location** tab sends the typed name to `geocoding-api.open-meteo.com` (place data from
 [GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` or the forecast card on, the app asks the chosen weather source every 30 minutes for the weather (`api.open-meteo.com` unless you choose another),
@@ -133,7 +183,7 @@ which says nothing about you.
 Once a day AlmScape asks `api.github.com` for the latest release, and tells you about a newer one in the tray
 menu. It downloads and installs nothing by itself. A switch on the **Program** tab turns it off.
 
-## Development
+### Development
 
 How to build it, run the tests and render the pictures again: [docs/BUILDING.md](docs/BUILDING.md).
 

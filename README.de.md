@@ -1,0 +1,70 @@
+# AlmScape
+
+[English](README.md) · [Čeština](README.cs.md) · **Deutsch** · [Español](README.es.md) · [Français](README.fr.md) · [Polski](README.pl.md)
+
+Ein lebendiges Hintergrundbild für Windows: die Alpen, die Hohe Tatra und das Böhmische Mittelgebirge hinter den Desktopsymbolen, mit Tageszeit, Wetter und Jahreszeit des Augenblicks.
+
+![Die Zugspitze über dem Eibsee an einem Sommernachmittag](docs/images/hero.jpg)
+
+## Installation
+
+1. Öffne [Releases](https://github.com/mareskav/AlmScape/releases/latest) und lade `AlmScape-Setup-<Version>-x64.exe` (die meisten PCs) oder `...-arm64.exe` (Snapdragon) herunter.
+2. Starte die Datei. Sie installiert nur für dein Konto und braucht weder Administratorrechte noch .NET.
+3. AlmScape erscheint im Infobereich der Taskleiste.
+
+Die Dateien sind nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen (**Weitere Informationen → Trotzdem ausführen**).
+
+Nötig sind Windows 11 (mit WebView2), x64 oder ARM64. Eine Version für Linux oder macOS gibt es nicht.
+
+## Anleitungen
+
+Alles findest du im Fenster **Einstellungen…** im Menü des Symbols. Änderungen gelten sofort.
+
+### Hintergrund wählen
+
+Wähle auf der Seite **Hintergrund** ein Land und dann ein Bild. Bei mehreren Monitoren wählst du zuerst den Monitor; jeder kann einen eigenen Hintergrund haben. Dasselbe geht im Menü des Symbols: **Hintergrund → Land → Ort**.
+
+### Standort festlegen
+
+Nach dem Standort richten sich Sonne, Mond, Sterne und Wetter. Auf der Seite **Standort** suchst du einen Ort, klickst auf **Meinen Standort verwenden** oder gibst Koordinaten ein. Für ein Notebook auf Reisen aktiviere **Dem Standort dieses Computers weiter folgen**.
+
+### Tageszeit, Jahreszeit und Wetter
+
+Auf der Seite **Zeit und Wetter** lässt du alles automatisch oder wählst selbst. Dort stellst du auch die **Wetterquelle** ein.
+
+- **Sonne und Mond auf jedem Hintergrund** zeigt beide auch dort, wo man sie am echten Himmel nicht sähe.
+- **Seen nach der Temperatur vor Ort zufrieren lassen**: ausgeschaltet zählt die Temperatur bei dir, eingeschaltet die am See im Bild. Ohne Live-Wetter oder bei gewählter Jahreszeit entscheidet die Jahreszeit.
+- **Nebel und Wolken nach dem Wetter am Ort des Hintergrunds** nimmt Nebel und Wolken vom Ort im Bild statt von deinem.
+
+### Vorhersagekarte
+
+Auf der Seite **Vorhersagekarte** wählst du die Bildschirmecke, Stunden oder Tage im Voraus, Größe und Transparenz.
+
+**TMEP-Sensoren** (tmep.cz): aktiviere die Anzeige und füge die Adresse des JSON-Exports ein (für Druck und CO₂ mit `&extended=1` am Ende). Die Adressen bleiben auf deinem Computer.
+
+### Leistung und Akku
+
+Auf der Seite **Qualität und Effekte** senkst du die Qualität, schaltest Effekte ab oder wählst niedrige Qualität im Akkubetrieb. Das Bild hält an, wenn Fenster den Desktop verdecken, der Rechner gesperrt oder der Bildschirm aus ist. Der Effekt **Dunst** schaltet auch die ziehenden Wolkenfetzen ab.
+
+### Autostart, Aktualisieren, Entfernen
+
+Auf der Seite **Programm** stellst du den Start mit Windows, die Suche nach Updates und die Sprache ein. Zum Aktualisieren AlmScape beenden und das neue Installationsprogramm starten. Entfernen über **Installierte Apps** in den Windows-Einstellungen; Einstellungen und Protokoll bleiben in `%LOCALAPPDATA%\AlmScape`.
+
+### Wenn etwas nicht geht
+
+- **Kein Hintergrund zu sehen:** sieh ins Protokoll (**Programm → Protokoll**) und prüfe, ob die WebView2-Runtime installiert ist.
+- **Wetter ohne Daten:** prüfe die Verbindung und die Wetterquelle; die App versucht es bald erneut.
+- **Nach einem Windows-Update verschwunden:** AlmScape nutzt undokumentiertes Verhalten des Explorers, probiere eine neuere Version.
+
+## Datenschutz und Lizenz
+
+Für das Wetter wird nur der auf 0,1° (etwa 10 km) gerundete Standort gesendet. Die Ortssuche sendet den eingegebenen Namen, die App schlägt den Namen deines Standorts nach und fragt GitHub einmal täglich nach einer neuen Version. Kein Konto, keine Telemetrie. Der Code steht unter der MIT-Lizenz.
+
+## Für Fortgeschrittene und Entwickler
+
+Ausführlich (auf Englisch):
+
+- [Alle Optionen der Einstellungsdatei](README.md#settings-file)
+- [Was genau wohin gesendet wird](README.md#requests)
+- [Aus dem Quellcode bauen](docs/BUILDING.md)
+- [Lizenzen der Daten und Modelle](THIRD-PARTY-NOTICES.md)
