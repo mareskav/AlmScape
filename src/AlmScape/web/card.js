@@ -40,8 +40,8 @@ const locale = language => LOCALES[language] ?? 'en-GB';
 // With a real minus sign, which a hyphen is too short for at a glance.
 const decimal = (value, digits, language) => value.toLocaleString(locale(language),
   { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false, signDisplay: 'negative' }).replace('-', '−');
-const degrees = value => (Number.isFinite(value) ? `${decimal(value, 0)}°` : '–');
-const percent = value => (value >= 10 ? `${Math.round(value)} %` : '');
+const degrees = value => (Number.isFinite(value) ? `${decimal(value, 0)} °C` : '–');
+const percent = value => (Number.isFinite(value) ? `${Math.round(value)} %` : '');
 const capital = (word, language) => word.charAt(0).toLocaleUpperCase(locale(language)) + word.slice(1);
 const weekday = (date, language, length = 'short') => capital(new Date(Date.parse(date.slice(0, 10)))
   .toLocaleDateString(locale(language), { weekday: length, timeZone: 'UTC' }), language);
@@ -155,7 +155,7 @@ const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors
 function buildColumns(entries) {
   const temperatures = entry => (entry.temperature
     ? [element('b', '', entry.temperature)]
-    : [element('span', 'low', `${entry.low} / `), element('b', '', entry.high)]);
+    : [element('b', '', entry.high), element('span', 'low', entry.low)]);
   return element('div', 'forecast', ...entries.map(entry => element('div', '',
     element('span', entry.newDay ? 'new-day' : 'label', entry.label), element('span', 'temps', ...temperatures(entry)),
     icon(entry.icon), element('span', 'rain', entry.rain))));

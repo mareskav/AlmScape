@@ -27,8 +27,8 @@ test('the card starts at the next hour of the place and its day', () => {
   assert.deepEqual(card.hours.map(hour => hour.label), ['12:00', '13:00', '14:00', '15:00', '16:00']);
   assert.deepEqual(card.hours.map(hour => hour.rain), ['10 %', '15 %', '20 %', '25 %', '30 %']);
   const { days } = forecastOf(forecast, Date.parse('2026-12-29T10:30:00Z'), 'en', 'days-5');
-  assert.deepEqual(days.map(day => [day.label, day.high, day.rain]), [['Today', '1°', ''], ['Wed', '3°', ''], ['Thu', '3°', '80 %'], ['Fri', '4°', '100 %'], ['Sat', '5°', '']]);
-  assert.equal(card.now.temperature, '−3°');
+  assert.deepEqual(days.map(day => [day.label, day.high, day.rain]), [['Today', '1 °C', '0 %'], ['Wed', '3 °C', '5 %'], ['Thu', '3 °C', '80 %'], ['Fri', '4 °C', '100 %'], ['Sat', '5 °C', '0 %']]);
+  assert.equal(card.now.temperature, '−3 °C');
   assert.equal(card.now.icon, 'night-partly');
 });
 

@@ -50,7 +50,9 @@ function blocks(steps, offset) {
       weather_code: all.map(day => day.reduce((best, step) => (fromNoon(step) < fromNoon(best) ? step : best)).code),
       temperature_2m_max: all.map(day => Math.max(...day.map(step => step.high ?? step.temperature))),
       temperature_2m_min: all.map(day => Math.min(...day.map(step => step.low ?? step.temperature))),
-      precipitation_probability_max: all.map(day => Math.max(0, ...day.map(step => step.chance ?? 0))),
+      // Unknown where the source gives no chance at all, which is not the same as none.
+      precipitation_probability_max: all.map(day => day.map(step => step.chance).filter(Number.isFinite))
+        .map(chances => (chances.length ? Math.max(...chances) : null)),
     },
   };
 }
