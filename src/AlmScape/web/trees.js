@@ -131,6 +131,19 @@ const STANDS = {
       ground(0.10),
     ],
   },
+  // From a summit high above the lake: the tops of the wood below, out of the way of the island.
+  bled: {
+    sheets: VALLEY,
+    stand: [
+      left('spruce', 0.44, 0.02, -0.10),
+      right('broadleaf', 0.34, 0.03, -0.06, true),
+      left('young', 0.22, 0.11, -0.03, true),
+      right('spruce-slim', 0.38, 0.11, -0.12),
+      left('sapling', 0.14, 0.21, -0.03),
+      right('young', 0.17, 0.21, -0.05),
+      ground(0.07),
+    ],
+  },
   hallstatt: {
     sheets: VALLEY,
     stand: [

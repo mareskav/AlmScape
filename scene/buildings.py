@@ -214,6 +214,8 @@ def ground(name):
 # the next one across and down, the shift of each row to the left and the slope of the rows. "glows" are soft lights:
 # place and radius in picture coordinates (from the bottom left) and colour.
 LIGHTS = {
+    # The floodlit church with its shine on the water, and the castle.
+    "bled": {"glows": [[0.599, 0.385, 0.022, 0.04, 0.11, 0.062, 0.018], [0.599, 0.33, 0.02, 0.04, 0.035, 0.02, 0.006], [0.385, 0.636, 0.032, 0.028, 0.1, 0.056, 0.016]]},
     "strbskepleso": {
         "rooms": [1867.2, 846.6, 13.5, 15.7, 4.75, 0.055],
         "glows": [[0.757, 0.395, 0.07, 0.075, 0.062, 0.028, 0.004],
@@ -223,4 +225,56 @@ LIGHTS = {
     },
 }
 
-VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis}
+def steeple(x, y, half, walls, spire):
+    """A tower with a tall pointed cupola."""
+    parts = [box("light", x - half, x + half, y - half, y + half, -2.0, walls),
+             box("dark", x - half * 1.15, x + half * 1.15, y - half * 1.15, y + half * 1.15, walls, walls + 1.0)]
+    belly, top = walls + 0.3 * spire, walls + spire
+    for low, high, wide, narrow in ((walls + 1.0, belly, half * 0.95, half * 0.55), (belly, top, half * 0.55, 0.15)):
+        v = [(x + i * r, y + j * r, z) for z, r in ((low, wide), (high, narrow)) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        parts.append(("dark", v, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)]))
+    parts.append(box("window", x - 0.8, x + 0.8, y - half - 0.3, y - half, walls - 7.0, walls - 4.0))
+    return parts
+
+
+# Lake Bled from Mala Osojnica: the camera and the height of the lake, above the sea.
+BLED_EYE, BLED_LAKE = (46.3592, 14.0822), 475.5
+
+
+def from_bled(lat, lon):
+    east = (lon - BLED_EYE[1]) * 111_200 * math.cos(math.radians(BLED_EYE[0]))
+    north = (lat - BLED_EYE[0]) * 111_200
+    return math.degrees(math.atan2(east, north)) % 360, math.hypot(east, north)
+
+
+def bled():
+    """The church on the island, the castle on its cliff and the town along the far shore."""
+    def stand(lat, lon, parts, *level):
+        return (*from_bled(lat, lon), 0.0, parts, *level)
+
+    ground = BLED_LAKE + ISLANDS["bled"][4]
+    church = house(30.0, 14.0, 13.0, 9.0, 4)
+    found = [stand(46.36196, 14.09018, church, ground),
+             stand(46.36185, 14.08975, steeple(0.0, 0.0, 4.2, 34.0, 18.0), ground),
+             stand(46.36212, 14.08962, house(22.0, 11.0, 9.0, 6.0, 5), ground - 1.0),
+             stand(46.36180, 14.09045, house(14.0, 9.0, 7.0, 5.0, 3), ground - 2.0),
+             # The stairs up from the landing.
+             stand(46.36172, 14.08925, [box("light", -4.0, 4.0, i * 2.2, i * 2.2 + 2.2, -8.0, i * 0.9 - 6.0) for i in range(9)], ground)]
+    # The castle: walls along the edge of the cliff, two wings and a tower.
+    walls = [box("light", -55.0, 48.0, -20.0, -16.0, -30.0, 8.0), box("light", -55.0, -51.0, -18.0, 16.0, -30.0, 8.0)]
+    found += [stand(46.36955, 14.10015, walls + house(34.0, 15.0, 15.0, 8.0, 6), 602.0),
+              stand(46.36985, 14.09990, house(26.0, 12.0, 12.0, 7.0, 5), 603.0),
+              stand(46.36958, 14.10058, steeple(0.0, 0.0, 5.0, 22.0, 10.0), 602.0),
+              stand(46.36820, 14.10980, house(34.0, 16.0, 14.0, 9.0, 5) + steeple(-22.0, 0.0, 4.0, 28.0, 30.0))]
+    for seed, (lat, lon, count, spread) in enumerate((
+            (46.3690, 14.1125, 45, 140.0), (46.3665, 14.1140, 35, 130.0), (46.3722, 14.1080, 30, 120.0),
+            (46.3650, 14.1180, 30, 150.0), (46.3760, 14.1180, 40, 200.0), (46.3690, 14.1350, 30, 220.0),
+            (46.3850, 14.1400, 40, 250.0), (46.3950, 14.1500, 35, 250.0))):
+        found += village(*from_bled(lat, lon), count, spread, 200 + seed)
+    return found
+
+
+# Islands of the views: where, half the length east to west and north to south, and the height, in metres.
+ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}
+
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled}

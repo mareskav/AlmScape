@@ -45,11 +45,12 @@ SCENES = {
     "strbskepleso": ("High Tatras above Štrbské pleso", 49.1202, 20.0589, 338.0, 14.0),
     "milesovka": ("České středohoří from Milešovka", 50.5549, 13.9311, 163.0, 30.0),
     "spis": ("Spiš Castle", 48.99708, 20.77475, 310.0, 76.0),
+    "bled": ("Lake Bled from Mala Osojnica", 46.3592, 14.0822, 57.0, 85.0),
 }
 # Horizontal field of view in degrees and the height of the horizon in the picture, 0..1. The camera looks level
 # and moves the horizon instead, so that verticals stay vertical. Over a lake deep below it has to be higher.
 LENS = (62.0, 0.364)
-LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50)}
+LENSES = {"oeschinensee": (72.0, 0.35), "hallstatt": (48.0, 0.42), "milesovka": (26.0, 0.68), "spis": (27.0, 0.50), "bled": (56.0, 0.66)}
 # Slopes from so many degrees are bare rock. The woods above the Hallstätter See climb steeper ones.
 ROCKY = 36.0
 ROCKIER = {"hallstatt": 43.0}
@@ -63,10 +64,11 @@ LOWLANDS = {"milesovka", "spis"}
 # The state each view is in, offered for choosing by it.
 COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria", "jungfrau": "Switzerland",
              "matterhorn": "Switzerland", "oeschinensee": "Switzerland", "montblanc": "France", "strbskepleso": "Slovakia",
-             "milesovka": "Czechia", "spis": "Slovakia"}
+             "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia"}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
-         "strbskepleso": (0.010, 0.045, 0.062)}
+         "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092)}
 CLEARED = []         # the strips of shaped ground of the view being built
+ISLE = None          # where the island of the view is
 STEP = 8.0           # grid spacing in metres; the elevation data has about 25
 REACH = 18_000.0     # how far the terrain goes
 # A long lens over a plain looks farther.
@@ -244,6 +246,15 @@ def lakes(x, y, z):
     core = blur(flat.astype(np.float64), 24) > 0.985
     level = blur(((blur(core.astype(np.float64), 30) > 0.02) & flat).astype(np.float64), 10)
     return smooth(0.35, 0.65, level + 0.7 * (fractal(x, y, 90, 4, 31) - 0.5) * smooth(0.0, 0.2, level) * smooth(1.0, 0.8, level))
+
+
+def raise_island(x, y, z, water, lat, lon, long, wide, height):
+    """An island too small for the elevation data, which has plain water there: long and wide are half axes."""
+    east, north = (lon - CAMERA_LON) * M_PER_LON, (lat - CAMERA_LAT) * M_PER_LAT
+    r = np.hypot((x - east) / long, (y - north) / wide) + 0.25 * (fractal(x, y, 30, 3, 57) - 0.5)
+    level = float(bilinear(z, (north - Y_RANGE[0]) / STEP, (east - X_RANGE[0]) / STEP))
+    z = np.where(r < 1.15, level + height * smooth(1.1, 0.4, r) + 0.8 * smooth(1.15, 0.9, r), z)
+    return z, water * smooth(0.92, 1.08, r), r
 
 
 def depth_of(x, y, water):
@@ -542,6 +553,10 @@ def forest(x, y, z, share, water, camera, conifers, leafy):
     for a, b, *_ in CLEARED:
         # Only bushes and low trees climb a castle hill.
         tall *= 0.25 + 0.75 * smooth(150, 320, np.hypot(px - (a[0] + b[0]) / 2, py - (a[1] + b[1]) / 2))
+    if ISLE is not None:
+        # The trees of an island are old park trees kept low enough to show the church.
+        on = bilinear(ISLE.astype(np.float64), (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP) > 0.5
+        tall = np.where(on, np.minimum(tall * 0.6, 14.0), tall)
     stand = 0.6 * value_noise(px, py, 210, 16) + 0.4 * value_noise(px, py, 50, 17)
     luck = rng.random(px.shape)
     leaves = smooth(1350, 850, pz) * (0.06 + 0.75 * smooth(0.48, 0.66, stand))
@@ -889,7 +904,11 @@ def build(name):
     water = lakes(x, y, z)
     broad = blur(z, 25)
     z = erode(x, y, z, water)
-    global CLEARED
+    global CLEARED, ISLE
+    ISLE = None
+    if name in buildings.ISLANDS:
+        z, water, off = raise_island(x, y, z, water, *buildings.ISLANDS[name])
+        ISLE = off < 1.0
     CLEARED = buildings.ground(name)
     z, near, crag = shape(x, y, z, CLEARED)
     forest_share, rock, hold, sky = classify(x, y, z, broad, water)
@@ -898,6 +917,8 @@ def build(name):
         round_about = smooth(260, 160, near)
         forest_share = forest_share * (1 - round_about)
         rock = np.maximum(rock * (1 - 0.8 * smooth(30, 80, near) * round_about), crag)
+    if ISLE is not None:
+        forest_share, rock = np.where(ISLE, 1.0, forest_share), np.where(ISLE, 0.0, rock)
     classes = make_image("classes", np.stack([rock, forest_share, water], axis=-1))
     # A lowland has no lake, so the place of its depth takes the tone of the fields.
     deep = fields(x, y)[0] if LOWLAND else depth_of(x, y, water)
@@ -950,6 +971,7 @@ def build(name):
                if name in FARTHER else {}),
             **({"fields": True} if name in LOWLANDS else {}),
             **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
+            **buildings.LIGHTS.get(name, {}),
         }, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 

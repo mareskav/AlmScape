@@ -31,9 +31,9 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 
 ## What it does
 
-- **Ten backgrounds** by country, made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
+- **Eleven backgrounds** by country, made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
   Eiger, Mönch and Jungfrau, the Watzmann, the Oeschinensee, Hallstatt, Štrbské pleso in the High Tatras and
-  the view from Milešovka, and Spiš Castle.
+  the view from Milešovka, Spiš Castle and Lake Bled.
 - **Real sky:** Sun, Moon with its phase, stars and the Milky Way where they stand above you.
 - **Live weather:** clouds, fog, rain, snow, thunderstorms and wind, torn clouds drifting through the valleys,
   lakes that freeze when it is cold enough.
@@ -80,11 +80,11 @@ For those who edit the settings file or the code.
 
 ### Details
 
-- **Ten backgrounds**, chosen by country, built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
+- **Eleven backgrounds**, chosen by country, built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
   Blüemlisalp above the Oeschinensee, the Dachstein above the Hallstätter See and the High Tatras above Štrbské
   pleso with the Hotel Patria and the ski jumps, České středohoří from Milešovka with the castle of Házmburk, and
-  Spiš Castle from the hills to its south.
+  Spiš Castle from the hills to its south, and Lake Bled with its island from Mala Osojnica.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
   **Sun and Moon on every background** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.
