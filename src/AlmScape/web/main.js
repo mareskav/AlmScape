@@ -46,6 +46,7 @@ let sceneAsked = 0;
 // The host sends the weather; in a browser try ?weather=rain and the other names in weather.js.
 let weather = PRESETS[query.get('weather')] ?? FAIR;
 let drift = 0;
+let fallen = 0;
 const gusts = [0, 0];
 
 const host = window.chrome?.webview;
@@ -322,6 +323,7 @@ function draw(now) {
   const since = Math.min(Math.max(now - drawnAt, 0), 100) / 1000;
   breeze.forEach((speed, i) => { gusts[i] += (since * speed) / (weather.wind + 0.01); });
   drift += since * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
+  fallen = (fallen + since * Math.hypot(0.08 * wind, 0.85)) % 3600; // the speed of the flakes in snowfall()
   drawnAt = now;
   const above = skyWeather();
   const values = {
@@ -361,6 +363,7 @@ function draw(now) {
     uBreeze: breeze,
     uGusts: gusts,
     uDrift: drift,
+    uFallen: fallen,
     uReflections: effects.reflections,
     uPrecipitation: effects.precipitation,
     uMist: effects.mist,
