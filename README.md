@@ -89,6 +89,7 @@ hand switches it off.
 | `CustomAddress` | address of your own source; `{latitude}`, `{longitude}` and `{key}` are filled in | empty |
 | `TmepSensors` | addresses of JSON exports of TMEP sensors, shown on the forecast card; also in the tray menu | `[]` |
 | `TimeOfDay` | `auto`, or `dawn`, `morning`, `noon`, `afternoon`, `sunset`, `night`, or a clock time such as `17:30` (full hours are in the tray menu) | `auto` |
+| `CardTransparency` | how see-through the card's background is, `0` to `100` %; a slider in the tray menu moves it by 5 | `15` |
 | `ForecastView` | `hours-3` to `hours-5` or `days-3` to `days-5`; also in the tray menu | `hours-5` |
 | `Season` | `auto`, or `spring`, `summer`, `autumn`, `winter`; also in the tray menu | `auto` |
 | `Quality` | `low` (15 fps, half resolution), `balanced` (24 fps, 0.75), `high` (30 fps, full) or `custom` | `balanced` |

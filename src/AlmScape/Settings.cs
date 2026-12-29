@@ -24,6 +24,7 @@ internal sealed class Settings
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
     public string Season { get; set; } = "auto";
     public string ForecastCard { get; set; } = "off";  // or the corner of Corners it stands in
+    public int CardTransparency { get; set; } = 15; // of the card's background, in percent
     public string ForecastView { get; set; } = "hours-5"; // how far ahead the card looks, of ForecastViews
     public string Provider { get; set; } = "open-meteo"; // whose weather, of WeatherService.Providers
     public string OpenWeatherMapKey { get; set; } = "";  // encrypted, see Secret
@@ -173,6 +174,7 @@ internal sealed class Settings
         if (!IsClock(TimeOfDay)) TimeOfDay = Known(TimeOfDay, TimesOfDay, defaults.TimeOfDay);
         Season = Known(Season, Seasons, defaults.Season);
         ForecastCard = Known(ForecastCard, Corners, defaults.ForecastCard);
+        CardTransparency = Math.Clamp(CardTransparency, 0, 100);
         ForecastView = Known(ForecastView, ForecastViews, defaults.ForecastView);
         Quality = Known(Quality, AlmScape.Quality.Levels, defaults.Quality);
         Fps = Math.Clamp(Fps, 1, 60);

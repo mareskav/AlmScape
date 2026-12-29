@@ -288,6 +288,7 @@ internal sealed class WallpaperContext : ApplicationContext
             ["place"] = T(_settings.Place ?? ""),
             ["language"] = Language,
             ["layout"] = _settings.ForecastView,
+            ["transparency"] = _settings.CardTransparency,
             // What the taskbar takes.
             ["inset"] = new JsonObject
             {
