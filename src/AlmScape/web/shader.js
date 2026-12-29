@@ -442,6 +442,19 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float grown = clamp((0.97 - length(n)) / 0.33, 0.0, 1.0) * smoothstep(0.22, 0.32, material);
   float floor_ = clamp((material - 0.6 * grown) / max(1.0 - grown, 0.05), 0.0, 0.4);
   float leafy = smoothstep(0.595, 0.625, material + 0.35 * (1.0 - grown)) * grown;
+  if (grown > 0.0) {
+    // Distant crowns are a few pixels wide and differ so little in the pictures that, in the soft light the needles
+    // get, a wood looks smeared. So each is set off against the wood around it.
+    vec2 wx = dx * 12.0, wy = dy * 12.0;
+    float share = t.y < uShore ? 1.0 : max(textureGrad(uData, t, wx, wy).b, 0.3);   // no bright rim against the sky
+    vec3 stand = textureGrad(uNormal, t, wx, wy).rgb / share * 2.0 - 1.0;
+    vec2 around = textureGrad(uRelief, t, wx, wy).rg / share;
+    float dense = grown * (1.0 - smoothstep(0.6, 0.85, length(stand)));   // not for single trees on a meadow
+    n += dense * (n - stand);
+    // Woods are no more open than 0.42 on average; the grass beside them would blacken their edges.
+    open = clamp(open + 1.5 * dense * (open - min(around.r, 0.42)), 0.0, 1.2);
+    tone = clamp(tone + 0.8 * dense * (tone - around.g), 0.0, 1.0);
+  }
   n = normalize(n);
 
   vec3 view = normalize(ray(t));
