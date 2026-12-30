@@ -54,7 +54,8 @@
     #card .values { font-size: .92em; color: var(--dim); }
     #card .sensors .values span { display: block; }
     #card .silent > * { color: var(--dim); }
-    #card .source { font-size: .75em; color: var(--dim); text-align: right; line-height: 1; padding: 0 .5em; margin-top: .3em; }
+    /* Top right, level with the place, whose line the icon keeps short of it. */
+    #card .source { position: absolute; top: .8em; right: 1.2em; font-size: .75em; color: var(--dim); line-height: 1; }
   </style>
 </head>
 <body>
