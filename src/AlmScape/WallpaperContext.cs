@@ -56,8 +56,10 @@ internal sealed class WallpaperContext : ApplicationContext
         _updates = new UpdateService(_settings);
         _updates.Found += () =>
         {
-            Tell(T("AlmScape {0} is available. Click here to download it.", _updates.Newer!),
-                ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
+            // One that installs itself needs no word, unless it has already failed to.
+            if (!_updates.Wanted)
+                Tell(T("AlmScape {0} is available. Click here to download it.", _updates.Newer!),
+                    ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
             _settingsForm?.Push();
         };
         _files.Changed += () => _settingsForm?.Push();
@@ -245,7 +247,7 @@ internal sealed class WallpaperContext : ApplicationContext
         }
         if (!_locked) _updates.Tick();
         // Not while somebody is in the settings window.
-        if (!_locked && !_settings.Broken && _settingsForm is null && _updates.Due)
+        if (!_locked && !_settings.Broken && _settingsForm is null && _updates.Due && _updates.Claim())
         {
             InstallUpdate = true;
             ExitThread();

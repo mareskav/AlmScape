@@ -53,7 +53,7 @@ internal sealed class UpdateService(Settings settings)
     /// </summary>
     public bool Due => Ready is not null && settings.AutoUpdate && settings.CheckForUpdates && settings.UpdateTried != Newer;
 
-    /// <summary>A version not reported before has turned up and will not install by itself.</summary>
+    /// <summary>A version not reported before has turned up.</summary>
     public event Action? Found;
 
     public void Tick()
@@ -69,7 +69,17 @@ internal sealed class UpdateService(Settings settings)
         else if (!_asking && Newer is not null && Ready is null && Wanted && DateTime.UtcNow >= _retry) _ = FetchAsync();
     }
 
-    private bool Wanted => CanInstall && settings.AutoUpdate && settings.UpdateTried != Newer;
+    /// <summary>Whether <see cref="Newer"/> is going to be installed without anybody being asked.</summary>
+    public bool Wanted => CanInstall && settings.AutoUpdate && settings.UpdateTried != Newer;
+
+    /// <summary>
+    /// Writes down the one try. False if it could not be: the program must then stay, or it would try at every start.
+    /// </summary>
+    public bool Claim()
+    {
+        settings.UpdateTried = Newer;
+        return settings.Save();
+    }
 
     /// <summary>
     /// Starts the installer, which replaces this copy and starts the new one. The program has to exit right after,
@@ -77,14 +87,17 @@ internal sealed class UpdateService(Settings settings)
     /// </summary>
     public bool Install()
     {
-        settings.UpdateTried = Newer;
-        settings.Save();
         try
         {
+            // It has lain in the temp folder since the download.
+            if (!Matches(File.ReadAllBytes(Ready!), Path.GetFileName(Ready!)))
+                throw new InvalidDataException("the downloaded setup has changed");
             // /MERGETASKS: "Start with Windows" stays as the user has it now, not as it was ticked at setup.
             Process.Start(new ProcessStartInfo(Ready!)
             {
-                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!autostart /update=1",
+                // /old: what setup starts again if it cannot put the new one in.
+                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!autostart /update=1"
+                    + $" /old=\"{Application.ExecutablePath}\"",
                 UseShellExecute = false,
             })!.Dispose();
             Log.Write($"update: installing {Newer}");
@@ -97,6 +110,9 @@ internal sealed class UpdateService(Settings settings)
         }
     }
 
+    private bool Matches(byte[] bytes, string name) => _digests.TryGetValue(name, out var digest)
+        && digest.Equals($"sha256:{Convert.ToHexString(SHA256.HashData(bytes))}", StringComparison.OrdinalIgnoreCase);
+
     private async Task FetchAsync()
     {
         _asking = true;
@@ -105,11 +121,9 @@ internal sealed class UpdateService(Settings settings)
             var version = Newer!;
             var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
             var name = $"AlmScape-Setup-{version}-{arch}.exe";
-            var digest = _digests.GetValueOrDefault(name) ?? throw new InvalidDataException($"no checksum for {name}");
             // The address is built here; the answer only supplies the checksum to hold the file against.
             var bytes = await Http.GetByteArrayAsync($"{Releases}/download/v{version}/{name}");
-            if (!digest.Equals($"sha256:{Convert.ToHexString(SHA256.HashData(bytes))}", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"{name} does not match its checksum");
+            if (!Matches(bytes, name)) throw new InvalidDataException($"{name} does not match its checksum");
             Directory.CreateDirectory(Folder);
             var path = Path.Combine(Folder, name);
             await File.WriteAllBytesAsync(path, bytes);
@@ -142,17 +156,17 @@ internal sealed class UpdateService(Settings settings)
             if (!settings.CheckForUpdates
                 || !System.Version.TryParse(tag?.TrimStart('v'), out var latest)
                 || !System.Version.TryParse(AppInfo.Version, out var own)
-                || latest <= own
-                || latest.ToString() == Newer) return;
-            Newer = latest.ToString();
-            Ready = null;
+                || latest <= own) return;
+            // Also for a version already known: its files may not all have been there the first time.
             _digests.Clear();
             foreach (var asset in json.RootElement.GetProperty("assets").EnumerateArray())
                 if (asset.TryGetProperty("digest", out var digest) && digest.GetString() is { } sum)
                     _digests[asset.GetProperty("name").GetString()!] = sum;
+            if (latest.ToString() == Newer) return;
+            Newer = latest.ToString();
+            Ready = null;
             Log.Write($"update: {Newer} is available");
-            // One that installs itself needs no word, unless it has already failed to.
-            if (!Wanted) Found?.Invoke();
+            Found?.Invoke();
         }
         catch (Exception error)
         {

@@ -35,6 +35,24 @@ jobs:
           if (-not (Test-Path "$app\AlmScape.exe")) { throw 'program not installed' }
           if ((Get-ItemProperty $run).AlmScape -ne "`"$app\AlmScape.exe`"") { throw 'autostart not set' }
 
+          # The program's own update starts it again, and also when setup cannot go ahead.
+          $p = Start-Process $setup -ArgumentList ($quiet + '/update=1') -Wait -PassThru
+          if ($p.ExitCode) { throw "update: $($p.ExitCode)" }
+          Start-Sleep 5
+          $started = Get-Process AlmScape -ErrorAction SilentlyContinue
+          if (-not $started) { throw 'not started after an update' }
+          $started | Stop-Process -Force
+          Start-Sleep 5
+
+          $old = "$env:RUNNER_TEMP\old.cmd"
+          Set-Content $old 'echo back> "%~dp0back.txt"'
+          $held = [Threading.Mutex]::new($false, 'Local\AlmScape')
+          $p = Start-Process $setup -ArgumentList ($quiet + '/update=1' + "/old=$old") -Wait -PassThru
+          $held.Dispose()
+          if (-not $p.ExitCode) { throw 'setup went ahead over a running program' }
+          Start-Sleep 5
+          if (-not (Test-Path "$env:RUNNER_TEMP\back.txt")) { throw 'the old program was not started again' }
+
           $p = Start-Process "$app\unins000.exe" -ArgumentList $quiet -Wait -PassThru
           if ($p.ExitCode) { throw "uninstall: $($p.ExitCode)" }
           # The uninstaller hands over to a copy of itself, which may still be at work.

@@ -268,21 +268,23 @@ internal sealed partial class Settings
     public static bool IsClock(string? time) =>
         TimeOnly.TryParseExact(time, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 
-    public void Save()
+    public bool Save()
     {
         try
         {
             // Never replace a file that could not be read yet.
-            if (_seen == default && !FirstRun) return;
+            if (_seen == default && !FirstRun) return false;
             // Through a second file, so that a crash cannot leave half of it.
             var temporary = FilePath + ".new";
             File.WriteAllText(temporary, JsonSerializer.Serialize(this, Json));
             File.Move(temporary, FilePath, overwrite: true);
             _seen = File.GetLastWriteTimeUtc(FilePath);
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Write($"settings: {error.Message}");
+            return false;
         }
     }
 }
