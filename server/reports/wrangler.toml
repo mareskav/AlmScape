@@ -1,0 +1,28 @@
+# Not deployed by CI. See README.md.
+name = "almscape-reports"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+ACCEPT = "on"       # anything else turns reports away
+DAILY_CAP = "1000"  # well inside the free plan's writes
+
+[triggers]
+crons = ["17 3 * * *"]
+
+# No request logs: they would keep addresses.
+[observability]
+enabled = false
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }
+
+# The database ID and the public address are filled in at deployment and not committed.
+[[d1_databases]]
+binding = "DB"
+database_name = "almscape-reports"
+database_id = "<set at deployment>"
