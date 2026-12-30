@@ -135,6 +135,8 @@ internal sealed partial class SettingsForm : Form
             languageChoice = _settings.Language,
             autostart = Autostart.Enabled,
             checkForUpdates = _settings.CheckForUpdates,
+            autoUpdate = _settings.AutoUpdate,
+            canInstall = UpdateService.CanInstall,
             // What a group of buttons or a list offers, under the name of the setting it changes.
             lists = new
             {
@@ -361,6 +363,8 @@ internal sealed partial class SettingsForm : Form
                 return Switch(value, on => Autostart.Set(on));
             case "checkForUpdates":
                 return Switch(value, on => _settings.CheckForUpdates = on);
+            case "autoUpdate":
+                return Switch(value, on => _settings.AutoUpdate = on);
             case "coordinates":
                 return SetCoordinates(value.GetString());
             case "followLocation":

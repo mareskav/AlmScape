@@ -42,6 +42,11 @@ internal sealed class WallpaperContext : ApplicationContext
     private DateTime _retryAt;
     private DateTime _startedAt;
 
+    /// <summary>Set when the program leaves to let the installer of a new version run.</summary>
+    public bool InstallUpdate { get; private set; }
+
+    public UpdateService Updates => _updates;
+
     public WallpaperContext()
     {
         Texts.Use(_settings);
@@ -239,6 +244,13 @@ internal sealed class WallpaperContext : ApplicationContext
             TellIfBroken();
         }
         if (!_locked) _updates.Tick();
+        // Not while somebody is in the settings window.
+        if (!_locked && !_settings.Broken && _settingsForm is null && _updates.Due)
+        {
+            InstallUpdate = true;
+            ExitThread();
+            return;
+        }
         // Not over a file with a mistake in it: only the user's own change may replace that.
         if (!_locked && !_settings.Broken && _settings.Rotate(DateTime.Now)) SaveChange();
         if (!_locked && !_power.DisplayOff && _settings.FollowLocation && !_locating && DateTime.UtcNow >= _locateAt)

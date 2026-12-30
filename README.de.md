@@ -50,7 +50,7 @@ Auf der Seite **Qualität und Effekte** senkst du die Qualität, schaltest Effek
 
 ### Autostart, Aktualisieren, Entfernen
 
-Auf der Seite **Programm** stellst du den Start mit Windows, die Suche nach Updates und die Sprache ein. Zum Aktualisieren AlmScape beenden und das neue Installationsprogramm starten. Entfernen über **Installierte Apps** in den Windows-Einstellungen; Einstellungen und Protokoll bleiben in `%LOCALAPPDATA%\AlmScape`.
+Auf der Seite **Programm** stellst du den Start mit Windows, die Suche nach Updates und die Sprache ein. Eine installierte Kopie aktualisiert sich selbst (abschaltbar auf der Seite **Programm**); bei der portablen AlmScape beenden und die Exe ersetzen. Entfernen über **Installierte Apps** in den Windows-Einstellungen; Einstellungen und Protokoll bleiben in `%LOCALAPPDATA%\AlmScape`.
 
 ### Wenn etwas nicht geht
 

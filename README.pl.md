@@ -50,7 +50,7 @@ Na karcie **Jakość i efekty** obniż jakość, wyłącz efekty albo wybierz ni
 
 ### Autostart, aktualizacja, odinstalowanie
 
-Na karcie **Program** włączysz uruchamianie z systemem, sprawdzanie aktualizacji i wybierzesz język. Aby zaktualizować, zamknij AlmScape i uruchom nowszy instalator. Odinstalujesz w **Zainstalowane aplikacje** w Ustawieniach Windows; ustawienia i dziennik zostają w `%LOCALAPPDATA%\AlmScape`.
+Na karcie **Program** włączysz uruchamianie z systemem, sprawdzanie aktualizacji i wybierzesz język. Zainstalowana kopia aktualizuje się sama (wyłączysz to na karcie **Program**); w przenośnej zamknij AlmScape i podmień exe. Odinstalujesz w **Zainstalowane aplikacje** w Ustawieniach Windows; ustawienia i dziennik zostają w `%LOCALAPPDATA%\AlmScape`.
 
 ### Gdy coś nie działa
 

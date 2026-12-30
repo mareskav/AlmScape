@@ -20,6 +20,8 @@ internal sealed partial class Settings
     public bool LookUpPlaceNames { get; set; } = true; // asks OpenStreetMap's Nominatim
     public bool FollowLocation { get; set; }           // asks Windows where the computer is, every few minutes
     public bool CheckForUpdates { get; set; } = true; // asks GitHub for the latest release
+    public bool AutoUpdate { get; set; } = true;      // downloads and installs it, if the installer put this copy here
+    public string? UpdateTried { get; set; }          // the version last installed by itself
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"

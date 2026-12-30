@@ -1,18 +1,40 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace AlmScape;
 
-/// <summary>Asks GitHub once a day whether there is a newer release. Nothing is downloaded or installed.</summary>
+/// <summary>
+/// Asks GitHub once a day whether there is a newer release. A copy put there by the installer can also download the
+/// next one and install it; a portable exe is only told about it.
+/// </summary>
 internal sealed class UpdateService(Settings settings)
 {
     private const string Releases = "https://github.com/mareskav/AlmScape/releases";
     private const string Latest = "https://api.github.com/repos/mareskav/AlmScape/releases/latest";
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
+    private static readonly string Folder = Path.Combine(Path.GetTempPath(), "AlmScape-update");
 
     // Not at the very start: at logon the network may not be there yet.
     private DateTime _next = DateTime.UtcNow.AddMinutes(1);
     private bool _asking;
+    private DateTime _retry;
+    private readonly Dictionary<string, string> _digests = [];
+
+    /// <summary>Removes the installer left by an update; one still at work stays until the next start.</summary>
+    public static void CleanUp()
+    {
+        try
+        {
+            if (Directory.Exists(Folder)) Directory.Delete(Folder, true);
+        }
+        catch (Exception error)
+        {
+            Log.Write($"update: {error.Message}");
+        }
+    }
 
     /// <summary>The newer version, such as 0.3.0; null when none is known.</summary>
     public string? Newer { get; private set; }
@@ -20,18 +42,88 @@ internal sealed class UpdateService(Settings settings)
     /// <summary>The page to get it from. Built here, so that no address from the answer is ever opened.</summary>
     public string Page => $"{Releases}/tag/v{Newer}";
 
-    /// <summary>A version not reported before has turned up.</summary>
+    /// <summary>Whether this copy was put here by the installer, so the next installer can replace it.</summary>
+    public static bool CanInstall => File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
+
+    /// <summary>The downloaded and checked installer of <see cref="Newer"/>; null until there is one.</summary>
+    public string? Ready { get; private set; }
+
+    /// <summary>
+    /// Whether to install it now. One try for a version: a setup that fails must not be run again at every start.
+    /// </summary>
+    public bool Due => Ready is not null && settings.AutoUpdate && settings.CheckForUpdates && settings.UpdateTried != Newer;
+
+    /// <summary>A version not reported before has turned up and will not install by itself.</summary>
     public event Action? Found;
 
     public void Tick()
     {
         if (!settings.CheckForUpdates)
         {
-            Newer = null;
+            Newer = Ready = null;
             _next = DateTime.MinValue;      // switched on again, it asks at once
             return;
         }
         if (!_asking && DateTime.UtcNow >= _next) _ = AskAsync();
+        // Switched on after the version was found.
+        else if (!_asking && Newer is not null && Ready is null && Wanted && DateTime.UtcNow >= _retry) _ = FetchAsync();
+    }
+
+    private bool Wanted => CanInstall && settings.AutoUpdate && settings.UpdateTried != Newer;
+
+    /// <summary>
+    /// Starts the installer, which replaces this copy and starts the new one. The program has to exit right after,
+    /// and give up its mutex before, or the setup refuses to go on.
+    /// </summary>
+    public bool Install()
+    {
+        settings.UpdateTried = Newer;
+        settings.Save();
+        try
+        {
+            // /MERGETASKS: "Start with Windows" stays as the user has it now, not as it was ticked at setup.
+            Process.Start(new ProcessStartInfo(Ready!)
+            {
+                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!autostart /update=1",
+                UseShellExecute = false,
+            })!.Dispose();
+            Log.Write($"update: installing {Newer}");
+            return true;
+        }
+        catch (Exception error)
+        {
+            Log.Write($"update: {error.Message}");
+            return false;
+        }
+    }
+
+    private async Task FetchAsync()
+    {
+        _asking = true;
+        try
+        {
+            var version = Newer!;
+            var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
+            var name = $"AlmScape-Setup-{version}-{arch}.exe";
+            var digest = _digests.GetValueOrDefault(name) ?? throw new InvalidDataException($"no checksum for {name}");
+            // The address is built here; the answer only supplies the checksum to hold the file against.
+            var bytes = await Http.GetByteArrayAsync($"{Releases}/download/v{version}/{name}");
+            if (!digest.Equals($"sha256:{Convert.ToHexString(SHA256.HashData(bytes))}", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"{name} does not match its checksum");
+            Directory.CreateDirectory(Folder);
+            var path = Path.Combine(Folder, name);
+            await File.WriteAllBytesAsync(path, bytes);
+            if (version == Newer) Ready = path;
+        }
+        catch (Exception error)
+        {
+            Log.Write($"update: {error.Message}");
+            _retry = DateTime.UtcNow.AddHours(1);
+        }
+        finally
+        {
+            _asking = false;
+        }
     }
 
     private async Task AskAsync()
@@ -53,8 +145,14 @@ internal sealed class UpdateService(Settings settings)
                 || latest <= own
                 || latest.ToString() == Newer) return;
             Newer = latest.ToString();
+            Ready = null;
+            _digests.Clear();
+            foreach (var asset in json.RootElement.GetProperty("assets").EnumerateArray())
+                if (asset.TryGetProperty("digest", out var digest) && digest.GetString() is { } sum)
+                    _digests[asset.GetProperty("name").GetString()!] = sum;
             Log.Write($"update: {Newer} is available");
-            Found?.Invoke();
+            // One that installs itself needs no word, unless it has already failed to.
+            if (!Wanted) Found?.Invoke();
         }
         catch (Exception error)
         {
