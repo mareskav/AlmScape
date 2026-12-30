@@ -2,9 +2,11 @@
 
 The camera looks north, so x is metres to its right and y ahead of it; heights are above the lowest pool.
 """
-import math
+import random
 
 import numpy as np
+
+from beaches import noise3
 
 BASE = 500.0          # metres above sea level of the lowest pool
 RIM = 38.0            # of the camera above it
@@ -60,8 +62,8 @@ def terrain(x, y, fractal):
     bare = np.where(dry, np.clip(0.25 + 1.4 * steep * (0.55 + 1.6 * fine) - 0.2, 0, 1), 0.75)
     woods = np.where(dry, np.clip(1.25 - 1.3 * steep + 2.2 * (fractal(x, y, 30, 4, 203) - 0.5), 0, 1), 0.0)
     # Bushes on the barriers between the falls, none in front of the view.
-    for away, _ in barriers(x):
-        brink = (y - away > 0.5) & (y - away < 6) & (into <= 0)
+    for step, (away, _) in enumerate(barriers(x)):
+        brink = (y - away > 0.5) & (y - away < 6) & (into <= 0) & ~flowing(step, x)
         tuft = brink & (fractal(x, y, 11, 3, 204) > 0.62)
         woods, z = np.where(tuft, 0.35, woods), np.where(brink, water + 0.3 + 1.2 * np.maximum(fine, 0), z)
         bare = np.where(brink, 0.45, bare)
@@ -78,9 +80,69 @@ FALLS = [(0, -52, -47), (0, -41, -30), (0, -23, -20), (0, -14, -9),
          (4, -40, -22), (4, -4, 2), (4, 14, 34)]
 
 
-def view(box):
-    """The parts that the ground cannot hold: water, falls and the boardwalk."""
+def flowing(step, x):
+    """Where the lake runs over the lip of a step, and nothing grows in its way."""
+    return np.any([(x > left - 0.4) & (x < right + 0.4) for number, left, right in FALLS if number == step], axis=0)
+
+
+def tufa(step, x, down):
+    """Points on the face of a step, down from its brim (0) to under the water (1). The moss on it turns to stone and
+    hangs over the drop in lobes and curtains. Also how high the water behind and below it stand."""
+    away, top = barriers(x)[step]
+    below = level(x, away - 1.0)
+    high = np.maximum(top - below, 0.0)
+    z = top + 0.1 - (high + 0.7) * down
+
+    def lumps(wide, tall, seed):
+        return noise3(np.stack([x / wide + 90, z / tall + 40, np.full(x.shape, 0.5)], axis=-1).reshape(-1, 3), seed).reshape(x.shape)
+
+    out = 0.9 + 0.07 * high + np.sqrt(np.clip(down * 5, 0, 1)) * (1.8 * lumps(3.4, 5.0, 231) + 0.9 * lumps(1.1, 2.6, 232) + 0.35 * lumps(0.4, 0.9, 233)) - 0.05 * high * down
+    return away - out, z, top, below
+
+
+def net(role, rows):
+    """A surface from an array of points (down, across, 6), whose last three tell the material where it is."""
+    index = np.arange(rows.shape[0] * rows.shape[1]).reshape(rows.shape[:2])
+    faces = np.stack([index[1:, :-1], index[1:, 1:], index[:-1, 1:], index[:-1, :-1]], axis=-1).reshape(-1, 4)
+    return role, rows.reshape(-1, 6).tolist(), faces.tolist()
+
+
+def pour(step, left, right, seed, strength):
+    """A fall, how white it is before build.strands() parts it, the foam it beats out of the pool, and its spray."""
     parts = []
+    across = np.linspace(left, right, max(int((right - left) / 0.25), 6))
+    down = np.linspace(0, 1, 26)[:, None]
+    x, t = np.broadcast_to(across, (26, len(across))), np.broadcast_to(down, (26, len(across)))
+    wander = noise3(np.stack([x * 0.9 + 7, t * 3, np.full(x.shape, seed + 0.5)], axis=-1).reshape(-1, 3), 241).reshape(x.shape) - 0.5
+    # It hugs the lobes of the rock, but a strong one shoots clear of them.
+    rock, z, top, below = tufa(step, x, 0.96 * t)
+    high = top - below
+    y = np.minimum(rock, np.minimum.accumulate(rock, axis=0) + 0.5) - 0.12 - 0.25 * strength * np.sqrt(t)
+    y = np.where(t < 0.02, y + 1.2, y)
+    z = np.maximum(z, below + 0.02) + 0.06
+    side = np.minimum(x - left, right - x) + 0.9 * wander
+    white = np.clip(side / min(1.0, 0.35 * (right - left)), 0, 1) * (0.52 + 0.34 * strength + 0.5 * wander)
+    # Smooth and clear where it bends over the brim, broken up lower down.
+    white = white * np.clip(0.55 + 4 * t, 0, 1)
+    parts.append(net("fall", np.stack([x + 0.5 * wander * t, y, z, x, high * t, white], axis=-1)))
+    reach = (1.8 + 0.42 * high[0]) * (0.7 + 0.5 * strength)
+    far = np.linspace(0, 1, 9)[:, None]
+    x, f = np.broadcast_to(across, (9, len(across))), np.broadcast_to(far, (9, len(across)))
+    foam = np.clip(side[-1] + 0.5, 0, 1) * (1.15 * (1 - f) - 0.05) * (0.6 + 0.4 * strength)
+    spread = x + (x - (left + right) / 2) * 0.35 * f
+    parts.append(net("fall", np.stack([spread, y[-1] + 0.6 - reach * f, below[0] + 0.05 + 0.10 * (1 - f), 1.3 * x, 60 + 3.5 * reach * f, foam], axis=-1)))
+    if high.mean() > 3 and right - left > 2:
+        up = np.linspace(1, 0, 7)[:, None]
+        wide = np.linspace(left - 1.5, right + 1.5, 14)
+        x, u = np.broadcast_to(wide, (7, 14)), np.broadcast_to(up, (7, 14))
+        ends = np.clip(np.minimum(x - left + 1.5, right + 1.5 - x) / 2.5, 0, 1)
+        parts.append(net("spray", np.stack([x, np.full(x.shape, y[-1].min() - 0.5), below.mean() + u * (1.0 + 0.45 * high.mean()), x, 8 * u, 0.80 * strength * ends * (1 - u) ** 1.4], axis=-1)))
+    return parts
+
+
+def view(box):
+    """The parts that the ground cannot hold: water, falls, the tufa behind them and the boardwalk."""
+    parts, dice = [], random.Random(5)
 
     def quad(role, corners):
         parts.append((role, [(float(a), float(b), float(c)) for a, b, c in corners], [(0, 1, 2, 3)]))
@@ -88,39 +150,56 @@ def view(box):
     across = np.arange(-150.0, 150.1, 2.0)
     steps = barriers(across)
     edges = [(np.full(across.shape, 55.0), np.zeros(across.shape))] + steps + [(np.full(across.shape, 420.0), None)]
-    for (near, high), (far, _) in zip(edges, edges[1:]):
-        for i in range(len(across) - 1):
-            a, b = across[i], across[i + 1]
-            if abs(high[i + 1] - high[i]) > 0.5:
-                continue        # the rock climbs from the ledges to the high drop, and no water stands on it
-            h = 0.5 * (high[i] + high[i + 1])
-            quad("pool", [(a, near[i], h), (b, near[i + 1], h), (b, far[i + 1] + 0.5, h), (a, far[i] + 0.5, h)])
+    share = np.linspace(0, 1, 25)[:, None]
+    for number, ((near, high), (far, _)) in enumerate(zip(edges, edges[1:])):
+        x, s = np.broadcast_to(across, (25, len(across))), 1 - share
+        y = near + (far + 0.5 - near) * s
+        # Pale lime lies near the brims, under the falls and along the shores; in between it is deep.
+        shore = 50 + 0.11 * y - np.abs(x)
+        shallow = np.exp(-(far - y) / 9) + (0.8 * np.exp(-(y - near) / 5) if number else 0) + np.exp(-np.maximum(shore, 0) / 8)
+        rows = np.stack([x, y, np.broadcast_to(high, x.shape), x, y, np.clip(shallow, 0, 1)], axis=-1)
+        role, points, faces = net("pool", rows)
+        # The rock climbs from the ledges to the high drop, and no water stands on it.
+        stands = np.tile(np.abs(np.diff(high)) <= 0.5, 24)
+        parts.append((role, points, [face for face, kept in zip(faces, stands) if kept]))
+    for step in range(5):
+        x = np.broadcast_to(np.arange(-90.0, 90.0, 0.3), (30, 600))
+        down = np.broadcast_to(np.linspace(0, 1, 30)[:, None], x.shape)
+        y, z, top, below = tufa(step, x, down)
+        parts.append(net("tufa", np.stack([x, y, z, x, z, z - below], axis=-1)))
+        # Its brim runs back to the bushes.
+        back = np.stack([x[0], y[0] + 2.5, z[0] - 0.15, x[0], z[0], z[0] - below[0]], axis=-1)
+        parts.append(net("tufa", np.stack([back, np.stack([x[0], y[0], z[0], x[0], z[0], z[0] - below[0]], axis=-1)])))
     for number, (step, left, right) in enumerate(FALLS):
-        pieces = max(int((right - left) / 1.2), 2)
-        xs = np.linspace(left, right, pieces + 1)
-        away, top = barriers(xs)[step]
-        below = level(xs, away - 1.0)
-        out = 1.6 + 0.12 * (top - below) + 0.7 * np.sin(xs * 1.9 + number)      # thrown clear of the rock
-        middle = 0.5 * (left + right)
-        lip = [1.0 - 0.6 * (i in (0, pieces)) for i in range(pieces + 1)]       # thinner at its sides
-        for i in range(pieces):
-            def at(j, t):
-                # It spreads as it falls, and its sides are never quite straight.
-                sway = 0.16 * t * (xs[j] - middle) + 0.45 * math.sin(7 * t + 2.3 * number + 0.8 * j) * t ** 0.5
-                return xs[j] + sway, away[j] - 0.3 - out[j] * lip[j] * math.sqrt(t), top[j] + 0.25 - (top[j] + 0.25 - below[j]) * t ** 1.4
-            for k in range(5):
-                quad("fall", [at(i, (k + 1) / 5), at(i + 1, (k + 1) / 5), at(i + 1, k / 5), at(i, k / 5)])
-            # The foam it beats out of the pool below.
-            foot = [at(i, 1.0), at(i + 1, 1.0)]
-            quad("fall", [(foot[0][0], foot[0][1] - 1.8 - (i % 3), foot[0][2] + 0.12), (foot[1][0], foot[1][1] - 1.8 - ((i + 1) % 3), foot[1][2] + 0.12),
-                          (foot[1][0], foot[1][1] + 0.5, foot[1][2] + 0.12), (foot[0][0], foot[0][1] + 0.5, foot[0][2] + 0.12)])
+        parts += pour(step, left, right, number, dice.uniform(0.6, 1.0))
+    # Between them it trickles everywhere.
+    for number in range(75):
+        step = dice.choice((0, 0, 0, 1, 1, 2, 3, 3, 4))
+        left, wide = dice.uniform(-60, 56), dice.uniform(0.5, 1.9)
+        if step in (1, 2) and left > -9 or -9 < left < 6:
+            continue
+        parts += pour(step, left, left + wide, 40 + number, dice.uniform(0.1, 0.55))
+    bushes = []
+    for step in range(5):
+        for x in np.arange(-75, 75, 0.55):
+            if step in (1, 2) and x > 4 or flowing(step, x):
+                continue
+            away = float(barriers(x)[step][0])
+            bushes.append((float(x), away + dice.uniform(0.3, 5.0), dice.choice((0.5, 0.7, 0.9, 1.3, 1.8, 2.8))))
+    # A thicket hides where the ledges climb to the high drop.
+    for _ in range(330):
+        x, y = dice.uniform(-8, 5), dice.uniform(158, 250)
+        if y > float(barriers(x)[0][0]) + 0.5:
+            bushes.append((x, y, dice.uniform(0.8, 3.4)))
+    parts.append(("shrub", bushes, []))
     # The wooden walk along the right shore, and people on it.
     walk = [(44.0, 100.0), (38.0, 118.0), (43.0, 136.0), (52.0, 150.0), (56.0, 162.0)]
     for (x0, y0), (x1, y1) in zip(walk, walk[1:]):
         quad("thatch", [(x0, y0, 0.7), (x0 + 2.6, y0, 0.7), (x1 + 2.6, y1, 0.7), (x1, y1, 0.7)])
         quad("thatch", [(x0, y0, 0.2), (x1, y1, 0.2), (x1, y1, 0.7), (x0, y0, 0.7)])
-    for x, y, coat in ((40.3, 114.0, "brick"), (39.9, 116.0, "white"), (45.0, 140.0, "window"), (50.5, 148.0, "brick")):
-        parts.append(box("window", x, x + 0.5, y, y + 0.35, 0.7, 1.5))
-        parts.append(box(coat, x - 0.05, x + 0.55, y - 0.03, y + 0.38, 1.5, 2.2))
-        parts.append(box("plaster", x + 0.1, x + 0.4, y + 0.02, y + 0.32, 2.2, 2.55))
+    for x, y, coat in ((40.3, 114.0, "red"), (39.9, 116.0, "slate"), (45.0, 140.0, "green"), (50.5, 148.0, "wood")):
+        for foot in (0.0, 0.18):
+            parts.append(box("dark", x + foot, x + foot + 0.14, y, y + 0.18, 0.7, 1.52))
+        parts.append(box(coat, x - 0.05, x + 0.37, y - 0.03, y + 0.23, 1.5, 2.12))
+        parts.append(box("wood", x + 0.07, x + 0.25, y, y + 0.2, 2.16, 2.42))
     return [(0.0, 0.0, 0.0, parts, BASE)]
