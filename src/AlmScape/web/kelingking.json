@@ -1,6 +1,7 @@
 {
   "name": "Kelingking Beach",
   "country": "Indonesia",
+  "kinds": ["Sea and coast"],
   "latitude": -8.7521,
   "longitude": 115.4747,
   "heading": 262.0,

@@ -1,6 +1,7 @@
 {
   "name": "Consuegra windmills",
   "country": "Spain",
+  "kinds": ["Windmills", "Castles"],
   "latitude": 39.452,
   "longitude": -3.6075,
   "heading": 150.0,

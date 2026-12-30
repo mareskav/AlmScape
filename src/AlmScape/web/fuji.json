@@ -1,6 +1,7 @@
 {
   "name": "Mount Fuji from the Chureito Pagoda",
   "country": "Japan",
+  "kinds": ["Mountains"],
   "latitude": 35.5019,
   "longitude": 138.80138,
   "heading": 196.0,

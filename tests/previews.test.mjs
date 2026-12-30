@@ -29,6 +29,9 @@ test('every view has a country, and every language its words', () => {
   const lang = new URL('../lang/', web);
   for (const file of readdirSync(lang)) {
     const words = json(new URL(file, lang));
-    for (const { name, country } of views) assert.ok(words[name] && words[country], `${file}: ${name}, ${country}`);
+    for (const { name, country, kinds } of views) {
+      assert.ok(words[name] && words[country], `${file}: ${name}, ${country}`);
+      assert.ok(kinds?.length && kinds.every(kind => words[kind]), `${file}: ${name}, ${kinds}`);
+    }
   }
 });

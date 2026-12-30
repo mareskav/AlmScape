@@ -1,6 +1,7 @@
 {
   "name": "Anse Source d'Argent",
   "country": "Seychelles",
+  "kinds": ["Sea and coast"],
   "latitude": -4.3712,
   "longitude": 55.8272,
   "heading": 200.0,

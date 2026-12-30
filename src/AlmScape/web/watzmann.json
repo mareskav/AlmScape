@@ -1,6 +1,7 @@
 {
   "name": "Watzmann from Ramsau",
   "country": "Germany",
+  "kinds": ["Mountains"],
   "latitude": 47.622,
   "longitude": 12.9,
   "heading": 165.0,

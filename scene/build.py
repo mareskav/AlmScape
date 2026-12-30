@@ -96,6 +96,30 @@ COUNTRIES = {"eibsee": "Germany", "watzmann": "Germany", "hallstatt": "Austria",
              "milesovka": "Czechia", "spis": "Slovakia", "bled": "Slovenia", "fuji": "Japan", "kinderdijk": "Netherlands",
              "portlandhead": "United States", "westerheversand": "Germany", "consuegra": "Spain", "ansesource": "Seychelles", "kelingking": "Indonesia",
              "plitvice": "Croatia", "oirase": "Japan", "vratno": "Czechia"}
+# What each view shows, offered for choosing among them.
+KINDS = {
+    "eibsee": ["Mountains", "Lakes"],
+    "matterhorn": ["Mountains", "Lakes"],
+    "montblanc": ["Mountains", "Lakes"],
+    "jungfrau": ["Mountains"],
+    "watzmann": ["Mountains"],
+    "oeschinensee": ["Mountains", "Lakes"],
+    "hallstatt": ["Mountains", "Lakes"],
+    "strbskepleso": ["Mountains", "Lakes"],
+    "milesovka": ["Mountains"],
+    "spis": ["Castles"],
+    "bled": ["Lakes", "Castles", "Mountains"],
+    "fuji": ["Mountains"],
+    "kinderdijk": ["Windmills"],
+    "consuegra": ["Windmills", "Castles"],
+    "vratno": ["Windmills"],
+    "portlandhead": ["Lighthouses", "Sea and coast"],
+    "westerheversand": ["Lighthouses", "Sea and coast"],
+    "ansesource": ["Sea and coast"],
+    "kelingking": ["Sea and coast"],
+    "plitvice": ["Waterfalls and forests", "Lakes"],
+    "oirase": ["Waterfalls and forests"],
+}
 WATER = {"eibsee": (0.012, 0.070, 0.080), "oeschinensee": (0.030, 0.135, 0.165), "hallstatt": (0.013, 0.058, 0.080),
          "strbskepleso": (0.010, 0.045, 0.062), "bled": (0.022, 0.105, 0.092), "kinderdijk": (0.030, 0.052, 0.040), "westerheversand": (0.045, 0.055, 0.050),
          "portlandhead": (0.008, 0.036, 0.052), "ansesource": (0.020, 0.170, 0.235), "kelingking": (0.012, 0.150, 0.225)}
@@ -1594,7 +1618,7 @@ def build(name):
     if PREVIEW:
         preview(name, paths)
     (OUT / f"{name}.json").write_text(json.dumps({
-        "name": SCENES[name][0], "country": COUNTRIES[name],
+        "name": SCENES[name][0], "country": COUNTRIES[name], "kinds": KINDS[name],
         "latitude": CAMERA_LAT, "longitude": CAMERA_LON, "heading": HEADING, "fov": FOV,
         "horizon": HORIZON, "height": round(camera.location.z),
         # Where the terrain of a long view ends, over a plain some 200 m up, in pictures 1.6 times as wide as high.

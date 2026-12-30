@@ -12,6 +12,15 @@ internal static class Views
 
     private static readonly Dictionary<string, (double Latitude, double Longitude, double Level, bool Lake)> Where = [];
 
+    private static readonly Dictionary<string, string[]> Kinds = [];
+
+    /// <summary>What the view shows, for choosing among them.</summary>
+    public static IReadOnlyList<string> KindsOf(string id)
+    {
+        _ = All; // filled while reading
+        return Kinds.GetValueOrDefault(id, []);
+    }
+
     /// <summary>Where each view is; the height is that of its lake, or of the viewpoint without one.</summary>
     public static IReadOnlyDictionary<string, (double Latitude, double Longitude, double Level, bool Lake)> Places
     {
@@ -36,6 +45,8 @@ internal static class Views
                     var country = document.RootElement.TryGetProperty("country", out var where) ? where.GetString() : null;
                     var id = Path.GetFileNameWithoutExtension(file);
                     views.Add((id, title, country ?? ""));
+                    if (document.RootElement.TryGetProperty("kinds", out var kinds))
+                        Kinds[id] = [.. kinds.EnumerateArray().Select(kind => kind.GetString()!)];
                     var root = document.RootElement;
                     if (root.TryGetProperty("latitude", out var latitude) && root.TryGetProperty("longitude", out var longitude)
                         && root.TryGetProperty("height", out var height))

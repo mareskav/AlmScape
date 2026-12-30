@@ -118,7 +118,7 @@ internal sealed partial class SettingsForm : Form
             newer = _settings.CheckForUpdates ? _updates.Newer : null,
             views = Views.All.Select(view => new
             {
-                id = view.Id, name = T(view.Name), country = T(view.Country), files = _files.State(view.Id),
+                id = view.Id, name = T(view.Name), country = T(view.Country), kinds = Views.KindsOf(view.Id).Select(T), files = _files.State(view.Id),
                 favourite = _settings.Favourites.Contains(view.Id),
             }),
             view = shown.Length == 1 ? shown[0] : null,

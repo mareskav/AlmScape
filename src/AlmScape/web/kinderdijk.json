@@ -1,6 +1,7 @@
 {
   "name": "Kinderdijk windmills",
   "country": "Netherlands",
+  "kinds": ["Windmills"],
   "latitude": 51.879,
   "longitude": 4.648,
   "heading": 318.0,

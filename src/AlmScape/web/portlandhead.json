@@ -1,6 +1,7 @@
 {
   "name": "Portland Head Light",
   "country": "United States",
+  "kinds": ["Lighthouses", "Sea and coast"],
   "latitude": 43.622,
   "longitude": -70.2085,
   "heading": 25.0,

@@ -1,6 +1,7 @@
 {
   "name": "Vr\u00e1tno windmill",
   "country": "Czechia",
+  "kinds": ["Windmills"],
   "latitude": 50.44367,
   "longitude": 14.703822,
   "heading": 8.0,
