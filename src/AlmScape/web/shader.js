@@ -865,6 +865,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       // Where a fall comes down the foam heaves, and drifts off.
       float churn = noise(vec2(t.x * 420.0, t.y * 900.0 + uTime * 1.6)) * 0.6 + noise(vec2(t.x * 1100.0 - uTime * 0.5, t.y * 2100.0 + uTime * 2.5)) * 0.4;
       vec3 pool = albedo * mix(vec3(1.0), vec3(0.62, 0.70, 0.70), winter * (1.0 - white)) * (1.0 + 0.7 * (churn - 0.5) * white);
+      // Away from the fall the foam tears into lace, or it lies on the pool as a flat patch.
+      float lace = smoothstep(0.32, 0.68, noise(vec2(t.x * 230.0 + 2.0 * churn, t.y * 750.0 - uTime * 0.5)));
+      pool *= 1.0 - 0.45 * (1.0 - lace) * smoothstep(0.30, 0.65, albedo.g);
       albedo = mix(albedo, falling, wet * (1.0 - still));
       albedo = mix(albedo, pool, still);
       // Mist drifts about there, the more the higher the fall is.
