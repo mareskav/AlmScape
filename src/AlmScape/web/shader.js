@@ -1661,6 +1661,8 @@ void main() {
   float sunny = max(sunFacing(turned, 0.0), 0.45 * sunFacing(-turned, 0.0));
   vec3 lit = albedo * (illumination(turned, sunny, 1.0, 0.0, day, dusk) + 0.30 * horizonColor(day, dusk));
   lit = mix(lit, horizonColor(day, dusk), 0.06 + 0.5 * uFog);
+  // Only owls are about at night, and without a little light of their own they are lost in it.
+  lit += 0.05 * albedo * (1.0 - day);
   float alpha = sum.a * uShown;
   color = vec4(finish(precipitation(lit, 2, 4, day, vec3(0.0)), 1.0, day) * alpha, alpha);
 }`;
