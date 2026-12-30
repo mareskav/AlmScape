@@ -1,16 +1,17 @@
 -- Usage and diagnostics live apart, with nothing to join one report to another: no install ID, no address, no time of day.
+-- The ids are random, so the order of rows does not pair them up either.
 
 CREATE TABLE IF NOT EXISTS usage (
-  day TEXT NOT NULL, app TEXT NOT NULL, arch TEXT NOT NULL, os INTEGER NOT NULL, lang TEXT NOT NULL,
+  id INTEGER PRIMARY KEY, day TEXT NOT NULL, app TEXT NOT NULL, arch TEXT NOT NULL, os INTEGER NOT NULL, lang TEXT NOT NULL,
   first_day INTEGER NOT NULL, first_week INTEGER NOT NULL, first_month INTEGER NOT NULL, first_ever INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS perf (
-  day TEXT NOT NULL, app TEXT NOT NULL, arch TEXT NOT NULL, os INTEGER NOT NULL, gpu TEXT NOT NULL,
+  id INTEGER PRIMARY KEY, day TEXT NOT NULL, app TEXT NOT NULL, arch TEXT NOT NULL, os INTEGER NOT NULL, gpu TEXT NOT NULL,
   view TEXT NOT NULL, quality TEXT NOT NULL, battery INTEGER NOT NULL, fps_target INTEGER NOT NULL, fps REAL NOT NULL,
   cpu REAL NOT NULL, memory_mb INTEGER NOT NULL, gpu_ms REAL, monitors INTEGER NOT NULL, screen TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS crash (
-  day TEXT NOT NULL, app TEXT NOT NULL, arch TEXT NOT NULL, os INTEGER NOT NULL,
+  id INTEGER PRIMARY KEY, day TEXT NOT NULL, app TEXT NOT NULL, arch TEXT NOT NULL, os INTEGER NOT NULL,
   source TEXT NOT NULL, type TEXT NOT NULL, code INTEGER, detail TEXT NOT NULL, frames TEXT NOT NULL
 );
 

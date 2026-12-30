@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import worker, { check, retire, MAX_BYTES } from '../server/reports/worker.js';
+import worker, { check, retire, sender, MAX_BYTES } from '../server/reports/worker.js';
 
 // The part of D1 the Worker uses, over a real SQLite with the real schema.
 function d1() {
@@ -31,7 +31,12 @@ function d1() {
         throw e;
       }
     },
-    all: (table) => sql.prepare(`SELECT * FROM ${table}`).all().map((row) => ({ ...row })),
+    all: (table) => {
+      const query = sql.prepare(`SELECT * FROM ${table}`);
+      query.setReadBigInts(true);
+      return query.all().map((row) => Object.fromEntries(Object.entries(row)
+        .filter(([key]) => key !== 'id').map(([key, v]) => [key, typeof v === 'bigint' ? Number(v) : v])));
+    },
   };
 }
 
@@ -71,7 +76,7 @@ test('only exactly the known fields get through', () => {
   assert.ok(check(daily) && check(crash));
   const { gpu, ...missing } = daily;
   for (const bad of [null, [], 'x', missing, { ...daily, user: 'me' }, { ...missing, user: 'me' },
-    { ...daily, kind: 'toString' }, { ...daily, v: 2 }, { ...daily, fps: '30' }, { ...daily, fps: 1e9 },
+    { ...daily, kind: 'toString' }, { ...daily, kind: ['daily'] }, { ...crash, kind: ['crash'] }, { ...daily, v: 2 }, { ...daily, fps: '30' }, { ...daily, fps: 1e9 },
     { ...daily, view: "x'; DROP TABLE usage" }, { ...crash, frames: Array(11).fill('a') },
     { ...crash, frames: ['a b'] }, { ...crash, type: 'x'.repeat(121) }])
     assert.equal(check(bad), null, JSON.stringify(bad));
@@ -79,7 +84,7 @@ test('only exactly the known fields get through', () => {
 
 test('free text holding a path, an address or an e-mail is refused', () => {
   for (const detail of ['C:\\Users\\someone\\a.log', '/home/someone/a', 'at https://host.test/?key=1',
-    'someone@host.test', 'line\nbreak', 'x'.repeat(201)])
+    'someone@host.test', 'no route to 192.168.1.10', 'at [fe80::1]:443', '~/x/a.log', 'line\nbreak', 'x'.repeat(201)])
     assert.equal(check({ ...crash, detail }), null, detail);
 });
 
@@ -101,6 +106,23 @@ test('the daily cap stops writes', async () => {
   assert.deepEqual([await post(e, daily), await post(e, daily), await post(e, daily)], [204, 204, 429]);
   assert.equal(e.DB.all('usage').length, 2);
   assert.equal(e.DB.all('taken')[0].n, 2);
+});
+
+test('a cap of nothing lets nothing in', async () => {
+  for (const DAILY_CAP of ['0', '', 'off']) assert.equal(await post(env({ DAILY_CAP }), daily), 429, DAILY_CAP);
+});
+
+test('usage and load rows of one report cannot be paired by their ids', async () => {
+  const e = env();
+  await post(e, daily);
+  const ids = (table) => e.DB.sql.prepare(`SELECT CAST(id AS TEXT) AS id FROM ${table}`).get().id;
+  assert.notEqual(ids('usage'), ids('perf'));
+});
+
+test('an IPv6 sender is counted by its /64', () => {
+  assert.equal(sender('203.0.113.7'), '203.0.113.7');
+  assert.equal(sender('2001:db8:1:2:aaaa::1'), sender('2001:db8:1:2::2'));
+  assert.equal(sender('2001:db8::1'), '2001:db8:0:0');
 });
 
 test('rows older than 90 days become monthly sums, added to what is there', async () => {

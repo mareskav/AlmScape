@@ -10,9 +10,10 @@ const whole = (min, max) => (v) => Number.isInteger(v) && v >= min && v <= max;
 const number = (min, max) => (v) => typeof v === 'number' && v >= min && v <= max;
 const flag = (v) => typeof v === 'boolean';
 const orNull = (check) => (v) => v === null || check(v);
-// Free text is printable ASCII. A path, an address or an e-mail in it means the app failed to scrub it.
+// Free text is printable ASCII. What looks like a path, a URL, an IP address or an e-mail in it means the app failed to
+// scrub it. A bare host name cannot be told from a type name; keeping those out is the app's part.
 const text = (max) => (v) =>
-  typeof v === 'string' && v.length <= max && /^[\x20-\x7e]*$/.test(v) && !/:\/\/|\\|@|\/(home|Users)\//i.test(v);
+  typeof v === 'string' && v.length <= max && /^[\x20-\x7e]*$/.test(v) && !/:\/\/|\\|@|~\/|\/(home|Users)\/|\d{1,3}(\.\d{1,3}){3}|[0-9a-f]*(:[0-9a-f]*){2,}/i.test(v);
 const name = matches(/^[A-Za-z0-9_.<>+`]{1,120}$/);
 
 const COMMON = {
@@ -49,7 +50,7 @@ const KINDS = {
 
 /** The report if it is exactly what the app sends, otherwise null. */
 export function check(body) {
-  if (!body || typeof body !== 'object' || !Object.hasOwn(KINDS, body.kind)) return null;
+  if (!body || typeof body !== 'object' || typeof body.kind !== 'string' || !Object.hasOwn(KINDS, body.kind)) return null;
   const fields = { ...COMMON, ...KINDS[body.kind] };
   const keys = Object.keys(body);
   if (keys.length !== Object.keys(fields).length + 1) return null;
@@ -73,7 +74,7 @@ const today = (now) => new Date(now).toISOString().slice(0, 10);
 
 function insert(db, day, r) {
   const into = (table, values) =>
-    db.prepare(`INSERT INTO ${table} VALUES (${values.map(() => '?').join(',')})`).bind(...values);
+    db.prepare(`INSERT INTO ${table} VALUES (random(),${values.map(() => '?').join(',')})`).bind(...values);
   if (r.kind === 'crash')
     return [into('crash', [day, r.app, r.arch, r.os, r.source, r.type, r.code, r.detail, r.frames.join('\n')])];
   return [
@@ -83,13 +84,21 @@ function insert(db, day, r) {
   ];
 }
 
+/** What the rate limit counts by: one home has a whole IPv6 /64. */
+export function sender(ip) {
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::').map((part) => (part ? part.split(':') : []));
+  const groups = tail ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail] : head;
+  return groups.slice(0, 4).join(':');
+}
+
 async function handle(request, env) {
   if (new URL(request.url).pathname !== '/v1/report') return 404;
   if (request.method !== 'POST') return 405;
   if (env.ACCEPT !== 'on') return 503;
   // A web page cannot send this content type across origins without a preflight, which gets no leave here.
   if (request.headers.has('Origin') || request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return 415;
-  const { success } = await env.LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? '' });
+  const { success } = await env.LIMITER.limit({ key: sender(request.headers.get('CF-Connecting-IP') ?? '') });
   if (!success) return 429;
 
   const raw = await read(request);
@@ -102,10 +111,13 @@ async function handle(request, env) {
   }
   if (!report) return 400;
 
+  // Anything that is not a number of at least one closes reception.
+  const cap = Number(env.DAILY_CAP ?? 1000);
+  if (!(cap >= 1)) return 429;
   const day = today(Date.now());
   const room = await env.DB.prepare(
     'INSERT INTO taken VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 WHERE n < ?2 RETURNING n',
-  ).bind(day, Number(env.DAILY_CAP) || 1000).first();
+  ).bind(day, cap).first();
   if (!room) return 429;
   await env.DB.batch(insert(env.DB, day, report));
   return 204;
