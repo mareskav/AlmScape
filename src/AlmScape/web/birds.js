@@ -89,8 +89,9 @@ export const HOMES = {
   watzmann: { goldenEagle: true, buzzard: true, chough: true, raven: true, swallow: { summer: 1 }, tawnyOwl: true },
   westerheversand: { gull: true, blackHeadedGull: true, oystercatcher: true, arcticTern: SUMMER, goose: { spring: 1, ...WINTER } },
 };
-// Under trees and between waterfalls there is no sky to fly in: heights on the screen, from and to, and how far off, m.
-const BANDS = { oirase: [0.27, 0.45, 6], plitvice: [0.30, 0.66, 30] };
+// Under trees and between waterfalls there is no sky to fly in: heights on the screen, from and to, how far off, m,
+// and how much larger than elsewhere, or a small bird is lost against the dark banks.
+const BANDS = { oirase: [0.27, 0.45, 6, 1.6], plitvice: [0.30, 0.66, 30, 1.4] };
 
 const clamp = (value, from = 0, to = 1) => Math.min(Math.max(value, from), to);
 const smooth = (from, to, value) => { const t = clamp((value - from) / (to - from)); return t * t * (3 - 2 * t); };
@@ -286,7 +287,7 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
         const here = place(t);
         if (!here) continue;
         const [x, y, z] = here;
-        const size = 0.5 * bird.size * fit / (1 + z) * (0.95 + 0.1 * chance(slot * 31 + i, 18));
+        const size = 0.5 * bird.size * (band[3] ?? 1) * fit / (1 + z) * (0.95 + 0.1 * chance(slot * 31 + i, 18));
         if (x < -2 * size || x > aspect + 2 * size) continue;
         // Its flight tells how it holds itself.
         const [before, after] = [place(t - 0.3) ?? here, place(t + 0.3) ?? here];
