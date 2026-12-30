@@ -610,12 +610,23 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uTropic > 0.0) t = swayed(t);
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
   if (data.b < 0.004) return vec4(0.0);
+  float cover = data.b, edge = 0.0;
+  if (cover < 0.97 && t.y >= uShore && data.g > 0.7 * cover) {
+    // Shares of a pixel are too coarse to tell colours from: the edge of a wall looks like the wall just inside it,
+    // or a dark line is drawn round every building.
+    vec2 inward = vec2(textureGrad(uData, t + dx, dx, dy).b - textureGrad(uData, t - dx, dx, dy).b,
+                       textureGrad(uData, t + dy, dx, dy).b - textureGrad(uData, t - dy, dx, dy).b);
+    t += 1.6 * (dx * inward.x + dy * inward.y) / max(length(inward), 0.05);
+    data = textureGrad(uData, t, dx, dy).rgb;
+    if (data.b < 0.004) return vec4(0.0);
+    edge = smoothstep(0.7, 0.85, data.g / data.b);
+  }
   float all = t.y < uShore ? 1.0 : data.b;     // what is not sky
   float away = metres(data.r / all);
   float material = data.g / data.b;
   vec3 n = textureGrad(uNormal, t, dx, dy).rgb / all * 2.0 - 1.0;
   // The few buildings of a view, see scene/buildings.py: no tree or ground has a material this high.
-  float built = material > 0.2 ? building(t) : 0.0, flat_ = smoothstep(0.85, 0.96, length(n));
+  float built = material > 0.2 ? max(building(t), edge) : 0.0, flat_ = smoothstep(0.85, 0.96, length(n));
   vec3 shadows = textureGrad(uShadow, t, dx, dy).rgb / all;
   vec3 relief = textureGrad(uRelief, t, dx, dy).rgb / all;
   float open = relief.r, tone = clamp(relief.g, 0.0, 1.0);
@@ -760,34 +771,20 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       float run = uTime * 0.9, bent = 0.5 * noise(at * 0.6);
       float threads = 0.55 * noise(vec2(at.x * 2.3 + bent, at.y * 0.5 + run)) + 0.45 * noise(vec2(at.x * 7.0 + 3.0 * bent, at.y * 0.9 + 1.7 * run));
       float drift = clamp(foam + (threads - 0.5) * (0.25 + 2.4 * foam * (1.0 - foam)), 0.0, 1.0) - foam;
-      albedo += vec3(0.68, 0.70, 0.71) * drift * wet;
+      albedo += vec3(0.50, 0.53, 0.52) * drift * wet;
       still = wet * (1.0 - clamp(1.6 * (foam + drift), 0.0, 1.0));
       snow *= 1.0 - wet;      // it runs too fast to freeze over
     } else if (uFalls > 0.0) {
-      wet = built * smoothstep(0.30, 0.48, relief.b);
+      wet = built * smoothstep(0.10, 0.50, relief.b);
       still = built * smoothstep(0.76, 0.92, relief.b);
-      // Water comes over the edge in strands with wet, mossy rock between them, and streaks of foam run down them.
-      // They sway and split on the way, or they would stand there like the bars of a fence.
-      float bent = t.x + 0.0025 * (noise(vec2(t.x * 90.0, t.y * 30.0)) - 0.5) + 0.0008 * (noise(t * vec2(400.0, 120.0)) - 0.5);
-      float strand = 0.60 * noise(vec2(bent * 330.0, t.y * 16.0)) + 0.40 * noise(vec2(bent * 1050.0, t.y * 45.0));
-      float streak = noise(vec2(bent * 1300.0, t.y * 200.0 + uTime * 7.0 * (1.0 - uFrozen)));
-      // Towards the sides of a fall the water thins out.
-      float rim = smoothstep(0.25, 0.60, textureLod(uRelief, t, 3.5).b);
-      float foam = smoothstep(0.10, 0.62, strand + 0.30 * (streak - 0.5) - 0.45 * (1.0 - rim));
-      // Between the strands the water is a thin veil, through which the rock shows.
-      vec3 falling = mix(vec3(0.150, 0.185, 0.165), mix(vec3(0.62, 0.70, 0.72), vec3(0.85, 0.87, 0.88), streak), foam);
-      falling = mix(falling, vec3(0.50, 0.66, 0.76) * (0.6 + 0.5 * strand), 0.8 * uFrozen);
-      // The lakes are shallow over pale lime in places and deep in others.
-      float shallow = smoothstep(0.32, 0.68, fbm(t * vec2(9.0, 34.0), 4));
-      vec3 lake = albedo * mix(0.95, 1.9, shallow);
-      // Where a fall comes down the water is white, and the foam drifts off and thins out.
-      float under = 0.0;
-      for (float k = 1.0; still > 0.0 && k <= 4.0; k++) {
-        float over = textureLod(uRelief, t + vec2(0.0, 0.0042 * k), 1.0).b;
-        under += 0.25 * smoothstep(0.45, 0.55, over) * smoothstep(0.75, 0.65, over);
-      }
+      // The strands of the falls and the foam at their feet are painted. Streaks run down them, two sizes at two speeds.
+      float white = smoothstep(0.22, 0.62, albedo.g), thaw = 1.0 - uFrozen;
+      float streak = 0.55 * noise(vec2(t.x * 900.0, t.y * 90.0 + uTime * 4.0 * thaw)) + 0.45 * noise(vec2(t.x * 1700.0, t.y * 260.0 + uTime * 9.0 * thaw));
+      vec3 falling = albedo * (1.0 + 0.8 * (streak - 0.5) * smoothstep(0.10, 0.45, albedo.g));
+      falling = mix(falling, vec3(0.50, 0.66, 0.76) * (0.25 + 0.9 * white), 0.8 * uFrozen);
+      // Where a fall comes down the foam heaves.
       float churn = noise(vec2(t.x * 420.0, t.y * 900.0 + uTime * 0.8)) * 0.6 + noise(vec2(t.x * 1100.0 - uTime * 0.5, t.y * 2100.0)) * 0.4;
-      lake = mix(lake, vec3(0.74, 0.80, 0.81), smoothstep(0.35, 0.9, under + 0.7 * (churn - 0.5)) * (1.0 - uFrozen));
+      vec3 lake = albedo * (1.0 + 0.7 * (churn - 0.5) * white);
       lake = mix(lake, vec3(0.42, 0.52, 0.58), uFrozen);
       albedo = mix(albedo, falling, wet * (1.0 - still));
       albedo = mix(albedo, lake, still);
@@ -864,19 +861,24 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   // The pools mirror the sky, the more the flatter they are looked across.
   if (still > 0.0) {
     vec2 ripple = vec2(noise(vec2(t.x * 240.0, t.y * 900.0 + uTime * 0.7)), noise(vec2(t.x * 610.0 + uTime * 0.9, t.y * 1900.0))) - 0.5;
+    if (uStream > 0.0) ripple *= 0.35;       // drawn out by its speed
     vec3 way = normalize(view), back = reflect(way, normalize(vec3((0.05 + 0.002 * abs(uWind)) * ripple, 1.0)));
-    vec3 mirrored = mix(vec3(0.05, 0.09, 0.07), vec3(0.55, 0.72, 0.95), smoothstep(0.08, 0.45, back.z)) * horizonColor(day, dusk);
+    vec3 above_ = mix(vec3(0.05, 0.09, 0.07), vec3(0.55, 0.72, 0.95), smoothstep(0.08, 0.45, back.z));
+    // Over a stream the leaves close, and only specks of the sky come through.
+    if (uStream > 0.0) above_ = mix(vec3(0.10, 0.15, 0.05), vec3(0.62, 0.72, 0.72), 0.55 * smoothstep(0.45, 0.75, noise(back.xy * 9.0 + ripple * 2.0)));
+    vec3 mirrored = above_ * horizonColor(day, dusk);
     lit = mix(lit, mirrored, (0.04 + 0.96 * pow(1.0 - clamp(-way.z, 0.0, 1.0), 4.0)) * still * (1.0 - snow));
   }
 
   // Some rooms have their light on at night.
   if (window > 0.0) {
     // By day the panes mirror the sky, each a little differently hung, or what stands before the house.
-    vec2 pane = floor(t * (uSea.x > 0.0 ? vec2(140.0, 60.0) : vec2(600.0, 380.0)));
-    vec3 way = normalize(view), back = reflect(way, normalize(n + 0.06 * (vec3(hash(pane), hash(pane + 7.0), hash(pane + 13.0)) - 0.5)));
-    vec3 mirrored = mix(vec3(0.10, 0.11, 0.09), mix(vec3(1.0), vec3(0.55, 0.72, 0.95), smoothstep(0.0, 0.7, back.z)), smoothstep(-0.05, 0.10, back.z + 0.05 * hash(pane + 3.0))) * horizonColor(day, dusk);
+    vec2 pane = t * vec2(170.0, 110.0);      // smoothly, as a grid would cut across the windows
+    vec3 way = normalize(view), back = reflect(way, normalize(n + 0.06 * (vec3(noise(pane), noise(pane + 7.0), noise(pane + 13.0)) - 0.5)));
+    vec3 mirrored = mix(vec3(0.10, 0.11, 0.09), mix(vec3(1.0), vec3(0.55, 0.72, 0.95), smoothstep(0.0, 0.7, back.z)), smoothstep(-0.05, 0.10, back.z + 0.05 * noise(pane + 3.0))) * horizonColor(day, dusk);
     lit += mirrored * window * flat_ * (0.10 + 0.90 * pow(1.0 - clamp(-dot(way, n), 0.0, 1.0), 5.0)) * (0.4 + 0.6 * open);
-    float on = step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.75;
+    // Of a house close by all are lit, as the squares that choose would cut its windows up.
+    float on = away < 90.0 ? 1.0 : step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.75;
     vec3 lamp = vec3(1.0, 0.70, 0.34);
     if (uRooms.z > 0.0) {
       // Each window of its own: on or off, how bright and how deep an orange.
@@ -891,7 +893,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     lit += lamp * power * window * (1.0 - day) * on;
   }
 
-  return vec4(veil(lit, t, away, height, day, dusk), data.b);
+  return vec4(veil(lit, t, away, height, day, dusk), cover);
 }
 
 // Random from pixel to pixel, but spread evenly among neighbours, which leaves less grain than hash().
@@ -1577,10 +1579,10 @@ float bars(float x, float thick, float wide) {
 }
 
 // What covers a pixel this large at a point around the hub: the wood of the spars, the boards before them, everything.
-vec3 wood(vec2 p, vec2 dx, vec2 dy) {
+vec3 wood(vec2 p, vec2 dx, vec2 dy, out vec2 q) {
   // Along one of the four arms, and across it.
   vec2 along = vec2(cos(angle), sin(angle));
-  vec2 q = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
+  q = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
   if (abs(q.y) > abs(q.x)) { q = vec2(q.y, -q.x); along = vec2(-along.y, along.x); }
   if (q.x < 0.0) { q = -q; along = -along; }
   vec2 across = vec2(-along.y, along.x);
@@ -1602,6 +1604,7 @@ void main() {
   vec2 t = vec2(0.5 + (gl_FragCoord.x / uSize.x - 0.5) * scale.x, gl_FragCoord.y / uSize.y * scale.y);
   vec2 dx = dFdx(at), dy = dFdy(at);
   vec3 data = texture(uData, t).rgb, parts;
+  vec2 q;
   float away = length(spot), shown, strength = 1.0;
   if (mirrored > 0.5) {
     // Broken by the same waves as the mirror image of the tower, see lake().
@@ -1616,16 +1619,22 @@ void main() {
     vec2 p = at + vec2(0.25 * wind.x, 0.9 * wind.x + 0.35 * (1.0 - wind.y)) * swing;
     dx *= min(blur, 6.0);
     dy *= blur;
-    parts = 0.5 * (wood(p, dx, dy) + wood(p + vec2(0.0, 0.8 * swing.y), dx, dy));
+    parts = 0.5 * (wood(p, dx, dy, q) + wood(p + vec2(0.0, 0.8 * swing.y), dx, dy, q));
     strength = 0.02 + 0.98 * pow(1.0 - min(down + 0.9 * wind.z, 1.0), 5.0);
     shown = (1.0 - data.b) * (1.0 - 0.85 * wind.w) * (1.0 - smoothstep(0.1, 0.5, uFrozen)) * strength / (strength + 0.06);
   } else {
-    parts = wood(at, dx, dy);
+    parts = wood(at, dx, dy, q);
     // Hidden by what is nearer.
     shown = metres(data.r / (t.y < uShore ? 1.0 : max(data.b, 0.004))) < 0.93 * away ? 1.0 - data.b : 1.0;
   }
   if (parts.z * shown < 0.004) discard;
-  vec3 albedo = mix(mix(vec3(0.25, 0.20, 0.155), vec3(0.36, 0.31, 0.25), parts.y), vec3(0.115, 0.090, 0.072), parts.x) * (1.0 - 0.2 * uRain);
+  vec3 albedo = mix(mix(vec3(0.25, 0.20, 0.155), vec3(0.30, 0.27, 0.23), parts.y), vec3(0.115, 0.090, 0.072), parts.x) * (1.0 - 0.2 * uRain);
+  // Weathered: grain along the wood, no two rungs and boards alike, and under the spar the lattice lies in its shade.
+  float grain = 0.6 * noise(q * vec2(7.0, 230.0) + 20.0) + 0.4 * noise(q * vec2(30.0, 60.0) + 50.0);
+  float each = hash(vec2(floor(q.x / 0.031 + 0.5), 3.0));
+  albedo *= (0.72 + 0.56 * grain) * mix(0.80 + 0.40 * each, 1.0, max(parts.x, parts.y));
+  albedo *= 1.0 - 0.35 * (1.0 - parts.x) * (1.0 - parts.y) * smoothstep(-0.055, -0.015, q.y);
+  albedo *= 1.0 + 0.35 * parts.x * smoothstep(-0.02, 0.02, q.y);
 
   float day = smoothstep(-8.0, 8.0, uSunAlt);
   float dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
