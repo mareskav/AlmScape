@@ -43,7 +43,7 @@ internal sealed class ViewWeatherService(Settings settings)
             string List(Func<(double Latitude, double Longitude, double Level, bool Lake), double> of) =>
                 string.Join(',', views.Select(view => of(view.Value).ToString(CultureInfo.InvariantCulture)));
             var body = await Http.GetStringAsync("https://api.open-meteo.com/v1/forecast"
-                + "?current=temperature_2m,weather_code,cloud_cover,visibility"
+                + "?current=temperature_2m,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,dew_point_2m,visibility"
                 + $"&latitude={List(v => v.Latitude)}&longitude={List(v => v.Longitude)}&elevation={List(v => v.Level)}");
             var answer = JsonNode.Parse(body);
             var places = answer as JsonArray ?? [answer?.DeepClone()];

@@ -9,7 +9,7 @@ import {
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
-import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed, swell } from './weather.js';
+import { crosswind, deck, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed, swell } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -45,7 +45,8 @@ let scene = null;
 let sceneAsked = 0;
 
 // The host sends the weather; in a browser try ?weather=rain and the other names in weather.js.
-let weather = PRESETS[query.get('weather')] ?? FAIR;
+// ?weather=rain, or in the words of Open-Meteo: ?sky={"weather_code":3,"cloud_cover_low":90,...}
+let weather = query.has('sky') ? fromOpenMeteo(JSON.parse(query.get('sky'))) : PRESETS[query.get('weather')] ?? FAIR;
 let drift = 0;
 let fallen = 0;
 const gusts = [0, 0];
@@ -236,9 +237,9 @@ const dateOf = ({ daytime, latitude, longitude }) => momentAt(daytime, fixedTime
 /** Ours, with the fog and the clouds of the view's place if the host sends them. */
 function skyWeather() {
   if (!scene.viewWeather) return weather;
-  const { cloud, fog } = fromOpenMeteo(scene.viewWeather);
+  const { cloud, low, high, lift, fog } = fromOpenMeteo(scene.viewWeather);
   // What falls here still needs a cloud above it.
-  return { ...weather, fog, cloud: weather.rain || weather.snow ? Math.max(cloud, weather.cloud) : cloud };
+  return { ...weather, low, high, lift, fog, cloud: weather.rain || weather.snow ? Math.max(cloud, weather.cloud) : cloud };
 }
 
 /** Whose temperature freezes the lake: the view's if the host sends it, otherwise ours; none in a chosen season. */
@@ -383,6 +384,8 @@ function draw(now) {
     uSnowLine: sky.season.snowLine + (camera.snowRise ?? 0),
     uGround: tropic ? 0 : weather.ground,
     uCloud: above.cloud,
+    uHigh: above.high,
+    uDeck: deck(above, camera.lake ?? camera.height - 100),
     uFog: above.fog,
     // Where palms grow, what falls as snow at home is rain.
     uRain: tropic ? Math.max(weather.rain, weather.snow) : weather.rain,

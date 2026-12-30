@@ -2,7 +2,7 @@ import { toOpenMeteo } from './providers.js';
 
 // What the renderer needs to know about the weather. Amounts are 0..1, ground is lying snow, wind and its gusts are km/h, from is the direction it blows from.
 const make = values => {
-  const weather = { cloud: 0.3, fog: 0, rain: 0, snow: 0, storm: 0, ground: 0, wind: 6, from: 270, ...values };
+  const weather = { cloud: 0.3, low: 0, high: 0, fog: 0, rain: 0, snow: 0, storm: 0, ground: 0, wind: 6, from: 270, ...values };
   weather.gust = Math.max(values.gust ?? 0, weather.wind);
   return weather;
 };
@@ -50,11 +50,21 @@ export function fromOpenMeteo(current) {
   const snow = SNOW[code] ? intensity(number(current.snowfall, 0), seconds, 3, SNOW[code]) : 0;
   const fogCode = code === 45 || code === 48 ? 0.85 : 0;
   const murk = clamp(1 - number(current.visibility, 100000) / 5000);
-  const cloud = clamp(number(current.cloud_cover, FAIR.cloud * 100) / 100);
+  // By layers, where the source gives them: low and middle cloud close the sky, the high one only veils it.
+  const [low, mid, high] = ['low', 'mid', 'high'].map(layer => current[`cloud_cover_${layer}`]);
+  const layered = [low, mid, high].every(Number.isFinite);
+  const cloud = clamp(layered
+    ? Math.max(1 - (1 - low / 100) * (1 - mid / 100), 0.35 * high / 100)
+    : number(current.cloud_cover, FAIR.cloud * 100) / 100);
+  // Rising air cools by about 8 °C a kilometre closer to its dew point: the cloud begins where they meet.
+  const spread = current.temperature_2m - current.dew_point_2m;
   return make({
     // °C where you are; left out when the report has none, and then the season alone says about the ice.
     ...(Number.isFinite(current.temperature_2m) && { temperature: current.temperature_2m }),
     cloud: rain || snow ? Math.max(cloud, 0.8) : cloud,
+    ...(layered && { low: clamp(low / 100), high: clamp(high / 100) }),
+    // Metres above the ground.
+    ...(layered && Number.isFinite(spread) && { lift: Math.max(125 * spread, 100) }),
     fog: Math.max(fogCode, murk),
     rain,
     snow,
@@ -66,6 +76,9 @@ export function fromOpenMeteo(current) {
     gust: number(current.wind_gusts_10m, 0),
   });
 }
+
+/** [metres above sea level of the low cloud's base, how much of the land above it is lost in it] over ground that high. */
+export const deck = ({ low, lift }, ground) => (lift === undefined ? [0, 0] : [ground + lift, smoothstep(0.25, 0.9, low)]);
 
 /** A message of the host: {mode: "live", provider, body} with the answer of the source, or {mode: "rain"}. */
 export const fromMessage = ({ mode, provider, body }, now = Date.now()) => (mode === 'live'
