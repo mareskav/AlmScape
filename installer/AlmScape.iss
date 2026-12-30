@@ -54,8 +54,33 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\AlmScape.exe"; Description: "{cm:LaunchProgram,AlmScape}"; Flags: nowait postinstall skipifsilent
+; The program's own update runs setup silently and expects to be started again.
+Filename: "{app}\AlmScape.exe"; Flags: nowait; Check: IsUpdate
 
 [Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:update|0}') = '1';
+end;
+
+var
+  Installed: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    Installed := True;
+end;
+
+// The program has left to let an update in: if nothing was put in, it starts again as it was.
+procedure DeinitializeSetup;
+var
+  Code: Integer;
+begin
+  if IsUpdate and not Installed then
+    Exec(ExpandConstant('{param:old}'), '', '', SW_SHOW, ewNoWait, Code);
+end;
+
 // Removes "Start with Windows" if it starts this copy, whether setup or the tray menu wrote it.
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var

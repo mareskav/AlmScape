@@ -50,7 +50,7 @@ Dans **Qualité et effets**, baissez la qualité, coupez des effets ou choisisse
 
 ### Démarrage, mise à jour, désinstallation
 
-Dans **Programme**, réglez le lancement avec Windows, la recherche de mises à jour et la langue. Pour mettre à jour, quittez AlmScape et lancez le nouvel installateur. Pour désinstaller, passez par **Applications installées** dans les Paramètres de Windows ; les réglages et le journal restent dans `%LOCALAPPDATA%\AlmScape`.
+Dans **Programme**, réglez le lancement avec Windows, la recherche de mises à jour et la langue. Une copie installée se met à jour toute seule (désactivable dans **Programme**) ; pour la version portable, quittez AlmScape et remplacez l’exe. Pour désinstaller, passez par **Applications installées** dans les Paramètres de Windows ; les réglages et le journal restent dans `%LOCALAPPDATA%\AlmScape`.
 
 ### En cas de problème
 

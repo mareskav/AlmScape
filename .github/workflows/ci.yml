@@ -22,6 +22,7 @@ jobs:
       - run: ./build.ps1 -Installer
         shell: pwsh
       - name: Install and uninstall silently
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -34,6 +35,31 @@ jobs:
           if ($p.ExitCode) { throw "setup: $($p.ExitCode)" }
           if (-not (Test-Path "$app\AlmScape.exe")) { throw 'program not installed' }
           if ((Get-ItemProperty $run).AlmScape -ne "`"$app\AlmScape.exe`"") { throw 'autostart not set' }
+
+          # The program's own update starts it again, and also when setup cannot go ahead. -Wait would also
+          # wait for what setup has started, which stays.
+          function Update($more) {
+            $p = Start-Process $setup -ArgumentList ($quiet + '/update=1' + $more) -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(120000)) { throw 'update: setup did not finish' }
+            $p
+          }
+          $p = Update @()
+          if ($p.ExitCode) { throw "update: $($p.ExitCode)" }
+          Start-Sleep 5
+          $started = Get-Process AlmScape -ErrorAction SilentlyContinue
+          if (-not $started) { throw 'not started after an update' }
+          $started | Stop-Process -Force
+          Start-Sleep 5
+
+          $old = "$env:RUNNER_TEMP\old.cmd"
+          Set-Content $old 'echo back> "%~dp0back.txt"'
+          $held = [Threading.Mutex]::new($false, 'Local\AlmScape')
+          $p = Update "/old=$old"
+          $held.Dispose()
+          if (-not $p.ExitCode) { throw 'setup went ahead over a running program' }
+          Start-Sleep 5
+          if (-not (Test-Path "$env:RUNNER_TEMP\back.txt")) { throw 'the old program was not started again' }
 
           $p = Start-Process "$app\unins000.exe" -ArgumentList $quiet -Wait -PassThru
           if ($p.ExitCode) { throw "uninstall: $($p.ExitCode)" }

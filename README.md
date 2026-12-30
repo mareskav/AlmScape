@@ -24,7 +24,7 @@ A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills b
 
 The files are not code-signed, so Windows SmartScreen may warn on the first run (**More info → Run anyway**).
 
-To update, exit AlmScape and run the newer installer. To remove it, use **Installed apps** in Windows Settings;
+An installed copy updates itself; to update a portable one, exit AlmScape and replace the exe. To remove it, use **Installed apps** in Windows Settings;
 settings and the log stay in `%LOCALAPPDATA%\AlmScape` until you delete that folder.
 
 There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file where you want it and tick
@@ -150,6 +150,8 @@ hand switches it off.
 | `LookUpPlaceNames` | ask Nominatim for the name of coordinates | `true` |
 | `FollowLocation` | move the location with the computer, a switch on the **Location** tab | `false` |
 | `CheckForUpdates` | ask GitHub daily for a newer release | `true` |
+| `AutoUpdate` | download and install it (installed copies only) | `true` |
+| `UpdateTried` | written by the app: the version it last installed by itself | `null` |
 | `Language` | `auto` (that of Windows), `en`, `cs`, `de`, `es`, `fr` or `pl` | `auto` |
 | `View` | background, also in the tray menu | `eibsee` |
 | `Weather` | `live`, or `clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`; also in the tray menu | `live` |
@@ -197,7 +199,10 @@ AlmScape also asks `api.open-meteo.com` every 30 minutes for the weather at the 
 which says nothing about you.
 
 Once a day AlmScape asks `api.github.com` for the latest release, and tells you about a newer one in the tray
-menu. It downloads and installs no update by itself. A switch on the **Program** tab turns it off.
+menu. A copy put there by the installer also downloads that
+release's installer from GitHub, checks it against the SHA-256 GitHub reports for it, installs it and restarts; a
+version is tried once. The exe is not signed, so this trusts the GitHub repository. Both have a switch on the
+**Program** tab.
 
 The pictures of a background other than the Eibsee are downloaded from `raw.githubusercontent.com`, from the tag of
 the version you run, when you choose it; each file is checked against the SHA-256 built into the program.

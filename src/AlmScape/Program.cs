@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace AlmScape;
 
 internal static class Program
@@ -22,6 +24,13 @@ internal static class Program
         Log.Write($"start {AppInfo.Version}");
         WebAssets.Extract();
         Autostart.Refresh();
-        Application.Run(new WallpaperContext());
+        UpdateService.CleanUp();
+        var context = new WallpaperContext();
+        Application.Run(context);
+        // The setup refuses to run while this is held.
+        if (!context.InstallUpdate) return;
+        single.Dispose();
+        // Without a setup there is nothing to bring the wallpaper back.
+        if (!context.Updates.Install()) Process.Start(Application.ExecutablePath).Dispose();
     }
 }

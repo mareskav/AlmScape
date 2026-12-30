@@ -20,6 +20,8 @@ internal sealed partial class Settings
     public bool LookUpPlaceNames { get; set; } = true; // asks OpenStreetMap's Nominatim
     public bool FollowLocation { get; set; }           // asks Windows where the computer is, every few minutes
     public bool CheckForUpdates { get; set; } = true; // asks GitHub for the latest release
+    public bool AutoUpdate { get; set; } = true;      // downloads and installs it, if the installer put this copy here
+    public string? UpdateTried { get; set; }          // the version last installed by itself
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
@@ -266,21 +268,23 @@ internal sealed partial class Settings
     public static bool IsClock(string? time) =>
         TimeOnly.TryParseExact(time, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 
-    public void Save()
+    public bool Save()
     {
         try
         {
             // Never replace a file that could not be read yet.
-            if (_seen == default && !FirstRun) return;
+            if (_seen == default && !FirstRun) return false;
             // Through a second file, so that a crash cannot leave half of it.
             var temporary = FilePath + ".new";
             File.WriteAllText(temporary, JsonSerializer.Serialize(this, Json));
             File.Move(temporary, FilePath, overwrite: true);
             _seen = File.GetLastWriteTimeUtc(FilePath);
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Write($"settings: {error.Message}");
+            return false;
         }
     }
 }

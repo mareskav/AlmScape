@@ -50,7 +50,7 @@ En **Calidad y efectos** baja la calidad, desactiva efectos o usa calidad baja c
 
 ### Inicio, actualización y desinstalación
 
-En **Programa** activas el inicio con Windows, la búsqueda de actualizaciones y eliges el idioma. Para actualizar, sal de AlmScape y ejecuta el instalador nuevo. Para quitarlo, usa **Aplicaciones instaladas** en la Configuración de Windows; los ajustes y el registro quedan en `%LOCALAPPDATA%\AlmScape`.
+En **Programa** activas el inicio con Windows, la búsqueda de actualizaciones y eliges el idioma. Una copia instalada se actualiza sola (se desactiva en **Programa**); en la portátil, sal de AlmScape y sustituye el exe. Para quitarlo, usa **Aplicaciones instaladas** en la Configuración de Windows; los ajustes y el registro quedan en `%LOCALAPPDATA%\AlmScape`.
 
 ### Si algo no funciona
 

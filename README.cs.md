@@ -50,7 +50,7 @@ Na kartě **Kvalita a efekty** sniž kvalitu, vypni jednotlivé efekty nebo zapn
 
 ### Spouštění, aktualizace a odinstalace
 
-Na kartě **Program** zapneš spouštění s Windows, kontrolu aktualizací a zvolíš jazyk. Aktualizace: ukonči AlmScape a spusť novější instalátor. Odinstalace: **Nainstalované aplikace** v Nastavení Windows; nastavení a log zůstávají v `%LOCALAPPDATA%\AlmScape`.
+Na kartě **Program** zapneš spouštění s Windows, kontrolu aktualizací a zvolíš jazyk. Nainstalovaná kopie se aktualizuje sama (vypneš na kartě **Program**); u přenosné ukonči AlmScape a vyměň exe. Odinstalace: **Nainstalované aplikace** v Nastavení Windows; nastavení a log zůstávají v `%LOCALAPPDATA%\AlmScape`.
 
 ### Když něco nefunguje
 
