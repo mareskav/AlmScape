@@ -67,6 +67,7 @@ uniform sampler2D uShadow;
 uniform sampler2D uRelief;
 uniform sampler2D uPaint;     // the colours of the buildings
 uniform sampler2D uFlow;      // the way of a stream, see flowing()
+uniform sampler2D uWash;      // and where it meets its rocks, see washed() in scene/oirase.py
 uniform float uTanHalf;   // tangent of half the horizontal field of view
 uniform vec3 uWater;      // how much of the light deep water sends back
 uniform float uLake;      // metres above sea level
@@ -840,6 +841,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float window = 0.0;
   float wet = 0.0, still = 0.0;   // falling and standing water
   vec2 swell = vec2(0.0);
+  float ridge = 0.0, deep = 1.0, film = 0.0;   // of a stream: the slope of its standing waves, metres into the water from a rock, wet rock
   if (built > 0.0) {
     // Their colours come from a picture of their own, as square roots. Snow lies on what is flat enough only.
     vec3 own = min(textureGrad(uPaint, t, dx, dy).rgb / all, 1.0);
@@ -848,14 +850,38 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     albedo = mix(albedo, own * own, built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
     if (uStream > 0.0) {
-      // The edge of a rock against the water is neither, and would hold snow. Both keep their share of it, or there is a line.
-      wet = built * smoothstep(0.04, 0.96, relief.b);
-      snow *= 1.0 - built * smoothstep(0.02, 0.20, relief.b);
-      // The tone of the picture is how white the water is, and 0.3 on the rocks.
+      vec3 wash = textureGrad(uWash, t, dx, dy).rgb;
+      float shore = (wash.r - 0.5) * (wash.r > 0.5 ? 1.0 : 2.0), beat = 0.2 * wash.g;
+      // The tone of the picture is how white the water is, and 0.3 on the rocks. Where it climbs a rock it is as white as around it.
+      vec3 around = textureLod(uRelief, t, 3.0).rgb;
       float white = clamp((tone - 0.3 * (1.0 - relief.b)) / max(0.5 * relief.b, 0.1), 0.0, 1.0);
+      white = mix(clamp((around.g - 0.3 * (1.0 - around.b)) / max(0.5 * around.b, 0.1), 0.0, 1.0), white, smoothstep(0.5, 1.0, relief.b));
       // What floats keeps its line, and gets to the eye as much later as it is farther up: so all goes with the water,
       // slowly in the pools and fast down the steps, and is drawn out there.
       vec2 to, at = flowing(t, dx, dy, to);
+      // The water rises and falls along each rock, here and there in its own time, and what it has left is wet for a while.
+      float rise = 0.0, slap = 0.5, meets = 0.0;
+      if (shore > -0.8 && shore < 0.45) {
+        // Not where a rock only hides the water far behind it: there the picture jumps from one to the other, to the sides or upwards.
+        float jump = max(abs(textureGrad(uWash, t + 1.5 * dx, dx, dy).r - textureGrad(uWash, t - 1.5 * dx, dx, dy).r), wash.r - textureGrad(uWash, t + 1.5 * dy, dx, dy).r);
+        meets = smoothstep(0.26, 0.12, jump);
+        slap = 0.62 * noise(vec2(at.x * 2.1, at.y * 1.2 + uTime * 1.15)) + 0.38 * noise(vec2(at.x * 5.3 + uTime * 0.6, at.y * 2.6 + uTime * 2.7) + 23.0);
+        slap = mix(0.5, slap, smoothstep(-0.8, -0.5, shore));
+        rise = beat * (4.4 * slap - 1.7);
+      }
+      deep = rise - shore;
+      float pixel = 3.0 * dy.y * away * uTanHalf / PICTURE;
+      wet = built * mix(smoothstep(0.04, 0.96, relief.b), smoothstep(-pixel, pixel, deep), meets);
+      film = built * meets * (1.0 - wet) * smoothstep(0.05 + 0.4 * beat, 0.0, shore - 1.2 * beat);
+      snow *= (1.0 - film) * (1.0 - wet);
+      // On a rock under water there is the light of the water.
+      n = normalize(mix(n, vec3(0.0, 0.0, 1.0), wet * (1.0 - relief.b)));
+      open = mix(open, max(open, around.r), wet);
+      // And where the water leaves its place, the rock goes on down. The water throws some light on the foot of a rock.
+      float laid = film * relief.b;
+      n = normalize(mix(n, vec3(0.0, -0.85, 0.5), laid));
+      open = mix(open, 0.3, laid);
+      open += 0.30 * (1.0 - laid) * meets * (1.0 - wet) * smoothstep(0.45, 0.0, shore) * (1.0 - open);
       at.y += uTime;
       float patchy = strand(at * vec2(0.9, 0.55), to);
       vec2 bent = at + vec2(0.18 * patchy, 0.0);
@@ -867,16 +893,25 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       }
       swell = 0.5 * (vec2(patchy, strand(at * vec2(1.7, 1.1) + 57.0, to * 1.7)) + vec2(threads, strand(at * vec2(9.0, 5.0) + 31.0, to * 9.0)));
       // The bed shows through, and barely stirs with the waves; not next to a rock, which would stir along.
-      vec2 bend = swell * vec2(0.0022, 0.0030) * smoothstep(0.9, 1.0, textureLod(uRelief, t, 3.0).b);
+      vec2 bend = swell * vec2(0.0022, 0.0030) * smoothstep(0.9, 1.0, around.b);
       vec3 bed = textureGrad(uPaint, t + bend, dx, dy).rgb;
-      albedo = mix(albedo, 1.4 * bed * bed, wet);
+      albedo = mix(mix(albedo, vec3(0.085, 0.078, 0.064), laid) * (1.0 - 0.5 * film), 1.4 * bed * bed * mix(0.45, 1.0, relief.b), wet);
       // The waves gather the light into a net of bright lines on the bed.
       float net = 1.0 - abs(2.0 * strand(at * vec2(3.3, 2.4) + 2.0 * swell + 13.0, to * 3.3)) - abs(2.0 * strand(at * vec2(4.9, 1.7) - 2.0 * swell + 71.0, to * 4.9));
       albedo *= 1.0 + wet * (0.9 * smoothstep(0.55, 0.95, net) - 0.15);
       // Foam is a veil of threads and froth, dense at the foot of a drop and soon torn; between them the water stays clear.
       float froth = strand(at * vec2(5.0, 5.0) + 90.0, to * 5.0) + 0.7 * strand(at * vec2(12.0, 7.5) + 17.0, to * 12.0) + 0.5 * strand(at * vec2(29.0, 9.0), to * 29.0);
       float veil = max(white * (1.0 + 1.3 * patchy) - 0.06, 0.0) * max(0.80 + 2.0 * threads + 1.3 * froth, 0.0) + 0.22 * max(threads + 0.5 * froth - 0.16, 0.0);
+      // The slap of the water leaves froth along a rock, which the next one takes along.
+      float collar = meets * smoothstep(0.05 + 2.2 * beat, 0.0, deep) * smoothstep(0.42, 0.72, slap + 0.25 * patchy);
+      veil += collar * (0.25 + 5.0 * beat) * max(0.35 + 2.4 * froth + 2.0 * threads, 0.0);
       float foam = 1.0 - exp(-2.0 * max(veil, 0.0));
+      // Rings run out from there.
+      swell += vec2(0.4, 1.0) * 6.0 * beat * sin(26.0 * deep - 5.0 * uTime + 9.0 * slap) * exp(-3.5 * max(deep, 0.0)) * smoothstep(1.0, 0.8, abs(deep));
+      // The standing waves keep their place, but quiver in the current. Not sharp, or their mirror images look like oil.
+      ridge = (2.0 * textureLod(uWash, t + swell * vec2(0.008, 0.012), 3.0).b - 1.0) * (0.75 + 0.9 * patchy + 0.7 * slap);
+      ridge /= 1.0 + 4.0 * abs(ridge);     // or the steep ones would mirror the whole wood in a few pixels
+      if (meets < 0.5) deep = max(deep, 0.35);
       albedo = mix(albedo, mix(vec3(0.36, 0.44, 0.40), vec3(0.66, 0.71, 0.70), smoothstep(0.20, 0.95, foam + 0.25 * froth)), foam * wet);
       still = wet * (1.0 - foam);
     } else if (uFalls > 0.0) {
@@ -989,25 +1024,35 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (glint > 0.0) lit += sunColor() * glint * facing * baked * smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast())
     * 0.35 * smoothstep(0.994, 1.0, hash(floor(t / (vec2(dx.x, dy.y) * 1.5))));
 
+  if (film > 0.0) {
+    // The wet foot of a rock shines, and water trickles down it.
+    vec3 way = normalize(view), back = reflect(way, n);
+    float run = smoothstep(0.45, 0.8, noise(vec2(t.x * 420.0, t.y * 130.0 + uTime * 1.6)));
+    lit += film * (1.0 - relief.b) * (1.0 - snow) * open * (0.02 + 0.05 * run + 0.5 * pow(1.0 - clamp(-dot(way, n), 0.0, 1.0), 4.0)) * smoothstep(0.0, 0.7, back.z) * horizonColor(day, dusk);
+  }
+
   // The pools mirror the sky, the more the flatter they are looked across.
   if (still > 0.0) {
     vec2 ripple = uStream > 0.0 ? swell : vec2(noise(vec2(t.x * 240.0, t.y * 900.0 + uTime * 0.7)), noise(vec2(t.x * 610.0 + uTime * 0.9, t.y * 1900.0))) - 0.5;
-    vec3 way = normalize(view), back = reflect(way, normalize(vec3((0.05 + 0.002 * abs(uWind)) * ripple, 1.0)));
+    vec3 way = normalize(view), up_ = normalize(vec3((0.05 + 0.002 * abs(uWind)) * ripple - vec2(0.0, ridge), 1.0)), back = reflect(way, up_);
     vec3 above_ = mix(vec3(0.05, 0.09, 0.07), vec3(0.55, 0.72, 0.95), smoothstep(0.08, 0.45, back.z));
     if (uStream > 0.0) {
       // Over a stream the leaves close: lit and shaded sprays of them, dark trunks, and specks of the sky.
-      vec2 up = vec2(back.x, back.z) / max(back.y, 0.2) + 0.10 * ripple;
+      vec2 up = vec2(back.x, back.z) / (0.6 + 0.4 * max(back.y, 0.0)) + 0.24 * ripple;
       vec3 leaves = summer * vec3(0.26, 0.36, 0.10) + spring * vec3(0.32, 0.44, 0.13) + autumn * vec3(0.58, 0.34, 0.09) + winter * vec3(0.42, 0.43, 0.44);
-      float spray = 0.6 * noise(up * vec2(21.0, 9.0) + 3.0) + 0.4 * noise(up * vec2(57.0, 24.0));
+      float spray = 0.6 * noise(up * vec2(17.0, 9.0) + 3.0) + 0.4 * noise(up * vec2(37.0, 20.0));
       above_ = leaves * mix(0.18, 1.25, smoothstep(0.30, 0.70, spray)) * mix(0.35, 1.0, smoothstep(0.24, 0.36, noise(vec2(up.x * 13.0, 0.7 * up.y))));
-      above_ = mix(above_, vec3(0.75, 0.88, 0.95), 0.7 * smoothstep(0.50, 0.80, 0.55 * noise(up * vec2(33.0, 18.0) + 40.0) + 0.45 * noise(up * vec2(85.0, 50.0) + 8.0)));
+      // Next to a rock the water mirrors its dark side.
+      above_ *= mix(0.15, 1.0, smoothstep(0.0, 0.7, deep + 0.25 * ripple.y));
+      // Far off many of the specks fall in a pixel: they would draw thin lines along the waves, so only their mean is left.
+      above_ = mix(above_, vec3(0.75, 0.88, 0.95), mix(0.7, 0.25, smoothstep(9.0, 20.0, away)) * smoothstep(mix(0.50, 0.30, smoothstep(9.0, 20.0, away)), 0.80, 0.55 * noise(up * vec2(21.0, 14.0) + 40.0) + 0.45 * noise(up * vec2(45.0, 30.0) + 8.0)));
     }
     if (uStream == 0.0) {
       vec4 land = upended(t, ripple);
       above_ = mix(above_, 0.75 * land.rgb, land.a);
     }
     vec3 mirrored = above_ * horizonColor(day, dusk);
-    lit = mix(lit, mirrored, (0.04 + 0.96 * pow(1.0 - clamp(-way.z, 0.0, 1.0), 4.0 + uStream)) * still * (1.0 - snow));
+    lit = mix(lit, mirrored, (0.04 + 0.96 * pow(1.0 - clamp(uStream > 0.0 ? -dot(way, up_) : -way.z, 0.0, 1.0), 4.0 + uStream)) * still * (1.0 - snow));
   }
 
   // Some rooms have their light on at night.

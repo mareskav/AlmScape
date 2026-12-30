@@ -11,6 +11,8 @@ The output is not a picture but what the wallpaper needs to light one itself:
     <scene>-shadow.webp  sunlight reaching the point in the morning (R), at noon (G), in the evening (B)
     <scene>-paint.webp   the colour of the buildings as its square root, for a view that has some
     <scene>-flow.webp    where the water of a stream comes from, see oirase.flow_picture()
+    <scene>-wash.webp    where that water meets its rocks, see oirase.washed(): R height above it or distance from them,
+                         G how far it swings, B the slope of the standing waves
     <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree and depth of water, B how well
                          snow stays
 
@@ -1434,9 +1436,9 @@ def paint(m, role):
         spread = m.vector("ADD", rock, m.vector("MULTIPLY", m.vector("SUBTRACT", spread, rock), m.grey(green)))
         shade = m.math("MULTIPLY", shade, m.math("ADD", m.math("MULTIPLY", fine, 1.4), 0.3))
     if role in ("moss", "wet"):
-        # The stream keeps the foot of a rock wet, dark and bare.
-        wet = m.math("MULTIPLY", ramp(m, m.math("ADD", high, m.math("MULTIPLY", m.noise(here, 2.2, 4, 0.6), 0.25)), 0.36, 0.20), 0.85)
-        spread = blend(m, spread, (0.030, 0.028, 0.022), wet)
+        # The stream keeps the foot of a rock bare. How dark and wet it is goes with the water, so the shader does that.
+        worn = m.math("MULTIPLY", ramp(m, m.math("ADD", high, m.math("MULTIPLY", m.noise(here, 2.2, 4, 0.6), 0.25)), 0.38, 0.18), 0.75)
+        spread = blend(m, spread, m.vector("MULTIPLY", (0.115, 0.106, 0.088), m.grey(m.math("ADD", 0.35, m.noise(here, 7.0, 4, 0.7)))), worn)
     if role == "bed":
         # Cobbles with pebbles between them, brown and grey, some with a coat of algae, each dark at its edge.
         spread, shade = m.vector("MULTIPLY", one, (0.7, 0.7, 0.7)), 1.0
@@ -1492,6 +1494,16 @@ def built_material(kind, role):
         depth = m.math("DIVIDE", m.math("LOGARITHM", m.math("MAXIMUM", m.math("DIVIDE", camera.outputs["View Distance"], 10), 1), math.e),
                        math.log(FAR / 10))
         m.emit(depth, 1.0, 1.0)
+    elif kind == "wash":
+        if role in ("stream", "moss", "wet"):
+            split = m.node("ShaderNodeSeparateXYZ")
+            m.feed(split.inputs[0], m.node("ShaderNodeAttribute", attribute_name="wash").outputs["Vector"])
+            edge, beat, slope = split.outputs
+            # Up a rock twice as exact as out over the water.
+            m.emit(within(m, m.math("ADD", 0.5, m.math("MULTIPLY", edge, 0.5 if role == "stream" else 1.0))),
+                   m.math("DIVIDE", beat, 0.2), within(m, m.math("ADD", 0.5, m.math("MULTIPLY", slope, 0.5))))
+        else:
+            m.emit((1, 0, 0.5, 1))      # out of its reach
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         # Knob upon knob of tufa would shade each other black, though the bright pool below lights them up.
@@ -1578,7 +1590,7 @@ def raise_buildings(found, materials_of, z):
     """The meshes of the buildings by role, to be dressed for every pass."""
     meshes = {}
     for role in PAINTS:
-        vertices, faces, facade, lucks = [], [], [], []
+        vertices, faces, facade, lucks, wash = [], [], [], [], []
         for number, ((east, north, foot), turn, parts) in enumerate(found):
             c, s = math.cos(turn), math.sin(turn)
             luck = random.Random(number).random()
@@ -1600,6 +1612,7 @@ def raise_buildings(found, materials_of, z):
                     lucks += [luck] * len(side)
                     if len(points[side[0]]) > 3:      # it brings its own
                         facade += [value for i in side for value in points[i][3:6]]
+                        wash += [value for i in side for value in points[i][6:9]]
                         continue
                     # Metres along the face and up it, and above the foot.
                     corners = [Vector(points[i]) for i in side]
@@ -1622,6 +1635,8 @@ def raise_buildings(found, materials_of, z):
             mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
             mesh.set_sharp_from_angle(angle=math.radians(24))
         mesh.attributes.new("facade", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", facade)
+        if len(wash) == len(facade):
+            mesh.attributes.new("wash", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", wash)
         mesh.attributes.new("luck", "FLOAT", "CORNER").data.foreach_set("value", lucks)
         mesh.materials.append(materials_of["data"][role])
         bpy.context.collection.objects.link(bpy.data.objects.new(f"built-{role}", mesh))
@@ -1848,6 +1863,10 @@ def build(name):
         forest_share = clear_ground(forest_share, x, y, found)
     if found:
         passes["paint"] = [plain_material()] * 5
+    if RAVINE:
+        dry = Material("no-wash")
+        dry.emit((1, 0, 0.5, 1))
+        passes["wash"] = [dry.material] * 5
     built_materials = {kind: {role: built_material(kind, role) for role in PAINTS} for kind in passes}
     built = raise_buildings(found, built_materials, z)
     forest(x, y, z, forest_share, water, camera, conifers, leafy)
@@ -1878,12 +1897,12 @@ def build(name):
         paths[kind] = OUT / f"{name}-{kind}.{'png' if PREVIEW else 'webp'}"
         bpy.context.scene.render.filepath = str(paths[kind])
         # Distance and material must stay exact (100 is lossless); the others may be a little off.
-        bpy.context.scene.render.image_settings.quality = {"data": 100, "normal": 80, "paint": 85}.get(kind, 72)
+        bpy.context.scene.render.image_settings.quality = {"data": 100, "wash": 100, "normal": 80, "paint": 85}.get(kind, 72)
         # Every sample tries only one of the three Suns.
         # Fewer different values along the edges make the lossless picture much smaller.
         # Only through the clear water of a stream does light go on.
         bpy.context.scene.cycles.max_bounces = 3 if RAVINE and kind == "paint" else 0
-        bpy.context.scene.cycles.samples = 8 if PREVIEW else {"shadow": 72, "data": 12}.get(kind, 32)
+        bpy.context.scene.cycles.samples = 8 if PREVIEW else {"shadow": 72, "data": 12, "wash": 12}.get(kind, 32)
         bpy.ops.render.render(write_still=True)
     if PREVIEW:
         preview(name, paths)
