@@ -10,7 +10,8 @@ import numpy as np
 from beaches import granite, noise3
 
 BASE = 250.0      # metres above sea level of the water in front
-STEPS = ((15, 0.45), (25, 0.35), (34, 0.50), (47, 0.30), (59, 0.45), (76, 0.40), (96, 0.55))   # (ahead, height)
+STEPS = ((13.5, 0.34), (17, 0.26), (28, 0.55), (33, 0.22), (47, 0.48), (55, 0.25), (77, 0.55), (96, 0.35))   # (ahead, height)
+CALM = 0.8        # metres a second where the bed is even
 
 
 def middle(y):
@@ -28,13 +29,23 @@ def waves(x, y, seed):
     return (np.sin(x * 1.3 + y * 0.31 + seed) + np.sin(x * 0.47 - y * 0.83 + 2.1 * seed) + np.sin(x * 2.9 + y * 0.17 + 5.3 * seed)) / 3
 
 
+def lips(u):
+    """The drops of the steps as (ahead, height, length). They run crooked across the stream, and each breaks into two,
+    of which now the one and now the other is the higher."""
+    for number, (away, high) in enumerate(STEPS):
+        lip = away + 1.5 * waves(u, 0.0, number) + 0.7 * waves(u * 2.1, 3.0, number + 40)
+        share = np.clip(0.6 + 0.9 * waves(u * 0.8, 1.0, number + 20), 0.12, 1)
+        long = 0.55 + 0.35 * waves(u * 1.4, 2.0, number + 30)
+        yield lip, high * share, long
+        yield lip - 1.5 - 0.9 * waves(u * 1.1, 4.0, number + 50), high * (1 - share), 1.3 * long
+
+
 def level(y, aside=0.0):
-    """The height of the water; the lips of the steps run crooked across the stream."""
+    """The height of the water."""
     y = np.asarray(y, dtype=float)
     found = 0.006 * y
-    for number, (away, high) in enumerate(STEPS):
-        lip = away + 2.2 * waves(aside, 0.0, number)
-        over = np.clip((y - lip) / 0.9 + 0.5, 0, 1)
+    for lip, high, long in lips(aside):
+        over = np.clip((y - lip) / long + 0.5, 0, 1)
         found = found + high * over * over * (3 - 2 * over)
     return found
 
@@ -84,35 +95,90 @@ def ball(times):
 # Boulders that have their place: (ahead, right of the middle, half width, height above the water).
 ROCKS = ((21, 1.6, 1.0, 1.0), (11, -4.6, 1.5, 1.0), (14, 4.9, 1.2, 0.8), (31, -2.6, 1.2, 1.0), (37, 2.8, 1.7, 1.3),
          (46, -0.5, 0.9, 0.7), (58, 2.0, 1.3, 1.0), (8, 5.6, 1.6, 1.1), (27, -5.0, 1.8, 1.4))
+placed = []       # all the rocks of the last view(): (right of the middle, ahead, half width)
 
 
-def whiteness(u, y, rocks):
-    """How much of the water is foam, before the fine pattern of build.flow(): white below the lips of the steps and in
-    the wakes of the boulders, at (right of the middle, ahead, half width), darker where it runs smoothly."""
-    white = 0.17 + 0.22 * waves(u * 1.1, y * 0.22, 3)
-    for number, (away, high) in enumerate(STEPS):
-        after = away + 2.2 * waves(u, 0.0, number) + 0.5 - y
-        white = np.maximum(white, np.where(after > 0, (0.62 + 0.6 * high) * np.exp(-after / (3.4 + 1.6 * waves(u * 1.7, 0.0, number + 9))), 0))
+ACROSS = np.linspace(-11, 11, 221)
+ALONG = np.arange(1.0, 151.0, 0.05)
+
+
+def currents(rocks):
+    """For every place of ACROSS and ALONG: the streamline it is on, in metres right of the middle, how many seconds the
+    water takes from there down to the eye, and how white it is. The rocks are (right of the middle, ahead, half width)."""
+    u, y = np.meshgrid(ACROSS, ALONG)
+    height, step = level(y, u), ALONG[1] - ALONG[0]
+    line, white, pace = u.copy(), np.zeros_like(u), np.empty_like(u)
+    energy, foam = np.full(len(ACROSS), CALM ** 2), np.zeros(len(ACROSS))
+    tail = 2.6 + 1.5 * waves(ACROSS * 1.7, 0.0, 9)
+    for row in range(len(ALONG) - 1, -1, -1):
+        # What falls gains speed and takes in air, and loses both again on the way to the next step.
+        fallen = height[min(row + 1, len(ALONG) - 1)] - height[row]
+        energy = energy + 11 * fallen - (energy - CALM ** 2) * step / 1.6
+        foam = foam + 4.2 * fallen * (1 - foam) - foam * step / tail
+        # Neighbours drag each other along.
+        energy, foam = (0.8 * now + 0.1 * (np.roll(now, 1) + np.roll(now, -1)) for now in (energy, foam))
+        pace[row], white[row] = np.sqrt(energy), foam
     for aside, away, half in rocks:
-        after = away + 0.7 * half - y
-        wide = 1.15 * half + 0.10 * np.maximum(after, 0)
-        white = np.maximum(white, np.where(after > 0, 0.75 * np.exp(-((u - aside) / wide) ** 2 - after / (3.2 * half)), 0))
-    return white
+        du, dy = u - aside, y - away
+        line -= half * half * du / np.maximum(du * du + dy * dy, half * half)      # the water parts around it
+        behind = -dy - 0.6 * half
+        wide = half * 0.95 + 0.12 * np.maximum(behind, 0)
+        wake = np.where(behind > 0, 0.55 * np.exp(-(du / wide) ** 2 - behind / (2.6 * half)), 0)
+        brow = 0.4 * np.exp(-((np.hypot(du, dy) - 1.05 * half) / 0.22) ** 2) * (dy > -0.4 * half)
+        white = np.maximum(white, np.maximum(wake, brow))
+    seconds = np.cumsum(step / pace, axis=0)
+    # The whole stream arrives nearly together, or the foam would be sheared into swirls.
+    wide = np.exp(-np.linspace(-2, 2, 41) ** 2)
+    around = np.pad(seconds, ((0, 0), (20, 20)), "edge")
+    seconds = 0.25 * seconds + 0.75 * sum(part * around[:, i:i + len(ACROSS)] for i, part in enumerate(wide / wide.sum()))
+    return line, seconds, white
+
+
+def looked_up(grid, u, y):
+    """The value of a grid over ACROSS and ALONG at any places."""
+    column = np.clip((u - ACROSS[0]) / (ACROSS[1] - ACROSS[0]), 0, len(ACROSS) - 1.001)
+    row = np.clip((y - ALONG[0]) / (ALONG[1] - ALONG[0]), 0, len(ALONG) - 1.001)
+    left, near = column.astype(int), row.astype(int)
+    column, row = column - left, row - near
+    return ((grid[near, left] * (1 - column) + grid[near, left + 1] * column) * (1 - row)
+            + (grid[near + 1, left] * (1 - column) + grid[near + 1, left + 1] * column) * row)
+
+
+def flow_picture(rocks, eye, fov, horizon, wide=320, high=200):
+    """Where the water of each pixel comes from, for the shader to let its foam drift along: the streamline, 200 to a
+    metre, and the seconds down to the eye, 40 to a second, in 12 bits each. Of the rocks, which would hide it, there is
+    no trace, so that nothing jumps at their edges."""
+    line, seconds, _ = currents(rocks)
+    half = math.tan(math.radians(fov) / 2)
+    right = ((np.arange(wide) + 0.5) / wide - 0.5) * 2 * half
+    y = ALONG[:, None]
+    within = np.clip(y * right - middle(y), ACROSS[0], ACROSS[-1])
+    water = level(y, within)
+    found = np.zeros((2, high, wide))
+    for row in range(high):
+        over = water - eye - y * ((row + 0.5) / high - horizon) * 2 * half / 1.6      # of the ray, which may pass over it all
+        first = np.where((over >= 0).any(axis=0), (over >= 0).argmax(axis=0), len(ALONG) - 1)
+        before = np.maximum(first - 1, 0)
+        above, below = (-np.take_along_axis(over, at[None], 0)[0] for at in (before, first))
+        ahead = ALONG[before] + np.clip(above / np.maximum(above - below, 1e-9), 0, 1) * (ALONG[first] - ALONG[before])
+        found[:, row] = [looked_up(grid, ahead * right - middle(ahead), ahead) for grid in (line, seconds)]
+    line, seconds = np.clip(np.round([(found[0] + 10.24) * 200, found[1] * 40]), 0, 4095).astype(int)
+    return np.stack([line >> 4, (line & 15) << 4 | seconds >> 8, seconds & 255], axis=-1) / 255
 
 
 def water(rocks):
     """The surface, as a net whose points also say how far they are from the middle and how white the water is there."""
-    ahead = np.concatenate([np.arange(2.0, 45.0, 0.15), np.arange(45.0, 150.5, 0.5)])[:, None]
-    u = (half_width(ahead) + 2.5) * np.linspace(-1, 1, 141)
+    ahead = np.concatenate([np.arange(2.0, 45.0, 0.1), np.arange(45.0, 150.5, 0.4)])[:, None]
+    u = (half_width(ahead) + 2.5) * np.linspace(-1, 1, 161)
     # The rows follow the lips, or the steps would show the squares of the net.
-    aside = np.stack([2.2 * waves(u, 0.0, number) for number in range(len(STEPS))])
+    aside = np.stack([lip - away for (lip, _, _), (away, _) in zip(list(lips(u))[::2], STEPS)])
     at = np.clip(np.interp(ahead, [away for away, _ in STEPS], range(len(STEPS))), 0, len(STEPS) - 1.001)
     low = at.astype(int)
     y = ahead + (np.take_along_axis(aside, np.broadcast_to(low, u.shape)[None], 0)[0] * (1 - at + low)
                  + np.take_along_axis(aside, np.broadcast_to(low + 1, u.shape)[None], 0)[0] * (at - low))
-    white = whiteness(u, y, rocks)
-    # It heaves over what lies on the bed.
-    z = level(y, u) + 0.07 * waves(u * 1.9, y * 1.3, 4) + 0.04 * waves(u * 4.7, y * 2.6, 5)
+    white = looked_up(currents(rocks)[2], u, y)
+    # It heaves over what lies on the bed, the most where it foams.
+    z = level(y, u) + 0.05 * waves(u * 1.9, y * 1.3, 4) + (0.03 + 0.05 * white) * waves(u * 4.7, y * 2.6, 5)
     points = np.stack([middle(y) + u, y, z, u, y, white], axis=-1).reshape(-1, 6).tolist()
     index = np.arange(u.size).reshape(u.shape)
     faces = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1).reshape(-1, 4).tolist()
@@ -121,7 +187,8 @@ def water(rocks):
 
 def view():
     """The parts that the ground cannot hold: the water, boulders, trunks and bushes."""
-    parts, dice, rocks = [], random.Random(7), []
+    parts, dice = [], random.Random(7)
+    placed.clear()
 
     points, faces = ball(4)
 
@@ -130,7 +197,7 @@ def view():
         # Broken and pitted, where the granite of a beach is polished.
         rock = rock * (1 + 0.34 * (noise3(rock * 1.1 / half + 5, seed) - 0.5) + 0.18 * (noise3(rock * 3.1 / half + 11, seed) - 0.5)
                        + 0.07 * (noise3(rock * 8.3 / half + 17, seed) - 0.5))[:, None]
-        rocks.append((float(x - middle(y)), float(y), half))
+        placed.append((float(x - middle(y)), float(y), half))
         turn = dice.uniform(0, math.pi)
         c, s = math.cos(turn), math.sin(turn)
         # Each point knows how high it is above the stream, which keeps the foot of the rock wet and bare.
@@ -152,7 +219,6 @@ def view():
                         float(level(y)) + dice.uniform(-0.1, 0.35), half, half * dice.uniform(0.6, 0.95), seed)
                 seed += 1
             y += dice.uniform(1.4, 2.6)
-    parts.append(water(rocks))
 
     def limb(start, end, thick, thin, bend, foot=False):
         """A trunk or bough that tapers and is bowed."""
@@ -213,4 +279,14 @@ def view():
     for _ in range(700):
         bushes.append((dice.uniform(-45, 50), dice.uniform(105, 185), dice.uniform(1.5, 4.0)))
     parts.append(("shrub", bushes, []))
+
+    # Stones that the steps catch on. Last, as the dice would move everything else.
+    for away, _ in STEPS:
+        for _ in range(3):
+            y, half = away + dice.uniform(-2.5, 1.5), dice.uniform(0.25, 0.6)
+            aside = dice.uniform(-0.8, 0.8) * float(half_width(y))
+            boulder("wet" if dice.random() < 0.6 else "moss", float(middle(y)) + aside, y, float(level(y, aside)) - 0.05, half,
+                    half * dice.uniform(0.5, 0.8), seed)
+            seed += 1
+    parts.append(water(placed))
     return [(0.0, 0.0, 0.0, parts, BASE)]

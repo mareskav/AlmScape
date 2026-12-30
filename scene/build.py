@@ -10,6 +10,7 @@ The output is not a picture but what the wallpaper needs to light one itself:
     <scene>-data.webp    R distance (logarithmic), G material, B land: the rest is sky, but lake under the horizon of a view in WATER
     <scene>-shadow.webp  sunlight reaching the point in the morning (R), at noon (G), in the evening (B)
     <scene>-paint.webp   the colour of the buildings as its square root, for a view that has some
+    <scene>-flow.webp    where the water of a stream comes from, see oirase.flow_picture()
     <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree and depth of water, B how well
                          snow stays
 
@@ -605,6 +606,16 @@ def make_image(name, rgb):
     return image
 
 
+def save_exactly(rgb, path):
+    """Bytes that hold numbers, without loss."""
+    h, w = rgb.shape[:2]
+    image = bpy.data.images.new("exact", w, h)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels.foreach_set(np.dstack([rgb, np.ones((h, w))]).astype(np.float32).ravel())
+    image.filepath_raw, image.file_format = str(path), "WEBP"
+    image.save(quality=100)
+
+
 def new_mesh(name, vertices, faces, smooth_faces=True):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(vertices, [], faces)
@@ -1171,38 +1182,24 @@ PAINTS = {
     "ochre": ((0.660, 0.520, 0.330), (0.520, 0.415, 0.275), ("ruin", 0.38, 0.62, 0.34, 0.060), 0.9),      # the sandstone of La Mancha
     "clay": ((0.390, 0.240, 0.150), (0.290, 0.195, 0.135), ("pan", 0.33, 0.25, 0.5, 0.045), 1.0),        # and its sunburnt tiles
     "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
-    "pool": ((0.016, 0.180, 0.176), (0.130, 0.440, 0.355), None, 0.0),      # deep and shallow
+    "pool": ((0.012, 0.125, 0.128), (0.150, 0.400, 0.330), None, 0.0),      # deep and shallow
     "moss": ((0.040, 0.070, 0.018), (0.150, 0.158, 0.048), None, 0.9),
     "wet": ((0.070, 0.072, 0.070), (0.125, 0.120, 0.110), None, 0.8),
     "tufa": ((0.130, 0.112, 0.080), (0.390, 0.350, 0.255), None, 0.9),      # wet and dry
     "bark": ((0.062, 0.055, 0.045), (0.185, 0.168, 0.140), None, 0.8),
-    "stream": ((0.030, 0.050, 0.034), (0.640, 0.680, 0.670), None, 0.0),    # smooth and foaming, see flow()
+    "stream": ((0.030, 0.050, 0.034), (0.030, 0.050, 0.034), None, 0.0),    # the shader lets foam drift on it
     "fall": ((0.360, 0.440, 0.420), (0.860, 0.890, 0.890), None, 0.0),      # a thin veil and foam, see strands()
+    "foam": ((0.360, 0.560, 0.520), (0.860, 0.890, 0.890), None, 0.0),      # what of it floats on the pool
     "spray": ((0.600, 0.640, 0.640), (0.600, 0.640, 0.640), None, 0.0),
     "window": ((0.040, 0.050, 0.060), (0.055, 0.060, 0.065), None, 0.0),
 }
 
 
 ROUND = ("stream", "moss", "wet", "tufa", "bark", "fall")     # what has no flat faces
-SHAPED = ROUND + ("spray", "pool")      # and what brings its own shape
+SHAPED = ROUND + ("spray", "pool", "foam")      # and what brings its own shape
 STONY = ("moss", "wet", "tufa")
-SHEER = ("fall", "spray")        # what lets through what is behind it
+SHEER = ("fall", "foam", "spray")        # what lets through what is behind it
 AROUND = (0.42, 0.42, 0.37)
-
-
-def flow(m):
-    """How much of a stream is foam: drawn out along its way, finer than the net that oirase.water() gives."""
-    at = m.node("ShaderNodeAttribute", attribute_name="facade").outputs["Vector"]     # across, along, whiteness
-    split = m.node("ShaderNodeSeparateXYZ")
-    m.feed(split.inputs[0], at)
-    broad = m.noise(m.vector("MULTIPLY", at, (1.0, 0.15, 0.0)), 1.3, 3, 0.5)
-    # Its threads wander with the water rather than run dead straight.
-    bent = m.vector("ADD", m.vector("MULTIPLY", at, (1.0, 0.075, 0.0)), m.vector("MULTIPLY", m.grey(broad), (0.7, 0.0, 0.0)))
-    threads = m.noise(bent, 6.0, 5, 0.62)
-    foam = m.math("ADD", split.outputs[2], m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", broad, 0.5), 1.1),
-                                                  m.math("MULTIPLY", m.math("SUBTRACT", threads, 0.5), 1.5)))
-    # Thin foam lets the dark water through: only the thickest is white.
-    return m.math("POWER", ramp(m, foam, 0.06, 1.05), 1.25)
 
 
 def strands(m, role):
@@ -1212,11 +1209,21 @@ def strands(m, role):
         return m.math("MULTIPLY", white, ramp(m, m.noise(m.vector("MULTIPLY", at, (0.45, 0.45, 0.0)), 1.0, 4, 0.55), 0.25, 0.75))
     sway = m.vector("MULTIPLY", m.grey(m.math("SUBTRACT", m.noise(m.vector("MULTIPLY", at, (0.7, 0.35, 0.0)), 1.0, 3, 0.55), 0.5)), (0.8, 0.0, 0.0))
     at = m.vector("ADD", m.vector("MULTIPLY", at, (1.0, 1.0, 0.0)), sway)
-    broad = m.noise(m.vector("MULTIPLY", at, (1.3, 0.16, 0.0)), 1.0, 4, 0.6)
-    fine = m.noise(m.vector("MULTIPLY", at, (6.5, 0.45, 0.0)), 1.0, 4, 0.7)
-    dense = m.math("ADD", white, m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", broad, 0.5), 2.0), m.math("MULTIPLY", m.math("SUBTRACT", fine, 0.5), 1.1)))
+    broad = m.noise(m.vector("MULTIPLY", at, (0.9, 0.08, 0.0)), 1.0, 4, 0.6)
+    fine = m.noise(m.vector("MULTIPLY", at, (5.0, 0.18, 0.0)), 1.0, 4, 0.65)
+    dense = m.math("ADD", white, m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", broad, 0.5), 1.2), m.math("MULTIPLY", m.math("SUBTRACT", fine, 0.5), 0.8)))
     # Never any where the net itself says there is none.
-    return m.math("MULTIPLY", ramp(m, dense, 0.15, 0.80), ramp(m, white, 0.0, 0.18))
+    return m.math("MULTIPLY", ramp(m, dense, 0.05, 0.95), ramp(m, white, 0.0, 0.40))
+
+
+def icicles(m):
+    """How much ice hangs on a face of tufa in the frost: rows of icicles below the brim, longer here and shorter there."""
+    at, _, down, _ = facade(m)
+    many = m.noise(m.vector("MULTIPLY", at, (0.45, 0.0, 0.0)), 1.0, 3, 0.6)
+    each = m.noise(m.vector("MULTIPLY", at, (4.0, 0.03, 0.0)), 1.0, 2, 0.6)
+    long = m.math("MULTIPLY", m.math("MULTIPLY", ramp(m, many, 0.38, 0.75), 11.0), ramp(m, each, 0.30, 0.75))
+    ice = ramp(m, m.math("ADD", long, down), 0.0, 0.8)
+    return m.math("MULTIPLY", ice, m.math("ADD", 0.4, m.math("MULTIPLY", m.noise(m.vector("MULTIPLY", at, (9.0, 0.2, 0.0)), 1.0, 2, 0.6), 0.9)))
 
 
 def within(m, value, low=0.0, high=1.0):
@@ -1388,8 +1395,6 @@ def paint(m, role):
     near = m.node("ShaderNodeAmbientOcclusion", samples=4)
     near.inputs["Distance"].default_value = 0.8
     shade = m.math("MULTIPLY", shade, m.math("ADD", 0.45, m.math("MULTIPLY", near.outputs["AO"], 0.55)))
-    if role == "stream":
-        spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(flow(m))))
     if role in SHEER:
         spread, shade = blend(m, one, two, strands(m, role)), 1.0
     if role == "pool":
@@ -1472,8 +1477,10 @@ def built_material(kind, role):
         near.inputs["Distance"].default_value = 8
         # The foam that floats on a lake hardly shades it, thin as it is.
         open_ = 1.0 if role == "pool" else near.outputs["AO"]
-        tone = m.math("MULTIPLY", flow(m), 0.5) if role == "stream" else 1.0 if role == "window" else 0.3
-        m.emit(open_, tone, {"pool": 1.0, "stream": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
+        tone = m.math("MULTIPLY", facade(m)[3], 0.5) if role == "stream" else 1.0 if role == "window" else 0.3
+        if role == "tufa":
+            tone = m.math("ADD", 0.3, m.math("MULTIPLY", within(m, icicles(m)), 0.2))
+        m.emit(open_, tone, {"pool": 1.0, "foam": 1.0, "stream": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
     elif kind == "paint":
         m.emit(paint(m, role))
     else:
@@ -1593,16 +1600,19 @@ def raise_buildings(found, materials_of, z):
 
 def shrubs(found, x, y, z, leafy):
     """The bushes about the houses."""
-    at = [(east + px * math.cos(turn) - py * math.sin(turn), north + px * math.sin(turn) + py * math.cos(turn), high)
-          for (east, north, _), turn, parts in found for role, points, _ in parts if role == "shrub" for px, py, high in points]
+    at = [(east + px * math.cos(turn) - py * math.sin(turn), north + px * math.sin(turn) + py * math.cos(turn), high,
+           base + foot[0] if foot else math.nan)
+          for (east, north, base), turn, parts in found for role, points, _ in parts if role == "shrub" for px, py, high, *foot in points]
     if not at:
         return
-    px, py, high = np.array(at).T
+    px, py, high, held = np.array(at).T
     # A bush is a few stems of different heights close together, or each looks like a ball.
     lobes = np.array([(0.0, 0.0, 1.0), (0.55, 0.15, 0.7), (-0.45, -0.3, 0.55)])
     px, py = ((p[None] + lobes[:, i, None] * high).ravel() for i, p in enumerate((px, py)))
     high = (lobes[:, 2, None] * high).ravel()
     foot = bilinear(z, (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP) - 0.15 * high
+    held = np.tile(held, len(lobes))
+    foot = np.where(np.isnan(held), foot, held)
     kind = rng.integers(3, size=px.shape)
     for i in range(3):
         own = kind == i
@@ -1844,6 +1854,8 @@ def build(name):
         bpy.ops.render.render(write_still=True)
     if PREVIEW:
         preview(name, paths)
+    if RAVINE:
+        save_exactly(oirase.flow_picture(oirase.placed, camera.location.z - oirase.BASE, FOV, HORIZON), OUT / f"{name}-flow.webp")
     (OUT / f"{name}.json").write_text(json.dumps({
         "name": SCENES[name][0], "country": COUNTRIES[name], "kinds": KINDS[name],
         "latitude": CAMERA_LAT, "longitude": CAMERA_LON, "heading": HEADING, "fov": FOV,
@@ -1855,8 +1867,8 @@ def build(name):
         **({"paint": True} if found else {}),
         **({"fields": True} if name in LOWLANDS else {}),
         **({"falls": True} if name in KARST else {}),
-        # Metres from the water of a stream up to the camera.
-        **({"stream": round(camera.location.z - oirase.BASE, 2)} if RAVINE else {}),
+        # Its water drifts along the lines of a picture of their own.
+        **({"flow": True} if RAVINE else {}),
         # Up to this many metres above the water the leaves are reed and tall grass.
         **({"reeds": 3.5} if POLDER else {"reeds": 99} if COAST else {}),
         **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
