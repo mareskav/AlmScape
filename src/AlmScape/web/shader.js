@@ -814,6 +814,12 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   }
   // Salt water keeps it off the rocks.
   if (uSea.x > 0.0) snow *= smoothstep(1.0, 4.5, above + 2.0 * (wide - 0.5));
+  if (uFalls > 0.0 && snow > 0.0) {
+    // Ledges of rock stand out of the snow on the walls of the gorge, or they are one smooth white sheet.
+    float bed = noise(ground * vec2(0.035, 0.19) + vec2(0.0, 2.5 * noise(ground * 0.022)));
+    float crag = smoothstep(0.45, 0.68, 0.65 * bed + 0.35 * noise(ground * vec2(0.16, 0.34) + 31.0));
+    snow *= 1.0 - 0.9 * crag * (1.0 - grown) * (1.0 - built) * (1.0 - smoothstep(0.6, 0.9, n.z));
+  }
   float window = 0.0;
   float wet = 0.0, still = 0.0;   // falling and standing water
   vec2 swell = vec2(0.0);
@@ -905,8 +911,13 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float laden = load * smoothstep(0.22, 1.05, open * 0.7 + 0.35 * n.z + 0.5 * (tone - 0.5) + 0.4 * (grain - 0.5)) * (1.0 - (uFalls > 0.0 ? 0.15 : 0.55) * leafy);
     laden = max(laden, 0.95 * lawn * load * smoothstep(0.3, 0.7, grain + 0.35));
     tree = mix(tree, snowWhite() * 1.12, 0.8 * laden);
-    albedo = mix(albedo, tree, grown);
-    snow = mix(snow, laden, grown);
+    // A bare crown is twigs, and what lies behind shows through: else the woods of the gorge are rows of brown balls.
+    float twigs = 0.6 * noise(ground * vec2(1.1, 0.28) + 43.0) + 0.4 * noise(ground * vec2(0.45, 0.6) + 11.0);
+    float gaps = uFalls > 0.0 ? winter * leafy * (0.25 + 0.65 * smoothstep(0.40, 0.62, twigs)) : 0.0;
+    vec3 behind = mix(vec3(0.30, 0.275, 0.24), snowWhite() * 0.8, 0.85 * load);
+    albedo = mix(albedo, mix(tree, behind, gaps), grown);
+    snow = mix(snow, laden * (1.0 - gaps), grown);
+    open = mix(open, max(open, 0.8), gaps * grown);
   }
 
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker

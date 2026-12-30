@@ -5,7 +5,7 @@
 
 const SLOT = 120;    // s, one visit in each
 const CHANNELS = 2;  // visits at a time, half a slot apart
-const OFTEN = 0.85;  // share of the slots with a visit
+const OFTEN = 0.6;  // share of the slots with a visit; the rest are pauses, or the sky is never still
 export const MOST_PIECES = 32;
 
 const WHITE = [0.74, 0.74, 0.72], BLACK = [0.022, 0.021, 0.022], DARK = [0.060, 0.045, 0.034], BROWN = [0.130, 0.090, 0.058];
