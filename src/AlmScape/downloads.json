@@ -291,28 +291,28 @@
   "oirase": [
     {
       "file": "oirase-data.webp",
-      "size": 647492,
-      "sha256": "d7a143b8f65967da7f013372e532bc77b6135053da86ae26940c980b43af458f"
+      "size": 639416,
+      "sha256": "c9c438e8112fb486cba9e2f58d5401bef01dd9c892442de5d3f02a3800a87663"
     },
     {
       "file": "oirase-normal.webp",
-      "size": 858888,
-      "sha256": "e1232636a9850f449772b2ba07f8cf128aeae4d53cdbe1ae39044f178929497b"
+      "size": 848746,
+      "sha256": "38a96614926cb419187d8a5f70fe4fb70fe478c45ad8ec347f6156b5685a2ed0"
     },
     {
       "file": "oirase-paint.webp",
-      "size": 205976,
-      "sha256": "8ac8a369a1a53aad22b640810b22012fe3c2c355d977485f9d1c2dfc2ef04bdf"
+      "size": 206424,
+      "sha256": "d1bc8095b2330b9531edce8332daa25d3e05b9a188371f3246fc86ebc16b69f0"
     },
     {
       "file": "oirase-relief.webp",
-      "size": 377830,
-      "sha256": "c5af7813b485801f82f1b40f57fe799c19c961de723eb523f2d4ce9853db7c3f"
+      "size": 398308,
+      "sha256": "18ec00daa05c389a73a16c1b840a0f60a2eab189aa3f3cf899bb6b29103a8311"
     },
     {
       "file": "oirase-shadow.webp",
-      "size": 632956,
-      "sha256": "d5c7e03a18a88bbac62dce4ebb8742b2b570cf719f2a1ecd6917052c51e7ff87"
+      "size": 624446,
+      "sha256": "a19988a7b3cc073345dfd0f54804d6cade5375dc158cc04b69f7396b47faf4b3"
     }
   ],
   "plitvice": [

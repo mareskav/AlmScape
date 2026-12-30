@@ -6,6 +6,7 @@ import math
 import random
 
 import numpy as np
+from mathutils import kdtree
 
 from beaches import granite, noise3
 
@@ -105,7 +106,7 @@ ALONG = np.arange(1.0, 151.0, 0.05)
 
 def currents(rocks):
     """For every place of ACROSS and ALONG: the streamline it is on, in metres right of the middle, how many seconds the
-    water takes from there down to the eye, and how white it is. The rocks are (right of the middle, ahead, half width)."""
+    water takes from there down to the eye, how white it is and how fast, in metres a second. The rocks are (right of the middle, ahead, half width)."""
     u, y = np.meshgrid(ACROSS, ALONG)
     height, step = level(y, u), ALONG[1] - ALONG[0]
     line, white, pace = u.copy(), np.zeros_like(u), np.empty_like(u)
@@ -133,7 +134,7 @@ def currents(rocks):
     wide = np.exp(-np.linspace(-2, 2, 41) ** 2)
     around = np.pad(seconds, ((0, 0), (20, 20)), "edge")
     seconds = 0.25 * seconds + 0.75 * sum(part * around[:, i:i + len(ACROSS)] for i, part in enumerate(wide / wide.sum()))
-    return line, seconds, white
+    return line, seconds, white, pace
 
 
 def looked_up(grid, u, y):
@@ -150,7 +151,7 @@ def flow_picture(rocks, eye, fov, horizon, wide=320, high=200):
     """Where the water of each pixel comes from, for the shader to let its foam drift along: the streamline, 200 to a
     metre, and the seconds down to the eye, 40 to a second, in 12 bits each. Of the rocks, which would hide it, there is
     no trace, so that nothing jumps at their edges."""
-    line, seconds, _ = currents(rocks)
+    line, seconds, *_ = currents(rocks)
     half = math.tan(math.radians(fov) / 2)
     right = ((np.arange(wide) + 0.5) / wide - 0.5) * 2 * half
     y = ALONG[:, None]
@@ -168,6 +169,73 @@ def flow_picture(rocks, eye, fov, horizon, wide=320, high=200):
     return np.stack([line >> 4, (line & 15) << 4 | seconds >> 8, seconds & 255], axis=-1) / 255
 
 
+def surface(u, y, white):
+    """The height of the water with its heave over what lies on the bed, the most where it foams."""
+    return level(y, u) + 0.05 * waves(u * 1.9, y * 1.3, 4) + (0.03 + 0.05 * white) * waves(u * 4.7, y * 2.6, 5)
+
+
+def ridges(rocks, white, pace):
+    """How steeply the waves that stand still in the current rise upstream, over ACROSS and ALONG: a train of them below
+    every step, one before every rock, and the two arms that trail from its sides."""
+    u, y = np.meshgrid(ACROSS, ALONG)
+    step = ALONG[1] - ALONG[0]
+    # The faster the water, the longer the wave that can stand against it.
+    turns = np.cumsum(9.81 / np.clip(pace, 1.0, 2.2) ** 2, axis=0) * step
+    high = 0.035 * np.clip(3 * white, 0.15, 1) * np.cos(turns + 2.2 * waves(u * 0.9, y * 0.5, 11)) * (0.6 + 0.4 * waves(u * 1.6, y * 0.7, 12))
+    for aside, away, half in rocks:
+        du, down = np.abs(u - aside), away - y
+        near = (du < 5 * half + 2) & (np.abs(down) < 8 * half + 2)
+        du, down = du[near], down[near]
+        size = min(0.05 * half + 0.02, 0.07)
+        bow = np.hypot(du, down) - 1.12 * half
+        arm = (du - 0.95 * half) * math.cos(0.42) - down * math.sin(0.42)
+        high[near] += (size * np.exp(-(bow / 0.30) ** 2) * np.cos(bow * math.tau / 0.55) * np.clip(-down / half + 0.3, 0, 1)
+                       + size * np.exp(-(arm / 0.42) ** 2 - np.maximum(down, 0) / (2.6 * half + 0.6)) * np.cos(arm * math.tau / 0.50)
+                       * np.clip(down / half + 0.5, 0, 1))
+    return np.gradient(high, step, axis=0)
+
+
+def washed(rocks, stones, streams):
+    """Tells every point of the rocks and of the water, for the shader to let the water rise and fall along the rocks:
+    how high it is above the water or, below 0, how far from the nearest rock, in metres; how many metres the current
+    swings there; and the slope of the standing waves."""
+    _, _, white, pace = currents(rocks)
+    slope = ridges(rocks, white, pace)
+
+    def swing(u, y, facing):
+        # The hardest against the side turned upstream, the least in the lee.
+        return ((0.045 + 0.05 * np.clip(looked_up(pace, u, y) - CALM, 0, 1.4) + 0.05 * looked_up(white, u, y))
+                * (0.8 + 0.35 * facing))
+
+    shores = []
+    for (aside, away, half), (vertices, faces) in zip(rocks, stones):
+        p = np.array(vertices)
+        u, y = p[:, 0] - middle(p[:, 1]), p[:, 1]
+        over = p[:, 2] - surface(u, y, looked_up(white, u, y))
+        out = np.column_stack([u - aside, y - away])
+        beat = swing(u, y, out[:, 1] / np.maximum(np.hypot(*out.T), 0.01))
+        vertices[:] = np.column_stack([p, over, beat, np.zeros(len(p))]).tolist()
+        # Where its sides cut the water.
+        edges = np.array([(f[i], f[i - 1]) for f in faces for i in range(3)])
+        a, b = edges[(over[edges[:, 0]] > 0) & (over[edges[:, 1]] <= 0)].T
+        share = (over[a] / (over[a] - over[b]))[:, None]
+        shores += [(*q, *way) for q, way in zip(p[a, :2] * (1 - share) + p[b, :2] * share, out[a] * (1 - share) + out[b] * share)]
+    shores = np.array(shores)
+    tree = kdtree.KDTree(len(shores))
+    for number, (x, y, *_) in enumerate(shores):
+        tree.insert((x, y, 0), number)
+    tree.balance()
+    for vertices in streams:
+        p = np.array(vertices)
+        number, far = np.array([tree.find((x, y, 0))[1:] for x, y in p[:, :2]]).T
+        shore = shores[number.astype(int)]
+        off = p[:, :2] - shore[:, :2]
+        far = np.where((off * shore[:, 2:]).sum(axis=1) < 0, -far, far)      # within the rock
+        u, y = p[:, 3], p[:, 4]
+        beat = swing(u, y, off[:, 1] / np.maximum(np.abs(far), 0.05))
+        vertices[:] = np.column_stack([p, -far, beat, looked_up(slope, u, y)]).tolist()
+
+
 def water(rocks):
     """The surface, as a net whose points also say how far they are from the middle and how white the water is there,
     and the bed that shows through it, whose points say how deep they lie."""
@@ -180,8 +248,7 @@ def water(rocks):
     y = ahead + (np.take_along_axis(aside, np.broadcast_to(low, u.shape)[None], 0)[0] * (1 - at + low)
                  + np.take_along_axis(aside, np.broadcast_to(low + 1, u.shape)[None], 0)[0] * (at - low))
     white = looked_up(currents(rocks)[2], u, y)
-    # It heaves over what lies on the bed, the most where it foams.
-    z = level(y, u) + 0.05 * waves(u * 1.9, y * 1.3, 4) + (0.03 + 0.05 * white) * waves(u * 4.7, y * 2.6, 5)
+    z = surface(u, y, white)
     # Scoured out below the steps, and shallow at the banks and over the lips.
     ahead_ = level(y + 1.6, u) - level(y, u)
     depth = 0.24 + 0.55 * np.clip(ahead_ / 0.4, 0, 1) + 0.13 * waves(u * 0.7, y * 0.5, 6) + 0.10 * waves(u * 1.7, y * 1.3, 7)
@@ -295,5 +362,7 @@ def view():
             boulder("wet" if dice.random() < 0.6 else "moss", float(middle(y)) + aside, y, float(level(y, aside)) - 0.05, half,
                     half * dice.uniform(0.5, 0.8), seed)
             seed += 1
-    parts += water(placed)
+    flood = water(placed)
+    washed(placed, [part[1:] for part in parts if part[0] in ("moss", "wet")], [vertices for role, vertices, _ in flood if role == "stream"])
+    parts += flood
     return [(0.0, 0.0, 0.0, parts, BASE)]
