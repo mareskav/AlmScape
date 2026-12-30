@@ -1,3 +1,4 @@
+import { MOST_PIECES } from './birds.js';
 import { MOST_PARTS } from './deer.js';
 
 export const vertex = `#version 300 es
@@ -52,7 +53,6 @@ uniform float uPrecipitation;
 uniform float uMist;
 uniform float uRags;      // how much torn cloud drifts around the mountains, 0..1
 uniform float uLightning;
-uniform float uBirds;
 uniform float uSway;         // only the trees in front move
 
 // Season, see seasons.js.
@@ -1144,45 +1144,6 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   return veil(col, t, away, uLake, day, dusk);
 }
 
-// A bird seen from afar: two wings from the body, bent at the wrist. Coverage 0..1.
-float bird(vec2 p, float span, float flap) {
-  p.x = abs(p.x);
-  vec2 wrist = vec2(0.5, 0.28 * flap + 0.08) * span, tip = vec2(1.0, 0.55 * flap - 0.04) * span;
-  vec2 a = p - wrist * clamp(dot(p, wrist) / dot(wrist, wrist), 0.0, 1.0);
-  vec2 b = p - wrist - (tip - wrist) * clamp(dot(p - wrist, tip - wrist) / dot(tip - wrist, tip - wrist), 0.0, 1.0);
-  float thick = span * 0.13 * (1.0 - 0.6 * clamp(p.x / span, 0.0, 1.0));
-  return smoothstep(thick + 1.0 / uSize.y, thick - 0.5 / uSize.y, min(length(a), length(b)));
-}
-
-// Two birds of prey circling below the sky, and now and then a flock crossing. p is in screen heights.
-float birds(vec2 p, float horizon) {
-  float aspect = uSize.x / uSize.y;
-  float sum = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float f = float(i);
-    float turn = uTime * (0.22 - 0.06 * f) * (i == 0 ? 1.0 : -1.0) + f * 2.0;
-    vec2 centre = vec2(aspect * (0.62 + 0.09 * f) + 0.08 * sin(uTime * 0.013 + f * 4.0), horizon + 0.2 + 0.07 * f);
-    vec2 d = p - centre - vec2(cos(turn) * (0.09 - 0.03 * f), sin(turn) * 0.022);
-    // Mostly gliding, a few beats now and then.
-    float beat = smoothstep(0.75, 1.0, sin(uTime * 0.31 + f * 2.6));
-    sum += bird(d, 0.011 - 0.002 * f, mix(0.35, sin(uTime * 9.0), beat));
-  }
-  float slot = floor(uTime / 55.0);
-  float since = uTime - slot * 55.0;
-  float way = hash(vec2(slot, 41.0)) < 0.5 ? -1.0 : 1.0;
-  float along = since * 0.055 - 0.25;
-  vec2 lead = vec2(way > 0.0 ? along : aspect - along, horizon + 0.1 + 0.2 * hash(vec2(slot, 17.0)) + 0.012 * sin(since * 0.4));
-  vec2 from = p - lead;
-  if (abs(from.x) < 0.25 && abs(from.y) < 0.1) {
-    for (int i = 0; i < 7; i++) {
-      float f = float(i);
-      vec2 place = vec2(-way * (0.022 * f + 0.012 * hash(vec2(slot, f))), (mod(f, 2.0) * 2.0 - 1.0) * 0.006 * f + 0.014 * (hash(vec2(f, slot)) - 0.5));
-      sum += bird(from - place - vec2(0.0, 0.003 * sin(uTime * 1.3 + f)), 0.0065, sin(uTime * 7.5 + f * 1.9 + hash(vec2(slot, f + 9.0)) * 6.0));
-    }
-  }
-  return min(sum, 1.0);
-}
-
 // Torn clouds that drift by: along the slopes, and in the valleys where one looks down on the land. They are sampled
 // at three distances, so that a mountain hides what is behind it and near ones pass faster than far ones.
 vec3 rags(vec3 col, vec2 t, float away, float day, float dusk) {
@@ -1240,13 +1201,6 @@ void main() {
     else col = rags(col, t, near.a < 0.5 ? 1e5 : away, day, dusk);
   }
 
-  vec2 p = gl_FragCoord.xy / uSize.y;
-  // Birds fly by day in dry weather, in front of everything but the near trees.
-  float flying = uBirds * day * (1.0 - smoothstep(0.0, 0.2, max(uRain, max(uSnow, uStorm)))) * (1.0 - 0.8 * uFog);
-  if (flying > 0.0 && uv.y > uHorizon / scale.y && (near.a < 0.5 || away > 1500.0)) {
-    vec3 dark = mix(vec3(0.035, 0.035, 0.045), col, 0.18);
-    col = mix(col, dark, birds(p, uHorizon / scale.y) * flying);
-  }
   // The air around lit buildings, and fainter in the lake before them, unless ice covers it.
   vec3 halo = LAKES ? 0.45 * (1.0 - 0.9 * smoothstep(0.3, 0.7, uFrozen)) * glows(vec2(t.x, 2.0 * uHorizon - t.y)) : glows(t);
   col += halo * (1.0 - day) * (1.0 + uFog);
@@ -1493,10 +1447,11 @@ void main() {
 export const DEER_BOX = [-1.05, -0.06, 2.95, 2.55];   // left, bottom, width, height around one, in shoulder heights
 export const deerVertex = `${common}
 uniform vec4 uBox;     // the same on the screen, 0..1; the width is negative when it looks to the left
+uniform float uTall;   // less high for one without antlers
 out vec2 at;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID / 2);
-  at = vec2(${DEER_BOX[0].toFixed(3)}, ${DEER_BOX[1].toFixed(3)}) + corner * vec2(${DEER_BOX[2].toFixed(3)}, ${DEER_BOX[3].toFixed(3)});
+  at = vec2(${DEER_BOX[0].toFixed(3)}, ${DEER_BOX[1].toFixed(3)}) + corner * vec2(${DEER_BOX[2].toFixed(3)}, uTall);
   gl_Position = vec4((uBox.xy + corner * uBox.zw) * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
@@ -1507,6 +1462,9 @@ uniform float uParts;
 uniform vec2 uMuzzle;
 uniform vec2 uEye;
 uniform vec2 uRump;
+uniform float uBelly;      // how high it is above the ground
+uniform float uSpots;      // of a calf in its first summer
+uniform float uVelvet;     // on antlers that still grow
 uniform float uPixel;      // of a screen pixel in shoulder heights
 uniform float uFacing;     // 1 to the right, -1 to the left
 in vec2 at;
@@ -1584,7 +1542,13 @@ void main() {
   float trunk = smoothstep(0.55, 0.40, p.x) * (1.0 - leg) * (1.0 - far);
   coat *= 1.0 - 0.30 * trunk * smoothstep(0.86, 0.98, p.y);
   // A pale belly and inside of the thighs, a shaggy dark neck, legs of grey brown.
-  coat = mix(coat, vec3(0.36, 0.30, 0.22) * (0.8 + 0.4 * fur), 0.55 * trunk * smoothstep(0.62, 0.52, p.y) * smoothstep(-0.35, -0.75, n.y));
+  coat = mix(coat, vec3(0.36, 0.30, 0.22) * (0.8 + 0.4 * fur), 0.55 * trunk * smoothstep(uBelly + 0.13, uBelly + 0.03, p.y) * smoothstep(-0.35, -0.75, n.y));
+  // Rows of pale spots along the back of a small calf.
+  if (uSpots > 0.0) {
+    vec2 cell = p * vec2(9.5, 11.5) + vec2(0.5 * floor(p.y * 11.5), 0.0);
+    vec2 aside_ = fract(cell) - 0.5 + 0.35 * (vec2(hash(floor(cell)), hash(floor(cell) + 57.0)) - 0.5);
+    coat = mix(coat, vec3(0.50, 0.42, 0.30), 0.8 * uSpots * trunk * smoothstep(0.30, 0.16, length(aside_)) * smoothstep(uBelly + 0.10, uBelly + 0.20, p.y));
+  }
   coat = mix(coat, vec3(0.115, 0.085, 0.062) * (0.6 + 0.8 * noise(vec2(p.x * 60.0 - p.y * 18.0, p.y * 16.0))), (0.62 + 0.18 * winter) * mane);
   coat = mix(coat, vec3(0.125, 0.092, 0.066) * (0.8 + 0.4 * fur), 0.8 * leg);
   // The cream patch on the rump has a dark border.
@@ -1599,9 +1563,9 @@ void main() {
   coat = mix(coat, vec3(0.012, 0.009, 0.008), smoothstep(0.014 + 0.6 * uPixel, 0.014 - 0.6 * uPixel, length(p - uEye)));
   coat = mix(coat, vec3(0.045, 0.036, 0.030), hoof);
   // Beams are dark and rough, the ends of the tines rubbed pale.
-  if (bone) coat = mix(vec3(0.17, 0.12, 0.080), vec3(0.50, 0.43, 0.32), smoothstep(0.010, 0.004, hornThick)) * (0.8 + 0.4 * fur) * (1.0 - 0.35 * hornFar);
+  if (bone) coat = uVelvet > 0.5 ? vec3(0.15, 0.115, 0.085) * (0.8 + 0.4 * fur) : mix(vec3(0.17, 0.12, 0.080), vec3(0.50, 0.43, 0.32), smoothstep(0.010, 0.004, hornThick)) * (0.8 + 0.4 * fur) * (1.0 - 0.35 * hornFar);
   // Little light gets in under the body and between the legs.
-  float open = bone ? 1.0 : mix(1.0, 0.45, far) * mix(1.0, 0.62, smoothstep(0.66, 0.50, p.y) * smoothstep(0.30, 0.50, p.y) * smoothstep(0.62, 0.45, abs(p.x))) * mix(0.70, 1.0, smoothstep(-0.9, 0.3, n.y));
+  float open = bone ? 1.0 : mix(1.0, 0.45, far) * mix(1.0, 0.62, smoothstep(uBelly + 0.16, uBelly + 0.02, p.y) * smoothstep(uBelly - 0.20, uBelly, p.y) * smoothstep(0.62, 0.45, abs(p.x))) * mix(0.70, 1.0, smoothstep(-0.9, 0.3, n.y));
   // The body keeps the sun off what is under it, too.
   float reached = bone ? 1.0 : open * open;
   float out_ = 1.0 - n.z;
@@ -1617,6 +1581,85 @@ void main() {
   vec3 seen = finish(precipitation(lit, 2, 4, day, vec3(0.0)), 1.0, day);
   float alpha = opaque + (1.0 - opaque) * shade;
   color = vec4(seen * opaque, alpha);
+}`;
+
+// The birds, see birds.js: one square each, in which its pieces are laid over one another, the farthest first.
+export const BIRD_REACH = 1.75;   // half the side of the square in half wingspans
+export const birdVertex = `${common}
+uniform vec2 uPlace;    // on the screen, 0..1
+uniform float uHalf;    // half the wingspan in heights of the screen
+out vec2 at;
+void main() {
+  at = (vec2(gl_VertexID & 1, gl_VertexID / 2) * 2.0 - 1.0) * ${BIRD_REACH.toFixed(2)};
+  gl_Position = vec4((uPlace + at * uHalf * vec2(uSize.y / uSize.x, 1.0)) * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const birdFragment = `${common}${lighting}${air}
+uniform vec4 uFirst[${MOST_PIECES}];     // two corners, or the ends of a capsule
+uniform vec4 uSecond[${MOST_PIECES}];    // two more, or its radii
+uniform vec4 uTints[${MOST_PIECES}];     // colour, and 1 if it is flat
+uniform vec3 uNormals[${MOST_PIECES}];   // to the right, up and towards the viewer
+uniform float uPieces;
+uniform float uHalf;
+uniform float uShown;
+uniform float uAway;       // metres
+in vec2 at;
+out vec4 color;
+
+void main() {
+  float pixel = 1.0 / (uHalf * uSize.y);
+  vec4 sum = vec4(0.0);
+  vec3 normal = vec3(0.0);
+  for (int i = 0; i < int(uPieces); i++) {
+    vec4 a = uFirst[i], b = uSecond[i];
+    vec3 n = uNormals[i];
+    float cover;
+    if (uTints[i].w > 0.5) {
+      vec2 corners[4] = vec2[4](a.xy, a.zw, b.xy, b.zw);
+      vec2 c = b.xy - a.xy, d = b.zw - a.zw;
+      float turn = c.x * d.y - c.y * d.x < 0.0 ? -1.0 : 1.0;
+      // Seen from its edge a piece is all edges, and only its box says where it ends.
+      vec2 low = min(min(a.xy, a.zw), min(b.xy, b.zw)), high = max(max(a.xy, a.zw), max(b.xy, b.zw));
+      vec2 box = min(at - low, high - at);
+      float inside = min(box.x, box.y);
+      for (int k = 0; k < 4; k++) {
+        vec2 from = corners[k], along = corners[(k + 1) % 4] - from;
+        inside = min(inside, turn * (along.x * (at.y - from.y) - along.y * (at.x - from.x)) / max(length(along), 1e-5));
+      }
+      // A little over their edges, or the seams between two of them show.
+      cover = clamp(inside / pixel + 0.75, 0.0, 1.0);
+    } else {
+      vec2 along = a.zw - a.xy;
+      float t = clamp(dot(at - a.xy, along) / max(dot(along, along), 1e-6), 0.0, 1.0);
+      vec2 off = at - a.xy - along * t;
+      float radius = mix(b.x, b.y, t), drawn = max(radius, 0.45 * pixel);
+      cover = clamp((drawn - length(off)) / pixel + 0.5, 0.0, 1.0) * min(radius / drawn + 0.35, 1.0);
+      vec2 s = off / drawn;
+      // Bones and feathers are as light as the wing they belong to.
+      n = mix(n, vec3(s, sqrt(max(1.0 - dot(s, s), 0.0))), smoothstep(0.028, 0.034, max(b.x, b.y)));
+    }
+    sum = mix(sum, vec4(uTints[i].rgb, 1.0), cover);
+    normal = mix(normal, n, cover);
+  }
+  if (sum.a < 0.01) discard;
+  // Behind the land that is nearer than the bird; water and sky never are.
+  vec2 scale = pictureScale();
+  vec2 t = vec2(0.5 + (gl_FragCoord.x / uSize.x - 0.5) * scale.x, gl_FragCoord.y / uSize.y * scale.y);
+  vec3 data = textureLod(uData, t, 0.0).rgb;
+  float seen = data.b < 0.5 || metres(data.r / max(data.b, 0.004)) > uAway ? 1.0 : 0.0;
+  if (seen == 0.0) discard;
+
+  vec3 ahead = direction(0.0, uHeading), aside = vec3(ahead.y, -ahead.x, 0.0);
+  normal = normalize(normal + vec3(0.0, 0.0, 1e-3));
+  vec3 turned = aside * normal.x - ahead * normal.z + vec3(0.0, 0.0, normal.y);
+  float day = smoothstep(-8.0, 8.0, uSunAlt), dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
+  vec3 albedo = sum.rgb / sum.a;
+  // Light comes through the feathers, and up from the bright land and water.
+  float sunny = max(sunFacing(turned, 0.0), 0.45 * sunFacing(-turned, 0.0));
+  vec3 lit = albedo * (illumination(turned, sunny, 1.0, 0.0, day, dusk) + 0.30 * horizonColor(day, dusk));
+  lit = mix(lit, horizonColor(day, dusk), 0.06 + 0.5 * uFog);
+  float alpha = sum.a * uShown;
+  color = vec4(finish(precipitation(lit, 2, 4, day, vec3(0.0)), 1.0, day) * alpha, alpha);
 }`;
 
 // The sails of windmills, turning before the baked towers: a flat square around each hub, and once more in the water.

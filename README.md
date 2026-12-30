@@ -44,8 +44,9 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 - **Live weather:** clouds, fog, rain, snow, thunderstorms and wind, torn clouds drifting through the valleys,
   lakes that freeze when it is cold enough.
 - **Seasons** follow the date, and snow lying at your location covers the landscape.
-- **Movement:** birds, trees swaying in the wind, windmills turning with it, a sea that rises with
-  it, the beam of a lighthouse at night, and now and then grazing red deer.
+- **Movement:** the birds of the place, from gulls and storks to alpine choughs, trees swaying in the wind,
+  windmills turning with it, a sea that rises with it, the beam of a lighthouse at night, and now and then a herd of
+  red deer, with calves.
 - **Forecast card** (optional) with the next hours or days and your own [TMEP](https://tmep.cz) sensors.
 - **Light on the PC:** it stops while windows cover the desktop.
 - **English, Czech, German, French, Polish and Spanish**, following the language of Windows.
@@ -117,8 +118,9 @@ For those who edit the settings file or the code.
   background's place instead of yours.
 - **Seasons** follow the date (reversed south of the equator): snow line, meadows, larches. Snow lying at your
   location covers the landscape.
-- **Movement:** birds on dry days, trees swaying with the wind, and now and then red deer grazing in front of the
-  Eibsee, Watzmann, Hallstatt and Oeschinensee views, mostly around sunrise and sunset.
+- **Movement:** birds typical of each view, by season, light and weather, owls at night, trees swaying with
+  the wind, and now and then red deer, alone or in a herd with calves, grazing in front of the Eibsee, Watzmann,
+  Hallstatt and Oeschinensee views, mostly around sunrise and sunset.
 - **Light on the PC:** quality levels, switches for single effects, lower quality on battery, and no rendering
   while windows cover the desktop, the session is locked or the display is off.
 - **A view of its own for each monitor.**

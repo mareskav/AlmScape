@@ -1,11 +1,12 @@
 import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition } from './astro.js';
+import { birdsAt, packBird, SPECIES } from './birds.js';
 import { showCard } from './card.js';
 import { arcAt, momentAt } from './daytime.js';
 import { deerAt, packDeer } from './deer.js';
 import { due } from './pace.js';
 import { EVERGREEN, seasonAt } from './seasons.js';
 import {
-  ACROSS, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, sailFragment, sailVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
+  ACROSS, birdFragment, birdVertex, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, sailFragment, sailVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
@@ -36,8 +37,12 @@ setOptions({
 });
 // For trying out other moments in a browser: ?time=2026-06-21T20:00:00Z
 const fixedTime = query.has('time') ? new Date(query.get('time')) : null;
-// ?deer=20 shows the deer that many seconds into a visit.
+// ?deer=20 shows the deer that many seconds into a visit, &herd=3 always the same ones.
 const visit = number('deer', null);
+const herdSeen = number('herd', null);
+// ?birds=stork,60 shows one species that many seconds into a visit, stork,60,3 another such visit.
+const [flockName, flockAt, flockSlot] = (query.get('birds') ?? '').split(',');
+const flock = Object.hasOwn(SPECIES, flockName) ? { name: flockName, t: Number(flockAt) || 0, slot: Number(flockSlot) || 0 } : null;
 // Which view, place, season and time of day: {view, latitude, longitude, season, daytime}. Sent by the host.
 // The pictures and camera data of the views are made by scene/build.py, the season is "auto" or a name from
 // seasons.js, the time "auto", a name from daytime.js or HH:MM.
@@ -67,6 +72,7 @@ let pictures;
 let textures = [];
 let woods;                // the program that draws the trees
 let herd;                 // and the deer
+let flight;               // and the birds
 let wheels;               // and the sails of windmills
 let beacon;               // and the lamp of a lighthouse
 let swelling = null;      // the swell of the sea, see swell
@@ -124,7 +130,7 @@ function use({ program, uniforms }, values) {
 function setUp() {
   scenery = build(vertex, fragment);
   lakes = build(lakeVertex, lakeFragment);
-  starlight = woods = herd = wheels = beacon = null;
+  starlight = woods = herd = flight = wheels = beacon = null;
   textures = [];
   sheets.clear();
   standing = leaving = null;
@@ -406,7 +412,6 @@ function draw(now) {
     uMist: effects.mist,
     uRags: effects.mist ? rags(above, sky.sun) : 0,
     uLightning: effects.lightning,
-    uBirds: effects.birds,
     uSway: effects.sway,
   };
   const glowAt = new Float32Array(16), glowColours = new Float32Array(12);
@@ -431,6 +436,7 @@ function draw(now) {
   }
   drawLamp(values);
   drawSails(values);
+  drawBirds(values, now);
   drawTrees(values, now);
   drawDeer(values, now);
   gl.disable(gl.BLEND);
@@ -459,6 +465,29 @@ function drawSails(values) {
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, camera.water && effects.reflections ? 2 * mills : mills);
 }
 
+/** The birds of the view, behind the near trees. */
+function drawBirds(values, now) {
+  if (!effects.birds) return;
+  const [width, height] = values.uSize;
+  const ratio = width / height;
+  const horizon = camera.horizon * Math.max(ratio / 1.6, 1);
+  const found = birdsAt((performance.timeOrigin + now) / 1000, scene.view, {
+    ...sky.season, sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm, wind: weather.wind, fog: values.uFog,
+  }, ratio, horizon, flock);
+  if (!found.length) return;
+  flight ??= build(birdVertex, birdFragment);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  for (const bird of found) {
+    const { first, second, colours, normals, count } = packBird(bird);
+    use(flight, { ...values, uPlace: [bird.x / ratio, bird.y], uHalf: bird.size, uShown: bird.shown, uAway: bird.metres / values.uTanHalf, uPieces: count });
+    gl.uniform4fv(flight.uniforms['uFirst[0]'], first);
+    gl.uniform4fv(flight.uniforms['uSecond[0]'], second);
+    gl.uniform4fv(flight.uniforms['uTints[0]'], colours);
+    gl.uniform3fv(flight.uniforms['uNormals[0]'], normals);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+}
+
 /** The trees stand in front of everything but the nearest snowflakes, which their shader draws itself. */
 function drawTrees(values, now) {
   const next = treesOf(scene.view, sky.season);
@@ -482,8 +511,8 @@ function drawTrees(values, now) {
 function drawDeer(values, now) {
   if (!effects.deer) return;
   const [width, height] = values.uSize;
-  const animals = deerAt((performance.timeOrigin + now) / 1000, scene.view, {
-    sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm, spring: sky.season.spring,
+  const animals = deerAt(herdSeen === null ? (performance.timeOrigin + now) / 1000 : herdSeen * 240, scene.view, {
+    ...sky.season, sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm,
   }, width / height, visit);
   if (!animals.length) return;
   herd ??= build(deerVertex, deerFragment);
@@ -491,7 +520,8 @@ function drawDeer(values, now) {
   for (const animal of animals) {
     const { left, foot, size, facing } = animal;
     const { ends, looks, count } = packDeer(animal);
-    const [from, below, wide, tall] = DEER_BOX;
+    const [from, below, wide, high] = DEER_BOX;
+    const tall = high * (animal.antlers ? 1 : 0.68);
     use(herd, {
       ...values,
       uBox: [(left + facing * from * size) * height / width, foot + below * size, facing * wide * size * height / width, tall * size],
@@ -499,6 +529,10 @@ function drawDeer(values, now) {
       uMuzzle: animal.muzzle,
       uEye: animal.eye,
       uRump: animal.rump,
+      uBelly: animal.belly,
+      uTall: tall,
+      uSpots: animal.spots,
+      uVelvet: animal.velvet,
       uPixel: 1 / (size * height),
       uFacing: facing,
     });
