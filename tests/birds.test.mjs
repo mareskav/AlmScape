@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { birdsAt, birdsOf, flying, HOMES, MOST_PIECES, packBird, poseBird, SPECIES } from '../src/AlmScape/web/birds.js';
+
+const web = new URL('../src/AlmScape/web/', import.meta.url);
+const views = readdirSync(web).filter(file => file.endsWith('.json') && !file.startsWith('trees-'))
+  .map(file => file.slice(0, -5)).filter(name => JSON.parse(readFileSync(new URL(`${name}.json`, web))).horizon);
+const seasons = { spring: { spring: 1 }, summer: {}, autumn: { autumn: 1 }, winter: { winter: 1 } };
+const fair = { sunAltitude: 30 };
+
+test('every view has birds by day in every season, all of them known', () => {
+  assert.ok(views.length >= 21);
+  assert.deepEqual(Object.keys(HOMES).sort(), views.sort());
+  for (const view of views) {
+    for (const [name, season] of Object.entries(seasons)) assert.ok(birdsOf(view, season).length, `${view} in ${name}`);
+    for (const name of Object.keys(HOMES[view])) assert.ok(SPECIES[name], name);
+  }
+  for (const name of Object.keys(SPECIES)) assert.ok(views.some(view => HOMES[view][name]), `${name} lives nowhere`);
+});
+
+test('migrants are gone in winter, and geese come then', () => {
+  assert.ok(birdsOf('spis', seasons.summer).includes('stork'));
+  assert.ok(birdsOf('spis', { spring: 0.6, winter: 0.4 }).includes('stork'));
+  for (const view of views) {
+    for (const name of ['swallow', 'swift', 'arcticTern', 'osprey', 'harrier']) assert.ok(!birdsOf(view, seasons.winter).includes(name), `${name} at ${view}`);
+  }
+  assert.ok(!birdsOf('spis', seasons.winter).includes('stork'));
+  assert.ok(birdsOf('kinderdijk', seasons.winter).includes('goose') && !birdsOf('kinderdijk', seasons.summer).includes('goose'));
+});
+
+test('only owls fly at night, and not by day', () => {
+  for (let t = 0; t < 3600 * 3; t += 17) {
+    for (const { name } of birdsAt(t, 'bled', { sunAltitude: -20 })) assert.equal(name, 'tawnyOwl');
+    for (const { name } of birdsAt(t, 'bled', fair)) assert.notEqual(name, 'tawnyOwl');
+    assert.equal(birdsAt(t, 'jungfrau', { sunAltitude: -20 }).length, 0);
+  }
+});
+
+test('rain grounds most birds, a storm all of them', () => {
+  const { gull, stork } = SPECIES;
+  assert.equal(flying(stork, fair), 1);
+  assert.equal(flying(stork, { ...fair, rain: 0.3 }), 0);
+  assert.equal(flying(gull, { ...fair, rain: 0.3 }), 1);
+  assert.equal(flying(gull, { ...fair, rain: 0.9 }), 0);
+  for (const bird of Object.values(SPECIES)) assert.equal(flying(bird, { ...fair, storm: 1 }), 0);
+});
+
+test('birds are about most of the time, a few at once, and none pops up inside the picture', () => {
+  for (const view of views) {
+    let seen = 0, count = 0;
+    let before = null;
+    for (let t = 0; t < 3600; t += 0.5) {
+      const birds = birdsAt(t, view, fair, 1.6, 0.5);
+      count++;
+      seen += birds.length ? 1 : 0;
+      assert.ok(birds.length <= 22, `${birds.length} at ${view}`);
+      // Whoever was not there half a second ago is still at the edge.
+      if (before) for (const { name, x } of birds) assert.ok(x < 0.12 || x > 1.48 || before.some(other => other.name === name && Math.abs(other.x - x) < 0.25), `${name} at ${view}, ${t} s, ${x}`);
+      before = birds;
+    }
+    assert.ok(seen / count > 0.25, `${view}: ${seen / count}`);
+  }
+});
+
+test('every bird holds together in any pose and fits into the shader', () => {
+  for (const [name, bird] of Object.entries(SPECIES)) {
+    for (let k = 0; k < 40; k++) {
+      const pieces = poseBird(bird, { heading: k, bank: 0.9 * Math.sin(k), climb: 0.4 * Math.cos(k), lift: 0.4 * Math.sin(3 * k), stroke: k / 7, effort: k % 3 / 2 });
+      const { count, first, second, colours, normals } = packBird({ pieces });
+      assert.ok(count <= MOST_PIECES, `${name}: ${count}`);
+      assert.ok([first, second, colours, normals].every(numbers => numbers.every(Number.isFinite)), name);
+      assert.ok(pieces.every(({ points }) => points.every(([x, y]) => Math.hypot(x, y) < 1.7)), name);
+    }
+  }
+});

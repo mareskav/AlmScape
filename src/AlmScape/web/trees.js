@@ -304,6 +304,15 @@ export function treesOf(view, season) {
   return { sheet, stand, green: sheet.endsWith('green') };
 }
 
+/**
+ * How high the grass in the foreground of a view reaches at x, 0..1 across the screen, in screen heights of a picture
+ * that is not cut off: low a little to the right of the middle and rising to both sides, as scene/trees.py draws it.
+ */
+export function crestAt(view, x) {
+  const height = STANDS[view]?.stand.find(({ sprite }) => sprite === 'ground')?.height ?? 0;
+  return height * (0.17 + 1.5 * (Math.min(Math.max(x, 0), 1) - 0.54) ** 2);
+}
+
 /** Per tree how much the wind moves it, and its three colours as nine numbers, mixed as the seasons are. */
 export function dressTrees({ sheet, stand }, season) {
   const { winter, ...others } = sharesOf(season);
