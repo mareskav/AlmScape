@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { crosswind, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed, swell } from '../src/AlmScape/web/weather.js';
+import { crosswind, deck, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed, swell } from '../src/AlmScape/web/weather.js';
 
 test('a thunderstorm brings rain, lightning and a closed sky', () => {
   const storm = fromOpenMeteo({ weather_code: 95, cloud_cover: 40, wind_speed_10m: 30, wind_direction_10m: 180 });
@@ -82,4 +82,21 @@ test('the sea rises with the wind and is never quite still', () => {
   assert.ok(swell({ wind: 0, gust: 0 }) > 0 && swell({ wind: 0, gust: 0 }) < 0.1);
   assert.ok(swell({ wind: 30, gust: 45 }) > 3 * swell({ wind: 5, gust: 5 }));
   assert.equal(swell({ wind: 120, gust: 160 }), 1);
+});
+
+test('high cloud only veils the sky, low cloud closes it', () => {
+  const layers = (low, mid, high) => fromOpenMeteo({ weather_code: 0, cloud_cover: 100,
+    cloud_cover_low: low, cloud_cover_mid: mid, cloud_cover_high: high });
+  assert.equal(layers(0, 0, 100).cloud, 0.35);
+  assert.equal(layers(0, 0, 100).high, 1);
+  assert.equal(layers(100, 0, 0).cloud, 1);
+  assert.equal(layers(50, 50, 0).cloud, 0.75);
+});
+
+test('the base of the low cloud comes from how far the air is from its dew point', () => {
+  const report = fromOpenMeteo({ weather_code: 3, temperature_2m: 10, dew_point_2m: 4,
+    cloud_cover_low: 100, cloud_cover_mid: 0, cloud_cover_high: 0 });
+  assert.deepEqual(deck(report, 1000), [1750, 1]);
+  assert.deepEqual(deck(fromOpenMeteo({ weather_code: 3, cloud_cover: 100 }), 1000), [0, 0]);
+  assert.equal(deck({ ...report, low: 0.1 }, 1000)[1], 0);
 });

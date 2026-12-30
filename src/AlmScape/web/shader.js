@@ -31,6 +31,8 @@ uniform mat3 uGalactic;   // east, north, up to galactic
 
 // Weather, see weather.js. Amounts are 0..1.
 uniform float uCloud;
+uniform float uHigh;      // how much of the sky the high, thin cloud covers, 0..1
+uniform vec2 uDeck;       // the base of the low cloud in metres above sea level, and how much it hides above it
 uniform float uFog;
 uniform float uRain;
 uniform float uSnow;
@@ -378,6 +380,15 @@ float sunlight(vec3 shadows) {
 
 // Air, mist and fog in front of something.
 vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
+  // Low cloud on the land: what stands above its base is lost in it. Seen from above the base it is a belt, with
+  // the summits clear over it.
+  if (uDeck.y > 0.0) {
+    float torn = 320.0 * (fbm(vec2(t.x * 6.0 - uDrift * 2.0, t.y * 11.0), 4) - 0.5);
+    float within = smoothstep(-60.0, 220.0, height - uDeck.x + torn)
+      * (uCameraZ > uDeck.x ? 1.0 - smoothstep(500.0, 900.0, height - uDeck.x - torn) : 1.0);
+    vec3 inside = mix(horizonColor(day, dusk), greyColor(day) * 1.15, 0.7);
+    lit = mix(lit, inside, uDeck.y * within * smoothstep(300.0, 1400.0, away));
+  }
   // The air scatters blue light the most: distant shadows turn blue before the sunlit parts fade.
   float off = abs(mod(uHeading + (t.x - 0.5) * 62.0 - uSunAz + 540.0, 360.0) - 180.0);
   float toward = exp(-off * off / 1800.0);
@@ -538,6 +549,15 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
     sky = mix(sky, mix(sky + face * 0.04 * (1.0 - day), face, lit), alpha * mix(1.0, 0.75, day));
   }
   sky += vec3(0.35, 0.42, 0.55) * moonUp * uMoonLit * (1.0 - day) * 0.18 * exp(-distance(p, moon) * 9.0);
+
+  // High thin cloud in long streaks, behind the lower ones and slower.
+  if (uHigh > 0.0) {
+    float lift = 0.55 / (0.22 + max(uv.y - uCloudBase, 0.0));
+    vec2 h = vec2((uv.x - 0.5) * uSize.x / uSize.y * (0.5 + 1.5 * lift) - 0.35 * uDrift, lift * 2.6);
+    float streaks = smoothstep(mix(0.66, 0.34, uHigh), 0.9, fbm(vec2(h.x * 0.7 + 0.7 * fbm(h * 1.3 + 3.0, 3), h.y * 4.0), 5));
+    vec3 thin = mix(mix(vec3(0.07, 0.085, 0.13), vec3(0.95, 0.96, 0.98), day), vec3(1.0, 0.62, 0.45), dusk * 0.7);
+    sky = mix(sky, thin, (0.6 * streaks + 0.18 * uHigh) * smoothstep(0.0, 0.3, uHigh));
+  }
 
   // Clouds, then a closed grey layer.
   vec2 q;
