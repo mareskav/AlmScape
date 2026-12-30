@@ -1185,9 +1185,10 @@ PAINTS = {
     "pool": ((0.012, 0.125, 0.128), (0.150, 0.400, 0.330), None, 0.0),      # deep and shallow
     "moss": ((0.040, 0.070, 0.018), (0.150, 0.158, 0.048), None, 0.9),
     "wet": ((0.070, 0.072, 0.070), (0.125, 0.120, 0.110), None, 0.8),
-    "tufa": ((0.130, 0.112, 0.080), (0.390, 0.350, 0.255), None, 0.9),      # wet and dry
+    "tufa": ((0.200, 0.166, 0.112), (0.460, 0.405, 0.290), None, 0.9),      # wet and dry
     "bark": ((0.062, 0.055, 0.045), (0.185, 0.168, 0.140), None, 0.8),
-    "stream": ((0.030, 0.050, 0.034), (0.030, 0.050, 0.034), None, 0.0),    # the shader lets foam drift on it
+    "stream": ((0.018, 0.036, 0.022), (0.018, 0.036, 0.022), None, 0.0),    # where it is deep; the shader lets foam drift on it
+    "bed": ((0.050, 0.046, 0.030), (0.300, 0.255, 0.165), None, 0.0),       # its stones
     "fall": ((0.360, 0.440, 0.420), (0.860, 0.890, 0.890), None, 0.0),      # a thin veil and foam, see strands()
     "foam": ((0.360, 0.560, 0.520), (0.860, 0.890, 0.890), None, 0.0),      # what of it floats on the pool
     "spray": ((0.600, 0.640, 0.640), (0.600, 0.640, 0.640), None, 0.0),
@@ -1195,7 +1196,7 @@ PAINTS = {
 }
 
 
-ROUND = ("stream", "moss", "wet", "tufa", "bark", "fall")     # what has no flat faces
+ROUND = ("stream", "bed", "moss", "wet", "tufa", "bark", "fall")     # what has no flat faces
 SHAPED = ROUND + ("spray", "pool", "foam")      # and what brings its own shape
 STONY = ("moss", "wet", "tufa")
 SHEER = ("fall", "foam", "spray")        # what lets through what is behind it
@@ -1394,6 +1395,7 @@ def paint(m, role):
         spread = blend(m, spread, (0.150, 0.145, 0.090), m.math("MULTIPLY", foot, min(0.55 * dirt, 0.7)))
     near = m.node("ShaderNodeAmbientOcclusion", samples=4)
     near.inputs["Distance"].default_value = 0.8
+    near.only_local = role == "tufa"
     shade = m.math("MULTIPLY", shade, m.math("ADD", 0.45, m.math("MULTIPLY", near.outputs["AO"], 0.55)))
     if role in SHEER:
         spread, shade = blend(m, one, two, strands(m, role)), 1.0
@@ -1407,7 +1409,7 @@ def paint(m, role):
         veins, fine = m.noise(long, 1.1, 6, 0.65), m.noise(here, 6.0, 4, 0.7)
         upright = m.node("ShaderNodeSeparateXYZ")
         m.feed(upright.inputs[0], m.geometry.outputs["Normal"])
-        green = ramp(m, m.math("ADD", m.math("MULTIPLY", upright.outputs["Z"], 0.55), m.noise(m.vector("ADD", long, (9, 4, 1)), 0.55, 6, 0.62)), 0.44, 0.62)
+        green = ramp(m, m.math("ADD", m.math("MULTIPLY", upright.outputs["Z"], 0.55), m.noise(m.vector("ADD", long, (9, 4, 1)), 0.55, 6, 0.62)), 0.38, 0.60)
         spread = blend(m, one, two, ramp(m, veins, 0.42, 0.68))
         spread = blend(m, spread, blend(m, (0.060, 0.098, 0.022), (0.185, 0.215, 0.060), ramp(m, m.noise(here, 1.6, 4, 0.6), 0.3, 0.7)), m.math("MULTIPLY", green, 0.9))
         shade = m.math("MULTIPLY", m.math("ADD", 0.35, m.math("MULTIPLY", near.outputs["AO"], 0.65)), m.math("ADD", 0.45, m.math("MULTIPLY", fine, 1.1)))
@@ -1435,6 +1437,24 @@ def paint(m, role):
         # The stream keeps the foot of a rock wet, dark and bare.
         wet = m.math("MULTIPLY", ramp(m, m.math("ADD", high, m.math("MULTIPLY", m.noise(here, 2.2, 4, 0.6), 0.25)), 0.36, 0.20), 0.85)
         spread = blend(m, spread, (0.030, 0.028, 0.022), wet)
+    if role == "bed":
+        # Cobbles with pebbles between them, brown and grey, some with a coat of algae, each dark at its edge.
+        spread, shade = m.vector("MULTIPLY", one, (0.7, 0.7, 0.7)), 1.0
+        flat = m.vector("ADD", m.vector("MULTIPLY", here, (1.0, 0.8, 0.0)), m.vector("MULTIPLY", m.grey(m.noise(here, 2.0, 2, 0.5)), (0.25, 0.25, 0.0)))
+        for scale, least in ((13.0, 0.0), (6.0, 0.25), (2.9, 0.40), (1.5, 0.72)):
+            stone = m.node("ShaderNodeTexVoronoi")
+            m.feed(stone.inputs["Vector"], flat)
+            stone.inputs["Scale"].default_value, stone.inputs["Randomness"].default_value = scale, 0.75
+            out = stone.outputs["Distance"]
+            split = m.node("ShaderNodeSeparateColor")
+            m.feed(split.inputs[0], stone.outputs["Color"])
+            pale, green, there = split.outputs
+            round_ = ramp(m, out, 0.56, 0.20)
+            colour = blend(m, blend(m, one, two, m.math("MULTIPLY", pale, pale)), (0.085, 0.105, 0.035), m.math("MULTIPLY", ramp(m, green, 0.6, 0.9), 0.7))
+            colour = m.vector("MULTIPLY", colour, m.grey(m.math("MULTIPLY", m.math("ADD", 0.35, m.math("MULTIPLY", round_, 0.75)), m.math("ADD", 0.7, m.math("MULTIPLY", m.noise(here, 14.0, 4, 0.7), 0.6)))))
+            spread = blend(m, spread, colour, m.math("MULTIPLY", ramp(m, out, 0.60, 0.50), ramp(m, there, least, least + 0.02)))
+        # The deeper it lies, the less of its light comes back.
+        spread = blend(m, spread, PAINTS["stream"][0], ramp(m, high, 0.15, 1.15))
     root = m.node("ShaderNodeGamma")
     m.feed(root.inputs["Color"], m.vector("MULTIPLY", spread, m.grey(shade)))
     root.inputs["Gamma"].default_value = 0.5
@@ -1474,7 +1494,9 @@ def built_material(kind, role):
         m.emit(depth, 1.0, 1.0)
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
-        near.inputs["Distance"].default_value = 8
+        # Knob upon knob of tufa would shade each other black, though the bright pool below lights them up.
+        near.inputs["Distance"].default_value = 4 if role == "tufa" else 8
+        near.only_local = role == "tufa"        # the thinnest veil of water before it would count as a wall
         # The foam that floats on a lake hardly shades it, thin as it is.
         open_ = 1.0 if role == "pool" else near.outputs["AO"]
         tone = m.math("MULTIPLY", facade(m)[3], 0.5) if role == "stream" else 1.0 if role == "window" else 0.3
@@ -1483,6 +1505,14 @@ def built_material(kind, role):
         m.emit(open_, tone, {"pool": 1.0, "foam": 1.0, "stream": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
     elif kind == "paint":
         m.emit(paint(m, role))
+        if role == "stream":
+            # Clear: its bed and the feet of the rocks show through, bent by every wave.
+            clear, mixed = m.node("ShaderNodeBsdfRefraction"), m.node("ShaderNodeMixShader")
+            clear.inputs["Roughness"].default_value, clear.inputs["IOR"].default_value = 0.0, 1.33
+            mixed.inputs[0].default_value = 0.85
+            m.tree.links.new(m.emission.outputs[0], mixed.inputs[1])
+            m.tree.links.new(clear.outputs[0], mixed.inputs[2])
+            m.tree.links.new(mixed.outputs[0], m.output.inputs["Surface"])
     else:
         surface = None
         for channel, sun in enumerate(SUNS):
@@ -1508,7 +1538,8 @@ def built_material(kind, role):
 def plain_material():
     """What the paint of the buildings has around them: grey as ground, so that their edges take on no odd colour."""
     m = Material("no-paint")
-    m.emit((*AROUND, 1))
+    # The banks of a stream show through its water.
+    m.emit((0.26, 0.25, 0.19, 1) if RAVINE else (*AROUND, 1))
     return m.material
 
 
@@ -1850,6 +1881,8 @@ def build(name):
         bpy.context.scene.render.image_settings.quality = {"data": 100, "normal": 80, "paint": 85}.get(kind, 72)
         # Every sample tries only one of the three Suns.
         # Fewer different values along the edges make the lossless picture much smaller.
+        # Only through the clear water of a stream does light go on.
+        bpy.context.scene.cycles.max_bounces = 3 if RAVINE and kind == "paint" else 0
         bpy.context.scene.cycles.samples = 8 if PREVIEW else {"shadow": 72, "data": 12}.get(kind, 32)
         bpy.ops.render.render(write_still=True)
     if PREVIEW:

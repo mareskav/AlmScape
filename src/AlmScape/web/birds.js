@@ -96,6 +96,9 @@ const BANDS = { oirase: [0.27, 0.45, 6, 1.6], plitvice: [0.30, 0.66, 30, 1.4] };
 const clamp = (value, from = 0, to = 1) => Math.min(Math.max(value, from), to);
 const smooth = (from, to, value) => { const t = clamp((value - from) / (to - from)); return t * t * (3 - 2 * t); };
 
+// Strokes a second as drawn: at 24 frames a second a small bird's real five to seven would jerk, not flap.
+const seenBeat = beat => Math.min(beat, 3 + 0.3 * (beat - 3));
+
 /** 0..1, always the same for the same numbers. */
 function chance(slot, salt) {
   let n = Math.imul((slot ^ Math.imul(salt + 1, 0x9e3779b1)) | 0, 0x85ebca6b);
@@ -125,7 +128,7 @@ export function flying({ night, hardy }, { sunAltitude, rain = 0, snow = 0, stor
 function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
   const pick = salt => chance(slot, salt);
   const own = salt => chance(slot * 31 + i, salt);
-  const base = bottom + (top - bottom) * (bird.style === 'cross' ? pick(1) : 0.2 + 0.6 * pick(1));
+  const base = bottom + (top - bottom) * (0.2 + 0.6 * pick(1));
   if (bird.style === 'cross') {
     // To and fro, a while apart.
     const every = bird.every ?? 60, pass = Math.floor(t / every);
@@ -135,11 +138,14 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
     const wing = i % 2 ? 1 : -1, row = Math.ceil(i / 2);
     const [back, up] = bird.vee_ ? [row * gap * 0.85, row * wing * gap * 0.38]
       : bird.line ? [i * gap * 1.25, 0.12 * gap * Math.sin(i * 2.1 + 0.6 * t)]
-        : [gap * (i * 0.9 + 0.5 * own(3)), gap * (1.1 * own(4) - 0.55) * (i ? 1 : 0)];
+        // Loose company: each above or below the first, and rising and sinking in its own time.
+        : [gap * (i * 0.9 + 0.5 * own(3)), i ? gap * (wing * row * (0.6 + 0.9 * own(4)) + 0.4 * Math.sin((0.4 + 0.3 * own(5)) * t + 6 * own(21))) : 0];
     const along = bird.speed * (t - pass * every) - back - 1.2 * bird.size;
     if (along > aspect + 1.2 * bird.size) return null;
     const rise = 0.05 * (top - bottom) * Math.sin(0.35 * t + 5 * pick(5));
-    return [way > 0 ? along : aspect - along, base + up + rise + (bird.bounds ?? 0) * Math.sin(3.2 * t), 0.25 * (pick(6) - 0.5) + 0.02 * way * Math.sin(0.2 * t)];
+    // No two passes at one height, and most of them climbing or sinking a little.
+    const level = bottom + (top - bottom) * (chance(slot, 100 + pass) + 0.4 * (chance(slot, 140 + pass) - 0.5) * (along / aspect - 0.5));
+    return [way > 0 ? along : aspect - along, level + up + rise + (bird.bounds ?? 0) * Math.sin(3.2 * t), 0.25 * (pick(6) - 0.5) + 0.02 * way * Math.sin(0.2 * t)];
   }
   const p = t / SLOT, way = pick(2) < 0.5 ? 1 : -1;
   const edge = 0.40;
@@ -154,12 +160,14 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
   }
   // They wheel about a place that moves on, swiftly or lazily.
   const fast = bird.fast ?? 1, late = i ? 1.1 * i + 2 * own(13) : 0, at = (t - 0.6 * late) * fast;
-  const reach = Math.sin(Math.PI * clamp(p));
-  const x = drift + reach * (0.26 * Math.sin(0.31 * at + 6 * pick(14)) + 0.09 * Math.sin(0.73 * at + late)) + 0.18 * (own(15) - 0.5);
+  // The loop stays wider than the drift and its second wave small: a bird that all but stands still in the air
+  // would face the other way from one frame to the next.
+  const reach = 0.55 + 0.45 * Math.sin(Math.PI * clamp(p));
+  const x = drift + reach * (0.26 * Math.sin(0.31 * at + 6 * pick(14)) + 0.035 * Math.sin(0.73 * at + late)) + 0.18 * (own(15) - 0.5);
   return [
     way > 0 ? x : aspect - x,
     base + tall * (0.16 * Math.sin(0.37 * at + 6 * pick(16)) + 0.07 * Math.sin(0.83 * at + late) + 0.32 * (own(17) - 0.5)),
-    0.10 + 0.30 * Math.cos(0.31 * at + 6 * pick(14)) + 0.10 * Math.cos(0.73 * at + late),
+    0.10 + 0.30 * Math.cos(0.31 * at + 6 * pick(14)) + 0.04 * Math.cos(0.73 * at + late),
   ];
 }
 
@@ -307,7 +315,7 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
             bank: clamp(-veer * 2, -0.75, 0.75),
             climb: clamp(Math.atan((after[1] - before[1]) / flat), -0.5, 0.5) * 0.7,
             lift: 0.42 * smooth(-0.10, 0.12, y - horizon) - 0.22 * (1 - smooth(-0.10, 0.12, y - horizon)),
-            stroke: bird.beat * t * (1 + 0.06 * (chance(slot * 31 + i, 20) - 0.5)) + phase,
+            stroke: seenBeat(bird.beat) * t * (1 + 0.06 * (chance(slot * 31 + i, 20) - 0.5)) + phase,
             effort,
           }),
         });

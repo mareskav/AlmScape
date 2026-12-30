@@ -57,7 +57,8 @@ def terrain(x, y, fractal):
     out = np.abs(x - middle(y)) - half_width(y) + 2.6 * rough      # beyond the water's edge
     water = level(y, x - middle(y))
     bank = 0.2 + 0.9 * np.clip(out / 2.5, 0, 1) + 0.28 * np.maximum(out - 3, 0) + 0.45 * np.maximum(out - 17, 0)
-    z = np.where(out > 0, water + np.minimum(bank, 34) + 1.6 * rough * np.clip(out / 4, 0, 1) + 0.5 * fine, water - 0.6)
+    z = np.where(out > 0, water + np.minimum(bank, 34) + 1.6 * rough * np.clip(out / 4, 0, 1) + 0.5 * fine,
+                 water - 0.6 - 0.8 * np.clip(y / 3, 0, 1))       # under the bed; the eye stands on it, and stays where it is
     z = np.maximum(z, water + np.minimum(0.55 * (y - 118 - 30 * rough), 60))     # the ravine turns away behind
     bare = np.where(out > 0, np.clip(0.75 - out / 4 + 1.5 * fine, 0, 1), 0.7)
     bare = bare * np.clip((85 - y) / 15, 0, 1)
@@ -109,23 +110,24 @@ def currents(rocks):
     height, step = level(y, u), ALONG[1] - ALONG[0]
     line, white, pace = u.copy(), np.zeros_like(u), np.empty_like(u)
     energy, foam = np.full(len(ACROSS), CALM ** 2), np.zeros(len(ACROSS))
-    tail = 2.6 + 1.5 * waves(ACROSS * 1.7, 0.0, 9)
+    tail = 1.5 + 0.9 * waves(ACROSS * 1.7, 0.0, 9)
     for row in range(len(ALONG) - 1, -1, -1):
         # What falls gains speed and takes in air, and loses both again on the way to the next step.
         fallen = height[min(row + 1, len(ALONG) - 1)] - height[row]
         energy = energy + 11 * fallen - (energy - CALM ** 2) * step / 1.6
-        foam = foam + 4.2 * fallen * (1 - foam) - foam * step / tail
+        foam = foam + 4.8 * fallen * (1 - foam) - foam * step / tail
         # Neighbours drag each other along.
         energy, foam = (0.8 * now + 0.1 * (np.roll(now, 1) + np.roll(now, -1)) for now in (energy, foam))
         pace[row], white[row] = np.sqrt(energy), foam
     for aside, away, half in rocks:
         du, dy = u - aside, y - away
-        line -= half * half * du / np.maximum(du * du + dy * dy, half * half)      # the water parts around it
+        # The water parts around it, and runs straight again soon: bent far out, its foam would look like combed hair.
+        far = np.maximum(np.hypot(du, dy) / half, 1)
+        line -= du / far ** 2 * np.exp(1.1 * (1 - far))
         behind = -dy - 0.6 * half
         wide = half * 0.95 + 0.12 * np.maximum(behind, 0)
-        wake = np.where(behind > 0, 0.55 * np.exp(-(du / wide) ** 2 - behind / (2.6 * half)), 0)
-        brow = 0.4 * np.exp(-((np.hypot(du, dy) - 1.05 * half) / 0.22) ** 2) * (dy > -0.4 * half)
-        white = np.maximum(white, np.maximum(wake, brow))
+        wake = np.where(behind > 0, 0.38 * np.exp(-(du / wide) ** 2 - behind / (2.2 * half)), 0)
+        white = np.maximum(white, wake)
     seconds = np.cumsum(step / pace, axis=0)
     # The whole stream arrives nearly together, or the foam would be sheared into swirls.
     wide = np.exp(-np.linspace(-2, 2, 41) ** 2)
@@ -167,7 +169,8 @@ def flow_picture(rocks, eye, fov, horizon, wide=320, high=200):
 
 
 def water(rocks):
-    """The surface, as a net whose points also say how far they are from the middle and how white the water is there."""
+    """The surface, as a net whose points also say how far they are from the middle and how white the water is there,
+    and the bed that shows through it, whose points say how deep they lie."""
     ahead = np.concatenate([np.arange(2.0, 45.0, 0.1), np.arange(45.0, 150.5, 0.4)])[:, None]
     u = (half_width(ahead) + 2.5) * np.linspace(-1, 1, 161)
     # The rows follow the lips, or the steps would show the squares of the net.
@@ -179,10 +182,14 @@ def water(rocks):
     white = looked_up(currents(rocks)[2], u, y)
     # It heaves over what lies on the bed, the most where it foams.
     z = level(y, u) + 0.05 * waves(u * 1.9, y * 1.3, 4) + (0.03 + 0.05 * white) * waves(u * 4.7, y * 2.6, 5)
-    points = np.stack([middle(y) + u, y, z, u, y, white], axis=-1).reshape(-1, 6).tolist()
+    # Scoured out below the steps, and shallow at the banks and over the lips.
+    ahead_ = level(y + 1.6, u) - level(y, u)
+    depth = 0.24 + 0.55 * np.clip(ahead_ / 0.4, 0, 1) + 0.13 * waves(u * 0.7, y * 0.5, 6) + 0.10 * waves(u * 1.7, y * 1.3, 7)
+    depth = np.maximum(depth * np.clip((half_width(y) + 1.5 - np.abs(u)) / 2.0, 0.3, 1), 0.10)
     index = np.arange(u.size).reshape(u.shape)
     faces = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1).reshape(-1, 4).tolist()
-    return "stream", points, faces
+    return [(role, np.stack([middle(y) + u, y, high, u, y, tells], axis=-1).reshape(-1, 6).tolist(), faces)
+            for role, high, tells in (("stream", z, white), ("bed", level(y, u) - depth, depth))]
 
 
 def view():
@@ -288,5 +295,5 @@ def view():
             boulder("wet" if dice.random() < 0.6 else "moss", float(middle(y)) + aside, y, float(level(y, aside)) - 0.05, half,
                     half * dice.uniform(0.5, 0.8), seed)
             seed += 1
-    parts.append(water(placed))
+    parts += water(placed)
     return [(0.0, 0.0, 0.0, parts, BASE)]
