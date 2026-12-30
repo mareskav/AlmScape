@@ -291,55 +291,55 @@
   "oirase": [
     {
       "file": "oirase-data.webp",
-      "size": 639372,
-      "sha256": "8c448b85cb5d48d3aa6ba565e25dc90b1a80b13fedccb3a8c04b5a6899563e25"
+      "size": 647492,
+      "sha256": "d7a143b8f65967da7f013372e532bc77b6135053da86ae26940c980b43af458f"
     },
     {
       "file": "oirase-normal.webp",
-      "size": 850714,
-      "sha256": "245f069efd59e9d0d3b0388b3371687da2486e21e2e7a7f551f132518db91351"
+      "size": 858888,
+      "sha256": "e1232636a9850f449772b2ba07f8cf128aeae4d53cdbe1ae39044f178929497b"
     },
     {
       "file": "oirase-paint.webp",
-      "size": 105040,
-      "sha256": "c8bb0c01056e0556b276cd6b00fbf593e806a22a2ac58d8796b72e2c6d4ed5ae"
+      "size": 205976,
+      "sha256": "8ac8a369a1a53aad22b640810b22012fe3c2c355d977485f9d1c2dfc2ef04bdf"
     },
     {
       "file": "oirase-relief.webp",
-      "size": 399302,
-      "sha256": "299fcfcfb1f8fbbfd7c8d9b6ffbfc661f62450361151013c39c6dca786e839f4"
+      "size": 377830,
+      "sha256": "c5af7813b485801f82f1b40f57fe799c19c961de723eb523f2d4ce9853db7c3f"
     },
     {
       "file": "oirase-shadow.webp",
-      "size": 624804,
-      "sha256": "b2d6689052537535b6bb68cbca07d83daca472f7b665435da679e444ab8863e0"
+      "size": 632956,
+      "sha256": "d5c7e03a18a88bbac62dce4ebb8742b2b570cf719f2a1ecd6917052c51e7ff87"
     }
   ],
   "plitvice": [
     {
       "file": "plitvice-data.webp",
-      "size": 812814,
-      "sha256": "6621190189f4967a4fff706c1158444222a40c96045152d251e433212a36c64d"
+      "size": 739196,
+      "sha256": "5a992c0605f2cc530e14d48f9fd7df9872dd3d970da3c1c16ac3982d6b7c4b4f"
     },
     {
       "file": "plitvice-normal.webp",
-      "size": 672100,
-      "sha256": "239ea0ab9ca801d9b0ede71ddb86f4db4e4e43159ff090b4fb5cee492bb44ebe"
+      "size": 683770,
+      "sha256": "6d528076233c4c14a968a51b3158d4e9478fd4b3aee2ee4ac103d17dbbce25b1"
     },
     {
       "file": "plitvice-paint.webp",
-      "size": 174554,
-      "sha256": "26b86cf9e40075423f6c6f43f16d09c0d9979609b922ec04db20be5b30731144"
+      "size": 172552,
+      "sha256": "339a77667c6d5dada89b1b8890218ac6c65617a76db47f77379f7a2074a3ad3d"
     },
     {
       "file": "plitvice-relief.webp",
-      "size": 384614,
-      "sha256": "2ba71d875660455c7f26419f6c3d319c509729033459a2b4b1b7e42d9ae6152b"
+      "size": 374154,
+      "sha256": "1d0a05c91890a6ba62112a8840caf4e2ba3b4bfddb4e0f26d330997f135d2d6b"
     },
     {
       "file": "plitvice-shadow.webp",
-      "size": 672684,
-      "sha256": "10b282fb6c18b7a2335c347728ec359c7c01191d388b03dfa2f08d2ea6768ef1"
+      "size": 717954,
+      "sha256": "a63377d9269abeb753ca78188fabc6be78c86b2a1ce4d1def6ede187d60f6c14"
     }
   ],
   "portlandhead": [

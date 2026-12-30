@@ -101,7 +101,7 @@ float hash(vec2 p) {
 }
 
 float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
+  vec2 i = floor(p), f = p - i;       // fract() may round into another cell than floor(), and leave a speck
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
              mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
@@ -763,7 +763,24 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float tufts = 0.6 * noise(ground * vec2(0.75, 1.3) + 19.0) + 0.4 * noise(ground * vec2(0.22, 0.5) + 5.0);
   meadow *= mix(vec3(1.0), mix(vec3(0.72, 0.76, 0.78), vec3(1.27, 1.22, 1.16), tufts), 0.85 * (1.0 - smoothstep(300.0, 3000.0, away)));
   if (uTropic > 0.0) meadow *= vec3(0.62, 0.80, 0.55);   // creepers and undergrowth, no pasture
-  vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_));
+  // Close by the sward has blades, drier and lusher patches of any shape, and flowers.
+  float sward = uTropic > 0.0 ? 0.0 : 1.0 - smoothstep(80.0, 700.0, away);
+  float blade = 0.5;
+  if (sward > 0.0) {
+    // Gusts run through the grass the way the wind blows.
+    float toward = uWind < 0.0 ? -1.0 : 1.0;
+    float force = uSway * (0.2 + min(abs(uWind) + 0.6 * uSquall, 60.0) / 25.0);
+    float gust = noise(vec2(ground.x * 0.012 - uTime * toward * 0.7, ground.y * 0.03));
+    float nod = force * (toward * gust + 0.5 * sin(uTime * 2.1 - toward * ground.x * 0.06 + 6.0 * noise(ground * 0.08)));
+    vec2 q = ground + vec2(nod, 0.0);
+    blade = smoothstep(0.2, 0.8, 0.5 * noise(vec2(q.x * 0.85 + q.y * 0.14, q.y * 0.15)) + 0.5 * noise(vec2(q.x * 0.6 - q.y * 0.17, q.y * 0.21) + 37.0));
+    float plot = smoothstep(0.3, 0.75, noise(ground * vec2(0.03, 0.075) + 1.6 * noise(ground * 0.05) + 61.0));
+    meadow *= mix(vec3(1.0), mix(vec3(0.80, 0.92, 0.84), vec3(1.24, 1.10, 0.80), plot) * mix(0.68, 1.34, blade), sward);
+    float flower = smoothstep(0.76, 0.86, noise(q * vec2(0.45, 0.7) + 91.0)) * smoothstep(0.5, 0.7, noise(ground * vec2(0.022, 0.06) + 5.0));
+    vec3 bloom = mix(vec3(0.85, 0.66, 0.06), vec3(0.80, 0.80, 0.74), smoothstep(0.4, 0.6, noise(ground * 0.04 + 23.0)));
+    meadow = mix(meadow, bloom, flower * sward * (spring + 0.45 * summer));
+  }
+  vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_ + 0.09 * (blade - 0.5) * sward));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
   if (sand > 0.0) {
     // Trodden and blown about where it is dry, firm and dark where the last waves have been.
@@ -841,12 +858,26 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       vec2 to, at = flowing(t, dx, dy, to);
       at.y += uTime;
       float patchy = strand(at * vec2(0.9, 0.55), to);
-      vec2 bent = at + vec2(0.5 * patchy, 0.0);
-      float threads = 0.0, most = 0.40;
-      for (vec2 fine = vec2(3.1, 1.2); most > 0.10; fine *= vec2(2.3, 2.1), most *= 0.78) threads += most * strand(bent * fine + fine.yx, to * fine);
-      float foam = smoothstep(0.12, 0.95, white * 0.95 + 0.10 + 0.9 * patchy * (0.35 + white) + 2.2 * threads * (0.25 + white));
-      albedo = mix(albedo, vec3(0.60, 0.64, 0.63), foam * wet);
+      vec2 bent = at + vec2(0.18 * patchy, 0.0);
+      float threads = 0.0, most = 0.42;
+      for (vec2 fine = vec2(4.3, 0.9); most > 0.10; fine *= vec2(2.2, 1.9), most *= 0.80) {
+        // Along the way no finer than 9 waves a second, or they pass faster than the picture is drawn, and flicker.
+        vec2 grain = vec2(fine.x, min(fine.y, 9.0));
+        threads += most * strand(bent * grain + fine.yx, to * grain);
+      }
       swell = 0.5 * (vec2(patchy, strand(at * vec2(1.7, 1.1) + 57.0, to * 1.7)) + vec2(threads, strand(at * vec2(9.0, 5.0) + 31.0, to * 9.0)));
+      // The bed shows through, and barely stirs with the waves; not next to a rock, which would stir along.
+      vec2 bend = swell * vec2(0.0022, 0.0030) * smoothstep(0.9, 1.0, textureLod(uRelief, t, 3.0).b);
+      vec3 bed = textureGrad(uPaint, t + bend, dx, dy).rgb;
+      albedo = mix(albedo, 1.4 * bed * bed, wet);
+      // The waves gather the light into a net of bright lines on the bed.
+      float net = 1.0 - abs(2.0 * strand(at * vec2(3.3, 2.4) + 2.0 * swell + 13.0, to * 3.3)) - abs(2.0 * strand(at * vec2(4.9, 1.7) - 2.0 * swell + 71.0, to * 4.9));
+      albedo *= 1.0 + wet * (0.9 * smoothstep(0.55, 0.95, net) - 0.15);
+      // Foam is a veil of threads and froth, dense at the foot of a drop and soon torn; between them the water stays clear.
+      float froth = strand(at * vec2(5.0, 5.0) + 90.0, to * 5.0) + 0.7 * strand(at * vec2(12.0, 7.5) + 17.0, to * 12.0) + 0.5 * strand(at * vec2(29.0, 9.0), to * 29.0);
+      float veil = max(white * (1.0 + 1.3 * patchy) - 0.06, 0.0) * max(0.80 + 2.0 * threads + 1.3 * froth, 0.0) + 0.22 * max(threads + 0.5 * froth - 0.16, 0.0);
+      float foam = 1.0 - exp(-2.0 * max(veil, 0.0));
+      albedo = mix(albedo, mix(vec3(0.36, 0.44, 0.40), vec3(0.66, 0.71, 0.70), smoothstep(0.20, 0.95, foam + 0.25 * froth)), foam * wet);
       still = wet * (1.0 - foam);
     } else if (uFalls > 0.0) {
       wet = built * smoothstep(0.10, 0.50, relief.b);
@@ -963,14 +994,20 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     vec2 ripple = uStream > 0.0 ? swell : vec2(noise(vec2(t.x * 240.0, t.y * 900.0 + uTime * 0.7)), noise(vec2(t.x * 610.0 + uTime * 0.9, t.y * 1900.0))) - 0.5;
     vec3 way = normalize(view), back = reflect(way, normalize(vec3((0.05 + 0.002 * abs(uWind)) * ripple, 1.0)));
     vec3 above_ = mix(vec3(0.05, 0.09, 0.07), vec3(0.55, 0.72, 0.95), smoothstep(0.08, 0.45, back.z));
-    // Over a stream the leaves close, and only specks of the sky come through.
-    if (uStream > 0.0) above_ = mix(vec3(0.10, 0.15, 0.05), vec3(0.62, 0.72, 0.72), 0.45 * smoothstep(0.30, 0.85, noise(back.xy * 9.0 + ripple * 2.0)));
+    if (uStream > 0.0) {
+      // Over a stream the leaves close: lit and shaded sprays of them, dark trunks, and specks of the sky.
+      vec2 up = vec2(back.x, back.z) / max(back.y, 0.2) + 0.10 * ripple;
+      vec3 leaves = summer * vec3(0.26, 0.36, 0.10) + spring * vec3(0.32, 0.44, 0.13) + autumn * vec3(0.58, 0.34, 0.09) + winter * vec3(0.42, 0.43, 0.44);
+      float spray = 0.6 * noise(up * vec2(21.0, 9.0) + 3.0) + 0.4 * noise(up * vec2(57.0, 24.0));
+      above_ = leaves * mix(0.18, 1.25, smoothstep(0.30, 0.70, spray)) * mix(0.35, 1.0, smoothstep(0.24, 0.36, noise(vec2(up.x * 13.0, 0.7 * up.y))));
+      above_ = mix(above_, vec3(0.75, 0.88, 0.95), 0.7 * smoothstep(0.50, 0.80, 0.55 * noise(up * vec2(33.0, 18.0) + 40.0) + 0.45 * noise(up * vec2(85.0, 50.0) + 8.0)));
+    }
     if (uStream == 0.0) {
       vec4 land = upended(t, ripple);
       above_ = mix(above_, 0.75 * land.rgb, land.a);
     }
     vec3 mirrored = above_ * horizonColor(day, dusk);
-    lit = mix(lit, mirrored, (0.04 + 0.96 * pow(1.0 - clamp(-way.z, 0.0, 1.0), 4.0)) * still * (1.0 - snow));
+    lit = mix(lit, mirrored, (0.04 + 0.96 * pow(1.0 - clamp(-way.z, 0.0, 1.0), 4.0 + uStream)) * still * (1.0 - snow));
   }
 
   // Some rooms have their light on at night.
