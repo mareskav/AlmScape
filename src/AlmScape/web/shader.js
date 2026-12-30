@@ -980,12 +980,10 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     vec2 one = vec2(hit.x + 0.25 * waves * tilt * swing, max(hit.y + lift, t.y + 0.55 * (hit.y - t.y)));
     vec3 mirrored = skyAt(vec2(0.5 + (one.x - 0.5) / scale.x, max(one.y + 0.5 * tilt * swing, uHorizon) / scale.y), day, dusk);
     if (found) {
-      // Waves draw reflections out: two looks at it, one above the other, each blurred.
+      // Waves draw reflections out. One look, halfway up the stretch and blurred along it: a second one costs a third of the lake.
       float blur = (1.5 + 140.0 * tilt * (1.0 - seen)) * uSize.y / 1200.0;
-      vec4 shore = land(one, dx * min(blur, 6.0), dy * blur, day, dusk);
-      vec4 above = land(one + vec2(0.0, 0.8 * tilt * swing), dx * min(blur, 6.0), dy * blur, day, dusk);
-      float share = 0.5 * (shore.a + above.a);
-      mirrored = mix(0.5 * (shore.rgb * shore.a + above.rgb * above.a) + mirrored * (1.0 - share), mirrored, 0.35 * rough);
+      vec4 shore = land(one + vec2(0.0, 0.4 * tilt * swing), dx * min(blur, 6.0), dy * blur * (uReeds > 0.0 ? 1.0 : 3.5), day, dusk);
+      mirrored = mix(shore.rgb * shore.a + mirrored * (1.0 - shore.a), mirrored, 0.35 * rough);
     }
     // What light comes back out of the water: over the shallows that of the ground, and then ever deeper blue and green.
     float murk = 1.0 - exp(-3.0 * depth);
