@@ -1,6 +1,8 @@
 using AlmScape;
 
 // Never loads or saves, so the settings of whoever runs it stay as they are.
+// The list of views lies where the app unpacks it, which a clean machine has not done yet.
+if (!Directory.Exists(WebAssets.Folder)) WebAssets.Extract();
 var all = Views.All.Select(view => view.Id).ToArray();
 var noon = new DateTime(2026, 12, 31, 12, 30, 0);
 var failed = 0;
