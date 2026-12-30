@@ -24,55 +24,55 @@
   "bled": [
     {
       "file": "bled-data.webp",
-      "size": 904928,
-      "sha256": "0d2e5e40becc8b43d2a2d5c717203f3dfb316ad487643f08cb498c915a0b1b6b"
+      "size": 904136,
+      "sha256": "b14ebaff25af27709d7ff1b45300f923f229882f3c0d78ee480ba59a11b7bd94"
     },
     {
       "file": "bled-normal.webp",
-      "size": 326126,
-      "sha256": "852881802d29cb241c42fe980a92475c791e4ba22f562704d1738b3bef9f9479"
+      "size": 327888,
+      "sha256": "cb322577538753e2aecac7920516b860abd7d20383031991743a5089b57e76d8"
     },
     {
       "file": "bled-paint.webp",
-      "size": 24404,
-      "sha256": "d8d56b59b0cb025ca83e520b1661d3caf80bd51dfaf797a7c8f4a38682cfb1f7"
+      "size": 24298,
+      "sha256": "f528adad1019cbdcf071a190455746400e11b11edece618e8df163e216c950ba"
     },
     {
       "file": "bled-relief.webp",
-      "size": 321190,
-      "sha256": "3a8df7a3649503c1776df9323ca24dd9f065e07dfa49b21caafb17283d0a9c90"
+      "size": 321484,
+      "sha256": "1900c941fb6ed36aee91fb87594e7853c43396a0cf3a82dfe02b75fd58ebf588"
     },
     {
       "file": "bled-shadow.webp",
-      "size": 436924,
-      "sha256": "5dafb9e7de0024c634c836508a171ea9f5a32f6841934fc55e67863a79166118"
+      "size": 437414,
+      "sha256": "26db107ebeffff0d7a85ef2d80be98d04b76a355592fcfb0b5d36227a1bbdfa7"
     }
   ],
   "consuegra": [
     {
       "file": "consuegra-data.webp",
-      "size": 707614,
-      "sha256": "4b12704bd774fae633f75904d6d461fcb48b6280ab382af8673a1d6bb3b3b1b8"
+      "size": 705394,
+      "sha256": "6273642a7d3c2b951c55b89aa70e4d07908d9ec6611c59ac65fccff6906dc1d8"
     },
     {
       "file": "consuegra-normal.webp",
-      "size": 301754,
-      "sha256": "f2bfe9e81c1ce686858c8e81a7c010f4c918d90ed22d48f7d123b2e3761762f5"
+      "size": 330794,
+      "sha256": "b62524e4588f7bd637d1364a80f8a6aad9515d7d4d1cd8246f946b2d90c1483d"
     },
     {
       "file": "consuegra-paint.webp",
-      "size": 48996,
-      "sha256": "2f709f8acccaea011166d9847992e276ca4cad16859fb7c95996dd761d2c3036"
+      "size": 55586,
+      "sha256": "e8f2571bab1e3dd0c59ea6508b3dcb734b6d4d26025d589e85e2646c11b7f0b0"
     },
     {
       "file": "consuegra-relief.webp",
-      "size": 313684,
-      "sha256": "9c7e1ec3c3a6eee296ad97e7cdb0f82b238bf1aa451aa97b8c3da378b5595883"
+      "size": 316004,
+      "sha256": "807be939d79ba8eb9d7dc397adf557e5fd734525ecebbe36139e82d45d380702"
     },
     {
       "file": "consuegra-shadow.webp",
-      "size": 392978,
-      "sha256": "161d1f2229a4401e1d23625c8658c2bbd0cbd1fc6dc56c6119b12259c397f7af"
+      "size": 394242,
+      "sha256": "5e34ca6a7b30518a6371276317680818e99c63f8c9d3cbd21f16388c2a24f26f"
     }
   ],
   "fuji": [
@@ -171,28 +171,28 @@
   "kinderdijk": [
     {
       "file": "kinderdijk-data.webp",
-      "size": 449386,
-      "sha256": "90ae731a763dccd591379868633b6581b12b6b68f41a2f132569e4f651a3de69"
+      "size": 443098,
+      "sha256": "f00d8aa9aa4c421a671648957d165e8ab7bd9a6241840fb6cd81ceb82185a751"
     },
     {
       "file": "kinderdijk-normal.webp",
-      "size": 225886,
-      "sha256": "5ebfaaf803ca0b96460070d9cb6c5b68566bf138e9786c4eb26ca19ed07cd8d1"
+      "size": 233398,
+      "sha256": "4092878cb929038b854f197904a65fc382c0cd4a674cdeb8575adbcfccb5cefe"
     },
     {
       "file": "kinderdijk-paint.webp",
-      "size": 33240,
-      "sha256": "29dc7a2fcf5a62f8c8144766fd6311af296743f5f4947b5cfbaefe3555a044e3"
+      "size": 33656,
+      "sha256": "fd529b737078ac39ed93a6d9df73af1d0b36e0cee33c2da08839c3fb36a88dbd"
     },
     {
       "file": "kinderdijk-relief.webp",
-      "size": 185698,
-      "sha256": "be1ee0dd424a9e4a891d07ee89f642657ddc3ee562a4604f49b9bc9f7b497ca1"
+      "size": 186022,
+      "sha256": "98101422fea40eafc211dbd80b165afcd4bd3f234c61307f9ace0c5eb044c01c"
     },
     {
       "file": "kinderdijk-shadow.webp",
-      "size": 293830,
-      "sha256": "279bee17ba545405bd1748a3a0955746ce0e4492c4f250c3563164e11588ed87"
+      "size": 292854,
+      "sha256": "a6b2be22a86807bf0bad19db365cebc9326553f4b28ff517ee9327081a2d4d06"
     }
   ],
   "matterhorn": [
@@ -291,109 +291,109 @@
   "oirase": [
     {
       "file": "oirase-data.webp",
-      "size": 754054,
-      "sha256": "b31257200d6a00eafaaa0bb4c7079d3df07c7b6f55d39e90bed44afc8dbc8aff"
+      "size": 724546,
+      "sha256": "d0941f06008d2f45ce42deafd56391e9f2e2b1e71c2318e873436ed0046e1e63"
     },
     {
       "file": "oirase-normal.webp",
-      "size": 776674,
-      "sha256": "dbcd5c8bad793369e1d887ebbaf17c333ff23f75598c1a0f3a594f0e7b6823be"
+      "size": 820260,
+      "sha256": "a0d7094ac0d3d39c8679b26ffe6d2d24f529f23d7ccb60aa9d4fc1db1ddca61a"
     },
     {
       "file": "oirase-paint.webp",
-      "size": 213908,
-      "sha256": "03a7ff8afbe11aa40faf21a00a7eb54c89d387ce631fd7c7d61a64b9f399b213"
+      "size": 192146,
+      "sha256": "660300dc7fd17aa65067fb0735d3d8134c9b4e3e99ecc3b62c60a41a441d452a"
     },
     {
       "file": "oirase-relief.webp",
-      "size": 443764,
-      "sha256": "63948e5f2a3578d4077d8570843ac3e5344fda9b892927a6984825571b63a894"
+      "size": 440718,
+      "sha256": "e0b1abed680ee9f6a7fcd49a6ae5d98191dc7cde8b645b336e486985a0e67ec4"
     },
     {
       "file": "oirase-shadow.webp",
-      "size": 622212,
-      "sha256": "beff539192ed79cd28b172d7ae380788947a1ae9294a9551e30bf5b28137dd3b"
+      "size": 636638,
+      "sha256": "44c7dd19b83dfca67911a3c170e95f3c6ff93002a5032577cfa8518ec6daa5b1"
     }
   ],
   "plitvice": [
     {
       "file": "plitvice-data.webp",
-      "size": 672650,
-      "sha256": "5a80da199a88f5db650cfe7821e94abd1271f4f6110a78a9fd975ee43e07d193"
+      "size": 676886,
+      "sha256": "21d6e7b04d31c4f14570ca059940d1e6891e38ffe658c1066a18390aac0dd142"
     },
     {
       "file": "plitvice-normal.webp",
-      "size": 730440,
-      "sha256": "c40138424945e3badb8cbd8062b0c30eed7bf15063556d69d426da48ec80d496"
+      "size": 729162,
+      "sha256": "dd0257658998e561bb6f4700f43abbc8a7aa918471db369778024f33bb839c67"
     },
     {
       "file": "plitvice-paint.webp",
-      "size": 75956,
-      "sha256": "d7e21c35b2aaf85b0ee00026737ff31614f9811b91f84a0815c144d45a9274c4"
+      "size": 189168,
+      "sha256": "0ca42ee25ba93c26e0653bd315cc32b7d8716b423e0cd8d0c44a4ac5b82244bc"
     },
     {
       "file": "plitvice-relief.webp",
-      "size": 300708,
-      "sha256": "07ddd7706ebc1cf56157b34db80ca2d5a97e220a64b4a9255d661d31a6b0051a"
+      "size": 343588,
+      "sha256": "520ecd482c31f28cdc3e32a5ad7bcf5f737b6faf96bd6ec85fc05bddc5154b77"
     },
     {
       "file": "plitvice-shadow.webp",
-      "size": 558922,
-      "sha256": "a67ae540275cc6a038a8139b79eba4a7a2573c3718a537afa37cceeba58db418"
+      "size": 601376,
+      "sha256": "cb1c965a0916b5f1c8eff0a04204bfe89d3ba15dbcc56b38d8b940b114958209"
     }
   ],
   "portlandhead": [
     {
       "file": "portlandhead-data.webp",
-      "size": 152184,
-      "sha256": "52e4a085e419018df0d42862cfac2130bdd102770fc0575bc6219ad203c8f4c7"
+      "size": 150626,
+      "sha256": "2f0695aa650266a586016e2611b549bea964b2cd0b0e2f34da15efefc17ef404"
     },
     {
       "file": "portlandhead-normal.webp",
-      "size": 363492,
-      "sha256": "658235215ab09bc1513331fa2beab22a77fd4e1a536864d78cdb53a585d6aabf"
+      "size": 366952,
+      "sha256": "e0cc9f53781d4519587c0171dce01fb8317a3dc180b9b31dadbc4b45926d09b3"
     },
     {
       "file": "portlandhead-paint.webp",
-      "size": 49776,
-      "sha256": "1027e0c7ee103b6760b652493a31396b264bdc33d446dd54f5d7e3e0bd532c5f"
+      "size": 48924,
+      "sha256": "ab4404e69ca8c7b74991740e7cdeb161e4b188ca56778e09a0f9d58e19e394da"
     },
     {
       "file": "portlandhead-relief.webp",
-      "size": 138078,
-      "sha256": "88c8cee28b3ace7f2a1189d6eb75c65be34973b7b469612c1c119254514904ae"
+      "size": 138944,
+      "sha256": "8b9d8ba9731abfe327dc6c17512b163b38aec9432f892b1d9bef1d77ded96742"
     },
     {
       "file": "portlandhead-shadow.webp",
-      "size": 139914,
-      "sha256": "52b1473644bf76f673be06761aa0b6dfd04b5dc8845404d21b4255add54a7e5f"
+      "size": 140152,
+      "sha256": "71d93ae98feb710a100c4d30851346e95a4412099f4a2e46df3efea4a2bc38e7"
     }
   ],
   "spis": [
     {
       "file": "spis-data.webp",
-      "size": 296052,
-      "sha256": "c22a0f95a5c04e8c0cad03892d022da1468468616047f08591c3d9485feb0e3e"
+      "size": 300424,
+      "sha256": "d2d1c7620c6372f0c04a9f71513d6af91abfa74d4c42ff7384bcd866d9a13e0d"
     },
     {
       "file": "spis-normal.webp",
-      "size": 268710,
-      "sha256": "aca97b9130991ebe0fb415698fa0c906b5c96777d538c93f01639a95154f2b07"
+      "size": 350942,
+      "sha256": "38e8006714c36d0815acd5ffd400f7b65d1f5dc879aae623428ae9b24d606bf7"
     },
     {
       "file": "spis-paint.webp",
-      "size": 82392,
-      "sha256": "b87c7be4125cb52f428cc7a1b4b98dbf082b3ca336b06cc676f4604b55319a10"
+      "size": 97208,
+      "sha256": "e68a4bae27f67d33e5dac3846c22b826c244df420bb7a76f678970aaaa10e3c5"
     },
     {
       "file": "spis-relief.webp",
-      "size": 201146,
-      "sha256": "835af0b741857b6073227cddd0632d7afb04cf6e649ffb811c4544aeb1a2a9af"
+      "size": 203520,
+      "sha256": "60eab24c04a63a34c8242a3fb474db7d24e1715f93295089aea71cec147ae565"
     },
     {
       "file": "spis-shadow.webp",
-      "size": 319898,
-      "sha256": "1c26b1d627511c3c1b52fa17e747326dfaefc0fdcdfb478cee9e49cfd44ece18"
+      "size": 326958,
+      "sha256": "61c5dbe2658202e111569e1f2c781e558b6b30333ed01cae0353607aeb045c5c"
     }
   ],
   "strbskepleso": [
@@ -426,28 +426,28 @@
   "vratno": [
     {
       "file": "vratno-data.webp",
-      "size": 533900,
-      "sha256": "be2126d1da4c9afb2248337c35a26f0421249a17fa873452f216674db524470c"
+      "size": 543050,
+      "sha256": "d77cf3250b871a96c8b94a3edd79eb3e0a66a3939dd800a3085cc4b3a6d87cf7"
     },
     {
       "file": "vratno-normal.webp",
-      "size": 280832,
-      "sha256": "bd6c6e3182de10ec449961aa8c59c9f754f92aabc75ee84cf70f0566fda74365"
+      "size": 301994,
+      "sha256": "dd47ab1a9188769602caa07ee94340e16ca5f78b3c2a8129e7aee6dca41fca9e"
     },
     {
       "file": "vratno-paint.webp",
-      "size": 52590,
-      "sha256": "47acb821ba16d8c7d8b2647bc7e35b5febfc0c67884a184948c6f678ef3caf19"
+      "size": 52610,
+      "sha256": "c2c152eba86a4b24f535d160ddb4ccacd81503e251f4e94911de380f1b171001"
     },
     {
       "file": "vratno-relief.webp",
-      "size": 274172,
-      "sha256": "2ff033f271b334f2d0f45e10e24579ede77d59d52d34cb41d6bb1b6229d8e928"
+      "size": 276894,
+      "sha256": "78a27defddd97cef486147f0202f9c25b3e17e65e5ec335e925b4ab1fc20e8c5"
     },
     {
       "file": "vratno-shadow.webp",
-      "size": 371384,
-      "sha256": "46fcaf4adaf4cfbcaafc0479179e3b5964459187ed5604cdf1cdb71279fbafe7"
+      "size": 380188,
+      "sha256": "8d61a2a6423f1b40c0b7c4b194ebd150c79f97b43f533f1855366fc14b04d9a1"
     }
   ],
   "watzmann": [
@@ -475,28 +475,28 @@
   "westerheversand": [
     {
       "file": "westerheversand-data.webp",
-      "size": 755726,
-      "sha256": "1d6e4103108821af01c6fe44684278833897a2bf67102c3269cb3e99fd44cdad"
+      "size": 756034,
+      "sha256": "a1186847ef559781c5afd5cf0278409c06ae8018921ec2fbfcc89298f1fba736"
     },
     {
       "file": "westerheversand-normal.webp",
-      "size": 322184,
-      "sha256": "2884bc0940e350ba672fa97ce264a1832eee61792ee751dc83c898de74acb639"
+      "size": 342646,
+      "sha256": "8582dd7d2b70d6ea5fa2f8cad07b12d113d443eef3da09f618654e075e0fc564"
     },
     {
       "file": "westerheversand-paint.webp",
-      "size": 24742,
-      "sha256": "48fba18dacf0a115433da2b917e31b0a1bb7ee4452abb6fa30b2f9fbdca397ea"
+      "size": 25460,
+      "sha256": "1a6960b0fa65021a30b7fb381b4ec401f70252beb1db7974c0ef6562f3943ee4"
     },
     {
       "file": "westerheversand-relief.webp",
-      "size": 271042,
-      "sha256": "68d6d771f15c2ee1f7732db760434614a53498812a050577486d6b3577f613bf"
+      "size": 272354,
+      "sha256": "41beab877e9f1601555b4b48007d0032e954b3f72f991e51b5f0d7785ecbae3d"
     },
     {
       "file": "westerheversand-shadow.webp",
-      "size": 413580,
-      "sha256": "e5bb3dbdc32b85407dffcf231650b9a21facc670f6eae1f4aadd063a3702b281"
+      "size": 414374,
+      "sha256": "a69ade313d8c3109e1fc7ac99fdb9496bb5697dff21c4c0a2c4c45f39d432404"
     }
   ]
 }
