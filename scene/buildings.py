@@ -28,16 +28,6 @@ def beam(role, start, end, width, thick):
     return role, v, f
 
 
-def arch(role, centre, ahead, half, out, z0, z1):
-    """A round-headed opening in a wall that runs along ahead: out is how far it stands proud of the wall's middle."""
-    outline = [(-half, z0), (half, z0)] + [(half * math.cos(a), z1 - half + half * math.sin(a)) for a in (math.pi * i / 8 for i in range(9))]
-    n = len(outline)
-    v = [(centre[0] + ahead[0] * along - ahead[1] * side, centre[1] + ahead[1] * along + ahead[0] * side, z)
-         for side in (-out / 2, out / 2) for along, z in outline]
-    f = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
-    return role, v, f + [tuple(range(n)), tuple(range(n, 2 * n))]
-
-
 def hotel():
     """The Hotel Patria: a tall gable that leans to one side, its long roof running back from the lake."""
     wide, tall, deep = 96.0, 62.0, 56.0
@@ -93,27 +83,132 @@ def lift(parts, up):
     return [(role, v if role == "shrub" else [(x, y, z + up) for x, y, z in v], f) for role, v, f in parts]
 
 
-def opening(at, front, low, wide, high, panes=(2, 2), frame="trim"):
-    """A window in the wall at y = front: glass set into a frame with glazing bars, and a sill that sheds the rain."""
-    a, b, top = at - wide / 2, at + wide / 2, low + high
-    parts = [box(frame, a - 0.13, b + 0.13, front - 0.07, front, low - 0.1, top + 0.16),
-             box("window", a, b, front - 0.09, front - 0.07, low, top),
-             box(frame, a - 0.2, b + 0.2, front - 0.2, front, low - 0.17, low - 0.07)]
+def pierced(role, x0, x1, z0, z1, front, holes, deep=0.18):
+    """A wall at y = front with real holes in it, (from, to, low, high), and the depth of the wall round each."""
+    xs = sorted({x0, x1} | {x for a, b, _, _ in holes for x in (a, b)})
+    zs = sorted({z0, z1} | {z for _, _, low, high in holes for z in (low, high)})
+    v, f = [], []
+
+    def face(*corners):
+        f.append(tuple(range(len(v), len(v) + 4)))
+        v.extend(corners)
+
+    for a, b in zip(xs, xs[1:]):
+        for low, high in zip(zs, zs[1:]):
+            if not any(h[0] < (a + b) / 2 < h[1] and h[2] < (low + high) / 2 < h[3] for h in holes):
+                face((a, front, low), (b, front, low), (b, front, high), (a, front, high))
+    back = front + deep
+    for a, b, low, high in holes:
+        for (xa, za), (xb, zb) in (((a, low), (a, high)), ((b, high), (b, low)), ((a, high), (b, high)), ((b, low), (a, low))):
+            face((xa, front, za), (xb, front, zb), (xb, back, zb), (xa, back, za))
+    return role, v, f
+
+
+def opening(at, front, low, wide, high, panes=(2, 2), frame="trim", sill="stone", deep=0.18):
+    """A window set back in its hole in the wall at y = front: glass in a frame with glazing bars, over a sill that sheds the rain."""
+    a, b, top, back = at - wide / 2, at + wide / 2, low + high, front + deep
+    parts = [box("window", a, b, back - 0.02, back, low, top),
+             box(sill, a - 0.08, b + 0.08, front - 0.07, back, low - 0.09, low)]
+    parts += [box(frame, *place, back - 0.08, back - 0.02, *height) for place, height in (
+        ((a, a + 0.07), (low, top)), ((b - 0.07, b), (low, top)), ((a, b), (low, low + 0.07)), ((a, b), (top - 0.07, top)))]
     for i in range(1, panes[0]):
         x = a + wide * i / panes[0]
-        parts.append(box(frame, x - 0.03, x + 0.03, front - 0.12, front - 0.09, low, top))
+        parts.append(box(frame, x - 0.025, x + 0.025, back - 0.06, back - 0.02, low, top))
     for i in range(1, panes[1]):
         z = low + high * i / panes[1]
-        parts.append(box(frame, a, b, front - 0.12, front - 0.09, z - 0.03, z + 0.03))
+        parts.append(box(frame, a, b, back - 0.06, back - 0.02, z - 0.025, z + 0.025))
     return parts
 
 
-def doorway(at, front, low=0.15, wide=1.0, high=2.1, leaf="wood", frame="trim"):
-    """A door in its frame, under a small hood and above a step."""
-    a, b = at - wide / 2, at + wide / 2
-    return [box(frame, a - 0.15, b + 0.15, front - 0.07, front, low, low + high + 0.15), box(leaf, a, b, front - 0.1, front - 0.07, low, low + high),
-            box("window", a + 0.2, b - 0.2, front - 0.12, front - 0.1, low + 1.3, low + 1.85),
-            box("stone", a - 0.3, b + 0.3, front - 0.9, front, -1.0, low), box(frame, a - 0.35, b + 0.35, front - 0.75, front, low + high + 0.3, low + high + 0.42)]
+def doorway(at, front, low=0.15, wide=1.0, high=2.1, leaf="oak", frame="trim", deep=0.18, glazed=True):
+    """A door set back in its hole in the wall, above a worn step."""
+    a, b, back = at - wide / 2, at + wide / 2, front + deep
+    parts = [box(leaf, a, b, back - 0.05, back, low, low + high), box("stone", a - 0.3, b + 0.3, front - 0.7, back, -1.0, low)]
+    parts += [box(frame, *place, back - 0.10, back - 0.04, *height) for place, height in (
+        ((a, a + 0.09), (low, low + high)), ((b - 0.09, b), (low, low + high)), ((a, b), (low + high - 0.09, low + high)))]
+    parts.append(box("dark", b - 0.2, b - 0.16, back - 0.09, back - 0.05, low + 0.95, low + 1.1))
+    if glazed:
+        parts.append(box("window", a + 0.22, b - 0.22, back - 0.06, back - 0.05, low + 1.3, low + 1.85))
+    return parts
+
+
+def shell(role, rings, holes=(), sides=96, corners=0, deep=0.35, frame="trim", leaf="oak", panes=(2, 2)):
+    """A tower through rings (radius, height), round or with a number of corners, one of its faces to the front. Its
+    holes are (turn to the right of the front in degrees, width, low, high, "window", "door" or "dark")."""
+    def radius(z):
+        for (r0, z0), (r1, z1) in zip(rings, rings[1:]):
+            if z <= z1:
+                return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        return rings[-1][0]
+
+    step = math.tau / (corners or sides)
+
+    def point(a, z):
+        r = radius(z)
+        if corners:
+            r *= math.cos(step / 2) / math.cos((a + math.pi / 2 + step / 2) % step - step / 2)
+        return r * math.cos(a), r * math.sin(a), z
+
+    flat = math.cos(step / 2) if corners else 1.0
+    cuts = [(math.radians(turn - 90), math.atan(wide / 2 / (flat * radius((low + high) / 2))), low, high) for turn, wide, low, high, _ in holes]
+    turns = sorted({round((i + (0.5 if corners else 0.0)) * step % math.tau, 9) for i in range(corners or sides)}
+                   | {round((c + side * half) % math.tau, 9) for c, half, _, _ in cuts for side in (-1, 1)})
+    levels = sorted({z for _, z in rings} | {z for _, _, low, high in cuts for z in (low, high)})
+    v = [point(a, z) for z in levels for a in turns]
+    n = len(turns)
+    f = []
+    for i, a in enumerate(turns):
+        middle = (a + (turns[(i + 1) % n] - a) % math.tau / 2) % math.tau
+        for k, (low, high) in enumerate(zip(levels, levels[1:])):
+            if not any(abs(math.remainder(middle - c, math.tau)) < half and z0 < (low + high) / 2 < z1 for c, half, z0, z1 in cuts):
+                f.append((k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i))
+    parts = [(role, v, f + [tuple(range(len(v) - n, len(v)))])]
+    for (turn, wide, low, high, kind), (c, half, _, _) in zip(holes, cuts):
+        # The jambs go straight in, though the wall is round and leans.
+        inward = (-math.cos(c) * deep, -math.sin(c) * deep)
+        ring = [point(c - half, low), point(c + half, low), point(c + half, high), point(c - half, high)]
+        parts.append((role, ring + [(x + inward[0], y + inward[1], z) for x, y, z in ring], [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)]))
+        front = -flat * radius(low) * (1 if corners else math.cos(half))
+        if kind == "door":
+            fill = doorway(0.0, front, low, wide, high - low, leaf, frame, deep, False)
+        elif kind == "dark":
+            fill = [box("dark", -wide / 2, wide / 2, front + deep - 0.02, front + deep, low, high)]
+        else:
+            fill = opening(0.0, front, low, wide, high - low, panes, frame, deep=deep)
+        cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        parts += [(r, [(x * cos - y * sin, x * sin + y * cos, z) for x, y, z in points], g) for r, points, g in fill]
+    return parts
+
+
+def ring(role, radius, z, wide, tall, sides=48):
+    """A bar bent round a tower: a hoop, a moulding or the rail of a gallery."""
+    turns = [math.tau * i / sides for i in range(sides)]
+    v = [((radius + out) * math.cos(a), (radius + out) * math.sin(a), h) for out, h in ((0, z), (wide, z), (wide, z + tall), (0, z + tall)) for a in turns]
+    f = [(k * sides + i, k * sides + (i + 1) % sides, (k + 1) % 4 * sides + (i + 1) % sides, (k + 1) % 4 * sides + i) for k in range(4) for i in range(sides)]
+    return role, v, f
+
+
+def gallery(radius, floor, posts, high=1.1, rails=(0.35, 0.7, 1.05), role="iron"):
+    """An iron railing round a tower."""
+    parts = [ring(role, radius, floor + up, 0.05, 0.05) for up in rails]
+    for i in range(posts):
+        x, y = radius * math.cos(math.tau * i / posts), radius * math.sin(math.tau * i / posts)
+        parts.append(box(role, x - 0.03, x + 0.03, y - 0.03, y + 0.03, floor, floor + high))
+    return parts
+
+
+def tufts(seed, outline, many, low=0.25, high=0.7):
+    """Grass and weeds that the scythe does not reach, along the foot of a wall through points (x, y)."""
+    random, points = Random(seed), []
+    for (x0, y0), (x1, y1) in zip(outline, outline[1:]):
+        for _ in range(max(round(math.hypot(x1 - x0, y1 - y0) * many), 1)):
+            t = random.random()
+            points.append((x0 + (x1 - x0) * t + random.gauss(0, 0.15), y0 + (y1 - y0) * t + random.gauss(0, 0.15), random.uniform(low, high)))
+    return ("shrub", points, [])
+
+
+def round_foot(radius, sides=12):
+    return [(radius * math.cos(math.tau * i / sides), radius * math.sin(math.tau * i / sides)) for i in range(sides + 1)]
 
 
 def stack(at, away, foot, top, role="brick", wide=0.8):
@@ -131,6 +226,8 @@ def house(long, deep, walls, roof, windows=2, wall="plaster", cover="tile", stor
     ends = [(-y, -4.0), (y, -4.0), (y, walls), (0.0, walls + roof), (-y, walls)]
     parts = [(wall, [(a, b, c) for a in (-x, x) for b, c in ends],
               [(0, 1, 2, 3, 4), (5, 9, 8, 7, 6)] + [(i, (i + 1) % 5, (i + 1) % 5 + 5, i + 5) for i in range(5)])]
+    if fine:
+        parts = []      # its walls are built below, round the windows
     low, thick = walls - over * roof / y, 0.22
     for side in (-1, 1):
         v = [(a, b, c + up) for a in (-x - gable, x + gable) for b, c in ((side * (y + over), low), (0.0, walls + roof)) for up in (0.0, thick)]
@@ -138,11 +235,16 @@ def house(long, deep, walls, roof, windows=2, wall="plaster", cover="tile", stor
         if fine:
             # The board along the gable and the gutter.
             parts += [beam("trim", (a, side * (y + over), low - 0.12), (a, 0.0, walls + roof - 0.12), 0.08, 0.3) for a in (-x - gable - 0.02, x + gable + 0.02)]
-            parts.append(box("trim", -x - gable, x + gable, *sorted((side * (y + over), side * (y + over + 0.12))), low - 0.02, low + 0.12))
+            parts.append(box("dark", -x - gable, x + gable, *sorted((side * (y + over), side * (y + over + 0.12))), low - 0.02, low + 0.10))
+            # The rafters end under the eaves.
+            parts += [beam("trim", (a - 0.04, side * (y - 0.1), low + over * roof / y - 0.14), (a - 0.04, side * (y + over - 0.05), low - 0.12), 0.09, 0.12)
+                      for a in (-x + 0.3 + (long - 0.6) * i / max(round(long / 0.9), 1) for i in range(max(round(long / 0.9), 1) + 1))]
     rows = max(round((walls - 0.6) / storey), 1)
     if fine:
         parts += [box(cover, -x - gable, x + gable, -0.16, 0.16, walls + roof + 0.05, walls + roof + thick + 0.12),
-                  box(base, -x - 0.06, x + 0.06, -y - 0.06, y + 0.06, -4.0, 0.35)]
+                  *(part for turns, half, front in ((0, x, -y), (1, y, -x), (2, x, -y), (3, y, -x))
+                    for part in quarter([box(base, -half - 0.06, half + 0.06, front - 0.06, front + 0.1, -4.0, 0.35)], turns))]
+    holes = {turns: [] for turns in range(4)}
     for row in range(rows):
         z = 0.95 + row * storey
         for turns, half, front, many in ((0, x, -y, windows), (1, y, -x, max(round(windows * deep / long), 1)), (3, y, -x, max(round(windows * deep / long), 1))):
@@ -150,15 +252,32 @@ def house(long, deep, walls, roof, windows=2, wall="plaster", cover="tile", stor
             for i in range(many):
                 at = -half + (i + 0.5) * 2 * half / many
                 if turns == 0 and row == 0 and i == door:
-                    face += doorway(at, front, leaf=leaf)
+                    # Up to the plinth the door stands before it, on its step.
+                    face += doorway(at, front, 0.35, leaf=leaf)
+                    holes[turns].append((at - 0.5, at + 0.5, 0.35, 2.45))
                 elif fine:
-                    face += opening(at, front, z, *size, panes)
+                    high = min(size[1], walls - z - 0.15)
+                    face += opening(at, front, z, size[0], high, panes)
+                    holes[turns].append((at - size[0] / 2, at + size[0] / 2, z, z + high))
                 else:
                     face.append(box("window", at - 0.6 * size[0], at + 0.6 * size[0], front - 0.08, front, z, z + 1.1 * size[1]))
             parts += quarter(face, turns)
-    if fine and roof > 2.4 and rows * storey < walls + 0.3 * roof:
+    if fine:
+        for turns in range(4):
+            half, front = (x, -y) if turns % 2 == 0 else (y, -x)
+            parts += quarter([pierced(wall, -half, half, -4.0, walls, front, holes[turns])], turns)
         for turns in (1, 3):
-            parts += quarter(opening(0.0, -x, walls + 0.12 * roof, 0.8, 1.0, panes), turns)
+            # The gable above, with a window for the loft if it is high enough for one.
+            loft_ = roof > 2.4 and rows * storey < walls + 0.3 * roof
+            low, high = walls + 0.12 * roof, walls + 0.12 * roof + 1.0
+            wide = lambda z: y * (1 - (z - walls) / roof)
+            faces = [[(-y, walls), (y, walls), (0.0, walls + roof)]]
+            if loft_:
+                faces = [[(-y, walls), (y, walls), (wide(low), low), (-wide(low), low)], [(-wide(low), low), (-0.4, low), (-0.4, high), (-wide(high), high)],
+                         [(0.4, low), (wide(low), low), (wide(high), high), (0.4, high)], [(-wide(high), high), (wide(high), high), (0.0, walls + roof)]]
+                parts += quarter([pierced(wall, -0.4, 0.4, low, high, -x, [(-0.4, 0.4, low, high)])] + opening(0.0, -x, low, 0.8, 1.0, panes), turns)
+            for corners in faces:
+                parts += quarter([(wall, [(a, -x, c) for a, c in corners], [tuple(range(len(corners)))])], turns)
     for i in range(chimneys):
         at = 0.22 * long if chimneys == 1 else (i - (chimneys - 1) / 2) * long * 0.55
         parts += stack(at, 0.12 * deep, walls, walls + roof + 0.9)
@@ -222,7 +341,7 @@ def strbskepleso():
     return [(356.0, 80.0, -28.0, hotel()), (325.0, 420.0, 0.0, ski_jump(62.0, 55.0)), (321.0, 470.0, 0.0, ski_jump(40.0, 36.0))]
 
 
-def drum(role, cx, cy, radius, z0, z1, sides=16):
+def drum(role, cx, cy, radius, z0, z1, sides=96):
     """A round tower."""
     turns = [2 * math.pi * i / sides for i in range(sides)]
     v = [(cx + radius * math.cos(a), cy + radius * math.sin(a), z) for z in (z0, z1) for a in turns]
@@ -250,33 +369,56 @@ def ruin(points, thick, seed, holes=0.0):
         low0, low1 = spis_at(first[0], first[2], first[3])[2], spis_at(second[0], second[2], second[3])[2]
         long = math.hypot(top1[0] - top0[0], top1[1] - top0[1])
         count = max(round(long / 0.8), 1)
-        crest = 0.0
+        crest, gap = 0.0, 0
         for i in range(count):
             a, b = i / count, (i + 1) / count
             start, end = ([p + (q - p) * t for p, q in zip(top0, top1)] for t in (a, b))
-            low = low0 + (low1 - low0) * a - 6.0      # sunk into the ground
+            low = low0 + (low1 - low0) * a - 12.0      # sunk into the ground
             # Stone by stone the weather has eaten the top away, and here and there a whole piece of it fell.
-            crest = 0.86 * crest + random.uniform(-0.5, 0.42) - (random.uniform(0.8, 2.2) if random.random() < 0.03 else 0)
-            parts.append(beam("lime", (start[0], start[1], low), (end[0], end[1], low), thick, (start[2] + end[2]) / 2 + max(crest, -3.5) - low))
+            last, crest = crest, 0.90 * crest + random.uniform(-0.42, 0.36) - (random.uniform(0.8, 2.2) if random.random() < 0.03 else 0)
+            # Neither its top nor its two edges are level.
+            tops = [level + max(c, -3.5) for level, c in ((start[2], last), (end[2], crest))]
+            hole = None
+            if i > gap and i < count - 1 and random.random() < 0.55 * holes:
+                gap, sill = i + random.choice((3, 5, 8)), min(tops) - random.choice((3.5, 3.6, 7.5, 11.5)) - random.uniform(1.3, 2.4)
+                if sill > low + 8.0:
+                    hole = sill, sill + random.uniform(1.5, 2.4)
+            inward = -min(1.1, 0.3 * thick)
+            nx, ny = (thick / 2 * d / math.hypot(end[0] - start[0], end[1] - start[1]) for d in (end[1] - start[1], start[0] - end[0]))
+            blocks = [(low, tops, 0.0)]
+            if hole:
+                # Behind a window the wall goes on, dark, an arm's length further in. Its sill and lintel are cut stone.
+                sill, head = hole
+                blocks = [(low, (sill,) * 2, 0.0), (head, tops, 0.0), (sill, (head,) * 2, inward),
+                          (sill - 0.22, (sill,) * 2, 0.07), (head, (head + 0.32,) * 2, 0.05)]
+            for floor, roofs, out in blocks:
+                v = [(px + side * nx * (1 + out / (thick / 2)), py + side * ny * (1 + out / (thick / 2)), top + (random.uniform(-0.5, 0.1) if side > 0 and not out and roofs is tops else 0) if up else floor)
+                     for (px, py, _), top in ((start, roofs[0]), (end, roofs[1])) for side in (-1, 1) for up in (0, 1)]
+                parts.append(("dark" if out < 0 else "light" if out else "lime", v, [(2, 3, 7, 6), (0, 4, 5, 1), (1, 5, 7, 3), (0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4)]))
         if first is not points[0]:
             # Two straight walls leave a wedge open where they meet at an angle.
-            parts.append(drum("lime", top0[0], top0[1], thick / 2, low0 - 6.0, top0[2] - 0.6, 24))
-        ahead = ((top1[0] - top0[0]) / long, (top1[1] - top0[1]) / long)
-        for i in range(round(long / 3.2)):
-            if random.random() < 1.2 * holes:
-                a = (i + random.uniform(0.35, 0.65)) / round(long / 3.2)
-                top, low = top0[2] + (top1[2] - top0[2]) * a, low0 + (low1 - low0) * a
-                if top - low < 8:
-                    continue
-                x, y = (p + (q - p) * a + side * thick / 2 for p, q, side in zip(top0, top1, (ahead[1], -ahead[0])))
-                wide, high = random.uniform(0.45, 0.75), random.uniform(1.3, 2.4)
-                z = top - random.choice((3.5, 3.5, 7.5, 11.5)) - high
-                if z < low + 2:
-                    continue
-                # A frame of dressed stone, the dark inside, and in it what is left of the daylight on the far jamb.
-                parts.append(arch("stone", (x, y), ahead, wide + 0.28, 0.16, z - 0.28, z + high + 0.28))
-                parts.append(arch("dark", (x, y), ahead, wide, 0.24, z, z + high))
-                parts.append(arch("stone", (x + ahead[0] * 0.7 * wide, y + ahead[1] * 0.7 * wide), ahead, 0.2 * wide, 0.28, z, z + 0.8 * high))
+            parts.append(drum("lime", top0[0], top0[1], thick / 2, low0 - 12.0, top0[2] - 0.6))
+    return parts
+
+
+def shell_of(points, thick, seed, holes):
+    """A palace without its roof and floors: two thin walls and what closes them at the ends."""
+    apart = thick / 2 - 0.9
+    front, back = ([(across, top, foot, deep + side * apart) for across, top, foot, deep in points] for side in (-1, 1))
+    parts = ruin(front, 1.8, seed, holes) + ruin(back, 1.8, seed + 50, holes)
+    for number, end in enumerate((0, -1)):
+        parts += ruin([front[end], back[end]], 1.8, seed + 60 + number, holes)
+    return parts
+
+
+def crown(x, y, radius, foot, top, count=16):
+    """Merlons round the top of a tower."""
+    parts = []
+    for i in range(count):
+        turns = [math.tau * (i + share) / count for share in (0.0, 0.31, 0.62)]
+        v = [(x + r * math.cos(a), y + r * math.sin(a), z) for a in turns for r in (radius - 0.8, radius) for z in (foot, top)]
+        parts.append(("lime", v, [face for k in (0, 4) for face in ((k + 2, k + 6, k + 7, k + 3), (k + 1, k + 5, k + 4, k), (k + 1, k + 3, k + 7, k + 5))]
+                      + [(0, 2, 3, 1), (8, 9, 11, 10)]))
     return parts
 
 
@@ -288,23 +430,23 @@ def spis():
     # The long wall below the rock, the bastion before it, the gate.
     parts += ruin([(155, 314, 342, -26), (225, 312, 342, -26), (300, 313, 344, -28)], 3.0, 2, 0.15)
     parts += ruin([(300, 321, 347, -40), (336, 322, 349, -46), (384, 318, 343, -28), (388, 326, 343, -12)], 3.0, 3, 0.2)
-    parts += ruin([(281, 293, 318, -24), (312, 291, 318, -24)], 8.0, 4, 0.4)
+    parts += shell_of([(281, 293, 318, -24), (312, 291, 318, -24)], 8.0, 4, 0.6)
     x, y, z = spis_at(161, 336, -28)
     parts.append(drum("lime", x, y, 3.2, z - 18, z))
     # The west end of the upper castle and its round bastion.
-    parts += ruin([(245, 262, 294, -2), (272, 260, 292, -8), (298, 268, 292, -8)], 5.0, 5, 0.4)
+    parts += shell_of([(245, 262, 294, -2), (272, 260, 292, -8), (298, 268, 292, -8)], 5.0, 5, 0.7)
     x, y, z = spis_at(258, 259, -2)
     parts.append(drum("lime", x, y, 6.5, z - 26, z))
     # The palaces, front and back.
-    parts += ruin([(290, 242, 288, 2), (297, 226, 288, 6), (312, 219, 288, 8), (346, 222, 288, 10)], 9.0, 6, 0.5)
-    parts += ruin([(376, 236, 288, 12), (396, 234, 288, 8), (400, 223, 288, 8), (432, 224, 290, 8),
-                   (436, 250, 292, 2), (448, 248, 294, 2), (452, 232, 300, 8), (464, 236, 304, 14)], 8.0, 7, 0.5)
-    parts += ruin([(298, 258, 292, -12), (330, 250, 292, -14), (350, 262, 292, -10)], 4.0, 8, 0.5)
-    parts += ruin([(362, 249, 290, -6), (398, 256, 290, -8), (428, 252, 292, -4), (446, 270, 298, 0)], 4.0, 9, 0.5)
+    parts += shell_of([(290, 242, 288, 2), (297, 226, 288, 6), (312, 219, 288, 8), (346, 222, 288, 10)], 9.0, 6, 0.9)
+    parts += shell_of([(376, 236, 288, 12), (396, 234, 288, 8), (400, 223, 288, 8), (432, 224, 290, 8),
+                   (436, 250, 292, 2), (448, 248, 294, 2), (452, 232, 300, 8), (464, 236, 304, 14)], 8.0, 7, 0.9)
+    parts += ruin([(298, 258, 292, -12), (330, 250, 292, -14), (350, 262, 292, -10)], 4.0, 8, 0.7)
+    parts += ruin([(362, 249, 290, -6), (398, 256, 290, -8), (428, 252, 292, -4), (446, 270, 298, 0)], 4.0, 9, 0.7)
     # The great round tower with its crown.
     x, y, top = spis_at(361.5, 189, 6)
     radius = spis_at(374.0, 189, 6)[0] - x
-    parts += [drum("lime", x, y, radius, top - 46, top - 2.2), drum("lime", x, y, radius * 1.08, top - 2.2, top)]
+    parts += [drum("lime", x, y, radius, top - 70, top - 2.2), drum("lime", x, y, radius * 1.08, top - 2.2, top - 0.9), *crown(x, y, radius * 1.08, top - 0.9, top + 0.5)]
     parts.append(box("dark", x - 0.6, x + 0.6, y - radius * 1.02, y - radius * 0.9, top - 9, top - 7))
     # Thorn and juniper have the slopes, thickest below the walls.
     random = Random(10)
@@ -401,14 +543,21 @@ def bled():
              stand(46.36172, 14.08925, [box("stone", -2.6, 2.6, i * 0.8, i * 0.8 + 0.8, -8.0, i * 0.33 - 6.0) for i in range(25)] + [
                  box("light", x - 0.4, x + 0.4, i * 2.0, i * 2.0 + 2.0, -8.0, i * 0.82 - 4.4) for x in (-3.0, 3.0) for i in range(10)], ground)]
     # The castle: walls along the edge of the cliff, two wings and a tower.
-    walls = [box("stone", -55.0, 48.0, -20.0, -16.0, -30.0, 8.0), box("stone", -55.0, -51.0, -18.0, 16.0, -30.0, 8.0), drum("stone", -53.0, -18.0, 5.0, -30.0, 10.0)]
-    # Its walls end in battlements, and a wooden wall walk runs behind the narrow windows.
-    walls += [box("stone", -52.0 + 3.0 * i, -50.4 + 3.0 * i, -20.0, -19.0, 8.0, 9.6) for i in range(33)]
-    walls += [box("dark", -46.0 + 9.0 * i, -45.0 + 9.0 * i, -20.1, -20.0, 2.0, 4.0) for i in range(11)]
-    walls += [loft("tile", [(-53.0, -18.0, 5.8, 5.8, 10.0), (-53.0, -18.0, 0.1, 0.1, 16.5)], 16)]
+    walls = [box("lime", -55.0, -51.0, -18.0, 16.0, -30.0, 6.0)]
+    # The rock steps, and the walls with it: each stretch has its own line and height, and ends in battlements.
+    for x0, x1, y, top in ((-53.0, -24.0, -18.0, 5.5), (-24.0, 8.0, -21.0, 8.0), (8.0, 31.0, -17.5, 4.0), (31.0, 48.0, -20.0, 10.5)):
+        walls.append(box("lime", x0, x1, y, y + 4.0, -30.0, top))
+        walls += [box("lime", x0 + 3.0 * i, x0 + 1.7 + 3.0 * i, y, y + 1.0, top, top + 1.5) for i in range(int((x1 - x0) / 3.0))]
+        walls += [box("dark", x - 0.5, x + 0.5, y - 0.1, y, top - low, top - low + 1.9)
+                  for low, step in ((4.2, 7.0), (9.5, 10.0)) for x in (x0 + 4.0 + step * i for i in range(int((x1 - x0 - 5.0) / step) + 1))]
+    # Buttresses lean on them, and round towers with tiled caps stand at the corners.
+    walls += [loft("lime", [(x, y, 2.6, 4.6, -30.0), (x, y, 1.6, 0.6, 1.0)], 4) for x, y in ((-37.0, -18.0), (-8.0, -21.0), (20.0, -17.5), (40.0, -20.0))]
+    for x, y, r, top in ((-53.0, -18.0, 5.0, 10.0), (8.0, -18.5, 4.4, 9.5)):
+        walls += [drum("lime", x, y, r, -30.0, top), loft("tile", [(x, y, r * 1.15, r * 1.15, top), (x, y, 0.1, 0.1, top + 1.3 * r)], 16)]
+        walls.append(box("dark", x - 0.5, x + 0.5, y - r - 0.1, y - r + 0.4, top - 4.5, top - 2.5))
     found += [stand(46.36955, 14.10015, walls + house(34.0, 15.0, 15.0, 8.0, 9, storey=4.5, size=(1.2, 2.0), chimneys=2), 602.0),
               stand(46.36985, 14.09990, house(26.0, 12.0, 12.0, 7.0, 7, storey=4.0, size=(1.2, 1.8), chimneys=2), 603.0),
-              stand(46.36958, 14.10058, steeple(0.0, 0.0, 5.0, 22.0, 10.0, "stone"), 602.0),
+              stand(46.36958, 14.10058, steeple(0.0, 0.0, 5.0, 22.0, 10.0, "lime"), 602.0),
               stand(46.36820, 14.10980, house(34.0, 16.0, 14.0, 9.0, 5, storey=13.0, size=(1.6, 6.0), chimneys=0) + steeple(-22.0, 0.0, 4.0, 28.0, 30.0))]
     for seed, (lat, lon, count, spread) in enumerate((
             (46.3690, 14.1125, 45, 140.0), (46.3665, 14.1140, 35, 130.0), (46.3722, 14.1080, 30, 120.0),
@@ -542,33 +691,37 @@ def loft(role, rings, sides):
 
 def windmill(tall=1.0):
     """A thatched ground sailer: an eight-sided body on a brick foot, the cap, its tail and the sails."""
-    parts = [loft("brick", [(0, 0, 5.7, 5.7, -1.0), (0, 0, 5.3, 5.3, 3.0)], 8),
-             loft("trim", [(0, 0, 5.45, 5.45, 3.0), (0, 0, 5.4, 5.4, 3.12)], 8),
-             loft("thatch", [(0, 0, r, r, z) for r, z in ((5.4, 3.25), (4.75, 5.5), (4.2, 8.0), (3.7, 11.0), (3.35, 14.5))], 8),
-             loft("dark", [(0, 0, 3.55, 3.55, 14.3), (0, 0, 3.55, 3.55, 14.9)], 16),
-             # The cap, a boat turned upside down.
-             loft("thatch", [(0, 0.1, 3.3, 4.2, 14.9), (0, 0.1, 3.0, 4.0, 16.0), (0, 0.2, 2.3, 3.6, 17.2), (0, 0.4, 1.3, 2.9, 18.1), (0, 0.5, 0.3, 2.3, 18.5)], 16),
-             box("trim", -1.5, 1.5, -4.35, -4.1, 15.0, 15.4), box("dark", -0.5, 0.5, -5.0, -3.0, 16.0, 17.0)]
+    windows = [(turn, 0.8, 1.0, 2.2, "window") for turn in (-90, -45, 45, 90)]
+    parts = shell("brick", [(5.75, -1.0), (5.35, 3.0)], windows + [(0, 1.1, 0.0, 2.2, "door")], corners=8, deep=0.3, leaf="green")
+    parts += [loft("trim", [(0, 0, 5.5, 5.5, 3.0), (0, 0, 5.45, 5.45, 3.16)], 8),
+              # The thatch hangs over the bricks and is trimmed off square, dark underneath.
+              loft("dark", [(0, 0, 5.4, 5.4, 3.16), (0, 0, 5.75, 5.75, 3.2)], 8)]
+    parts += shell("thatch", [(5.80, 3.2), (5.66, 3.6), (4.95, 5.5), (4.32, 8.0), (3.78, 11.0), (3.40, 14.5)],
+                   [(0, 0.8, 6.6, 7.7, "window"), (0, 0.7, 10.7, 11.6, "window"), (45, 0.7, 6.8, 7.7, "window"), (-45, 0.7, 6.8, 7.7, "window")], corners=8, deep=0.35)
+    parts += [loft("dark", [(0, 0, 3.55, 3.55, 14.3), (0, 0, 3.55, 3.55, 14.9)], 48),
+              # The cap, a boat turned upside down.
+              loft("thatch", [(0, 0.1, 3.42, 4.32, 14.85), (0, 0.1, 3.38, 4.28, 15.2), (0, 0.1, 3.12, 4.08, 16.0), (0, 0.15, 2.75, 3.85, 16.7), (0, 0.2, 2.3, 3.6, 17.25),
+                              (0, 0.3, 1.75, 3.25, 17.8), (0, 0.4, 1.15, 2.85, 18.2), (0, 0.5, 0.55, 2.45, 18.45), (0, 0.5, 0.15, 2.2, 18.52)], 48),
+              # The board on its brow, white and green, and the axle in its housing.
+              box("trim", -1.7, 1.7, -4.42, -4.2, 14.95, 15.3), box("green", -1.5, 1.5, -4.36, -4.0, 15.3, 16.1),
+              box("dark", -0.32, 0.32, -5.0, -3.0, 16.2, 16.85), box("wood", -0.75, 0.75, -4.4, -3.2, 15.9, 17.2)]
     # The tail, by which the miller turns the cap into the wind.
-    parts += [beam("dark", (0, 3.5, 15.5), (0, 10.5, 1.5), 0.35, 0.35)]
+    parts += [beam("wood", (0, 3.5, 15.5), (0, 10.5, 1.5), 0.32, 0.32)]
     for side in (-1, 1):
-        parts += [beam("dark", (side * 3.6, 0.6, 15.2), (side * 0.4, 9.8, 2.6), 0.22, 0.22), beam("dark", (side * 3.4, 2.0, 15.0), (side * 1.2, 7.4, 7.4), 0.18, 0.18)]
-    parts += [beam("dark", (-4.6, 1.2, 15.4), (4.6, 1.2, 15.4), 0.3, 0.3)]
-    # Windows in white frames and the door; the faces lean back, so each stands on its own small box.
-    for x, z, half, high in ((-1.55, 1.0, 0.4, 1.2), (1.55, 1.0, 0.4, 1.2), (0.0, 6.6, 0.4, 1.0), (0.0, 10.6, 0.35, 0.8)):
-        front = -(5.35 if z < 3 else 4.75 - 0.19 * (z - 5.5)) * math.cos(math.pi / 8) - 0.12
-        parts += [box("trim", x - half - 0.12, x + half + 0.12, front, front + 1.2, z - 0.12, z + high + 0.12),
-                  box("window", x - half, x + half, front - 0.05, front, z, z + high),
-                  box("trim", x - 0.03, x + 0.03, front - 0.09, front - 0.05, z, z + high), box("trim", x - half, x + half, front - 0.09, front - 0.05, z + 0.55 * high, z + 0.55 * high + 0.06)]
-    parts += doorway(0.0, -5.0, 0.0, 1.0, 2.1, "green")
+        parts += [beam("wood", (side * 4.6, 0.9, 15.4), (side * 0.3, 9.8, 2.6), 0.2, 0.2), beam("wood", (side * 3.2, 3.0, 15.3), (side * 0.3, 8.0, 6.4), 0.18, 0.18)]
+    parts += [beam("wood", (-4.7, 0.9, 15.35), (4.7, 0.9, 15.35), 0.28, 0.28), beam("wood", (-3.3, 3.0, 15.3), (3.3, 3.0, 15.3), 0.22, 0.22)]
+    # The wheel that winds it round, on the tail, and the posts it is chained to.
+    parts += [box("wood", -0.9, 0.9, 10.2, 10.35, 0.95, 1.1), box("wood", -0.07, 0.07, 10.2, 10.35, 0.1, 1.95)]
     parts = [(role, [(x * tall, y * tall, z * tall) for x, y, z in v], f) for role, v, f in parts]
+    parts.append(tufts(round(tall * 100), round_foot(5.9 * tall), 1.6))
     return parts + [("sails", [(0.0, -5.0 * tall, 16.5 * tall), (14.0 * tall, -5.0 * tall, 16.5 * tall)], [])]
 
 
 def cottage(long, deep, walls, roof, seed=1):
     """A low brick house with a chimney, on level ground."""
     parts = house(long, deep, walls, roof, 4, "brick", "tile", size=(1.0, 1.35), door=2, chimneys=2, leaf="green")
-    return lift(parts, 1.0) + garden(Random(seed), long, deep, 9, 0.9, 2.6)
+    x, y = long / 2 + 0.2, deep / 2 + 0.2
+    return lift(parts, 1.0) + [tufts(seed, [(-x, -y), (0.05 * long, -y)], 2.0), tufts(seed + 1, [(0.25 * long, -y), (x, -y), (x, y)], 2.0)] + garden(Random(seed), long, deep, 9, 0.9, 2.6)
 
 
 def kinderdijk():
@@ -601,26 +754,27 @@ LIGHTHOUSE = (6.0, 128.0, 13.5)
 
 def lighthouse():
     """The white tower of Portland Head with its black lantern."""
-    def ring(role, low, high, r0, r1, sides=32):
-        return loft(role, [(0, 0, r0, r0, low), (0, 0, r1, r1, high)], sides)
-
-    parts = [loft("chalk", [(0, 0, r, r, z) for r, z in ((4.2, -2.0), (4.05, 1.0), (3.75, 6.0), (3.4, 12.0), (3.1, 17.0), (3.05, 17.6), (3.5, 18.3), (3.5, 18.6))], 40),
-             ring("dark", 18.6, 18.85, 3.85, 3.85), ring("white", 18.85, 21.0, 2.15, 2.1), ring("dark", 21.0, 21.25, 2.75, 2.75),
-             ring("dark", 21.25, 21.8, 1.65, 1.65, 12), ring("window", 21.8, 23.7, 1.45, 1.45, 12),
-             loft("dark", [(0, 0, r, r, z) for r, z in ((2.0, 23.7), (1.95, 24.0), (1.45, 24.6), (0.75, 25.1), (0.3, 25.4), (0.3, 25.9), (0.05, 26.0), (0.04, 27.8))], 16)]
+    parts = shell("chalk", [(4.25, -2.0), (4.05, 1.0), (3.75, 6.0), (3.4, 12.0), (3.12, 17.0)],
+                  [(0, 0.85, 4.8, 6.3, "window"), (0, 0.85, 10.6, 12.1, "window"), (8, 0.75, 15.0, 16.2, "window"), (70, 0.85, 7.6, 9.1, "window"), (-65, 0.85, 2.4, 3.9, "window")], deep=0.45)
+    # Mouldings under the gallery, which stands on brackets.
+    parts += [ring("chalk", 3.1, 16.7, 0.14, 0.22), loft("chalk", [(0, 0, 3.12, 3.12, 17.0), (0, 0, 3.2, 3.2, 17.5), (0, 0, 3.55, 3.55, 18.2), (0, 0, 3.6, 3.6, 18.6)], 96),
+              loft("iron", [(0, 0, 3.75, 3.75, 18.6), (0, 0, 3.9, 3.9, 18.68), (0, 0, 3.9, 3.9, 18.85)], 64)]
+    for i in range(16):
+        a = math.tau * (i + 0.5) / 16
+        c, s_ = math.cos(a), math.sin(a)
+        parts.append(beam("iron", (3.3 * c, 3.3 * s_, 17.6), (3.85 * c, 3.85 * s_, 18.45), 0.13, 0.16))
+    parts += shell("chalk", [(2.2, 18.85), (2.12, 21.0)], [(20, 0.6, 19.0, 20.6, "dark"), (-50, 0.5, 19.5, 20.3, "window")], deep=0.25)
+    parts += [loft("iron", [(0, 0, 2.2, 2.2, 20.95), (0, 0, 2.75, 2.75, 21.12), (0, 0, 2.75, 2.75, 21.25)], 64),
+              loft("iron", [(0, 0, 1.62, 1.62, 21.25), (0, 0, 1.62, 1.62, 21.85)], 48), loft("window", [(0, 0, 1.45, 1.45, 21.8), (0, 0, 1.45, 1.45, 23.7)], 12),
+              # The lens stands pale behind the panes.
+              loft("iron", [(0, 0, r, r, z) for r, z in ((1.72, 23.66), (1.95, 23.72), (1.95, 23.86), (1.75, 24.15), (1.4, 24.55), (0.95, 24.88), (0.42, 25.1), (0.2, 25.2), (0.2, 25.35),
+                                                         (0.34, 25.5), (0.36, 25.65), (0.26, 25.82), (0.06, 25.95), (0.035, 27.8))], 48)]
     for i in range(12):
-        a = 2 * math.pi * (i + 0.5) / 12
-        x, y = 1.5 * math.cos(a), 1.5 * math.sin(a)
-        parts.append(box("dark", x - 0.05, x + 0.05, y - 0.05, y + 0.05, 21.8, 23.7))
-    # Railings around the galleries.
-    for radius, floor, posts in ((3.75, 18.85, 24), (2.65, 21.25, 18)):
-        at = [(radius * math.cos(2 * math.pi * i / posts), radius * math.sin(2 * math.pi * i / posts)) for i in range(posts + 1)]
-        for a, b in zip(at, at[1:]):
-            parts.append(box("dark", a[0] - 0.04, a[0] + 0.04, a[1] - 0.04, a[1] + 0.04, floor, floor + 1.1))
-            parts += [beam("dark", (*a, floor + up), (*b, floor + up), 0.06, 0.06) for up in (0.55, 1.05)]
-    for z, r in ((5.0, 3.81), (11.0, 3.46), (15.5, 3.2)):
-        parts += [box("dark", -0.45, 0.45, -r - 0.05, -r + 0.5, z, z + 1.3)]
-    return parts + [("lamp", [(0.0, 0.0, 22.75)], [])]
+        a = 2 * math.pi * i / 12
+        x, y = 1.49 * math.cos(a), 1.49 * math.sin(a)
+        parts.append(box("iron", x - 0.04, x + 0.04, y - 0.04, y + 0.04, 21.8, 23.7))
+    parts += [ring("iron", 1.44, 22.75, 0.06, 0.06)] + gallery(3.8, 18.85, 28) + gallery(2.68, 21.25, 20)
+    return parts + [tufts(3, round_foot(4.3), 1.5, 0.2, 0.55), ("lamp", [(0.0, 0.0, 22.75)], [])]
 
 
 def white_house(long, deep, walls, roof, chimneys=0, door=None):
@@ -686,23 +840,36 @@ def on_bearing(heading, ahead, aside, parts, yaw=0.0, *level):
 
 
 def striped_tower():
-    """The cast iron tower of Westerheversand, red with white bands."""
-    bands = ((-1.0, "red"), (7.0, "white"), (13.0, "red"), (19.0, "white"), (25.0, "red"), (31.0, "red"))
+    """The cast iron tower of Westerheversand, red with white bands, bolted together from plates."""
+    bands = ((-1.0, "cast"), (7.0, "enamel"), (13.0, "cast"), (19.0, "enamel"), (25.0, "cast"), (30.2, None))
 
     def wide(z):
         return 4.3 - 1.4 * max(z, 0) / 31.0
 
-    parts = [loft(role, [(0, 0, wide(low), wide(low), low), (0, 0, wide(high), wide(high), high)], 24) for (low, role), (high, _) in zip(bands, bands[1:])]
-    for role, low, high, r0, r1, sides in (("dark", 31.0, 31.35, 4.1, 4.1, 24), ("red", 31.35, 34.2, 2.7, 2.7, 24), ("white", 34.2, 34.5, 3.2, 3.2, 24),
-                                          ("window", 34.5, 36.9, 1.9, 1.9, 12), ("dark", 36.9, 37.4, 2.3, 2.1, 12), ("dark", 37.4, 39.2, 2.1, 0.2, 12),
-                                          ("dark", 39.2, 40.6, 0.1, 0.05, 8)):
-        parts.append(loft(role, [(0, 0, r0, r0, low), (0, 0, r1, r1, high)], sides))
-    at = [(3.95 * math.cos(2 * math.pi * i / 20), 3.95 * math.sin(2 * math.pi * i / 20)) for i in range(21)]
-    for a, b in zip(at, at[1:]):
-        parts += [box("dark", a[0] - 0.05, a[0] + 0.05, a[1] - 0.05, a[1] + 0.05, 31.3, 32.5), beam("dark", (*a, 32.5), (*b, 32.5), 0.08, 0.08)]
-    for z in (4.0, 10.0, 16.0, 22.0, 28.0):
-        parts.append(box("window", -0.35, 0.35, -wide(z) - 0.06, -wide(z) + 0.6, z, z + 1.1))
-    return parts + [("lamp", [(0.0, 0.0, 35.7)], [])]
+    parts = [loft("stone", [(0, 0, 4.9, 4.9, -1.5), (0, 0, 4.85, 4.85, 0.5), (0, 0, 4.4, 4.4, 0.62)], 96)]
+    for (low, role), (high, _) in zip(bands, bands[1:]):
+        holes = [(turn, 0.75, z, z + 1.3, "window") for turn, z in ((0, 4.6), (0, 10.0), (0, 15.6), (0, 21.6), (0, 27.0), (80, 7.8), (80, 19.6), (-75, 13.4), (-75, 25.2)) if low < z < high]
+        if low < 0:
+            holes.append((-32, 1.2, 0.65, 3.0, "door"))
+        parts += shell(role, [(wide(low), low), (wide(high), high)], holes, deep=0.22, leaf="green")
+    # The flanges of the plates.
+    parts += [ring("enamel" if any(low <= z < high for low, high in ((7, 13), (19, 25))) else "cast", wide(z) - 0.02, z - 0.05, 0.09, 0.10) for z in (3.0, 7.0, 10.0, 13.0, 16.0, 19.0, 22.0, 25.0, 28.0)]
+    # Under the gallery it spreads out over brackets.
+    parts += [loft("cast", [(0, 0, 2.93, 2.93, 30.2), (0, 0, 3.0, 3.0, 30.5), (0, 0, 3.9, 3.9, 31.1)], 96), loft("iron", [(0, 0, 4.05, 4.05, 31.1), (0, 0, 4.05, 4.05, 31.32)], 64)]
+    for i in range(20):
+        a = math.tau * i / 20
+        c, s_ = math.cos(a), math.sin(a)
+        parts.append(beam("iron", (3.0 * c, 3.0 * s_, 29.6), (3.95 * c, 3.95 * s_, 30.95), 0.12, 0.18))
+    parts += shell("cast", [(2.72, 31.32), (2.68, 34.1)], [(15, 0.8, 31.4, 33.3, "dark"), (-40, 0.6, 32.2, 33.1, "window"), (75, 0.6, 32.2, 33.1, "window")], deep=0.2)
+    parts += [loft("enamel", [(0, 0, 2.7, 2.7, 34.1), (0, 0, 3.15, 3.15, 34.3), (0, 0, 3.15, 3.15, 34.5)], 64), loft("window", [(0, 0, 1.9, 1.9, 34.5), (0, 0, 1.9, 1.9, 36.9)], 16),
+              loft("iron", [(0, 0, 1.97, 1.97, 34.5), (0, 0, 1.97, 1.97, 35.0)], 48),
+              loft("iron", [(0, 0, r, r, z) for r, z in ((2.05, 36.85), (2.32, 36.95), (2.32, 37.1), (2.0, 37.5), (1.45, 38.0), (0.8, 38.4), (0.35, 38.6), (0.3, 38.8), (0.42, 39.0), (0.3, 39.25), (0.06, 39.4), (0.04, 41.0))], 48)]
+    for i in range(16):
+        a = math.tau * (i + 0.5) / 16
+        x, y = 1.93 * math.cos(a), 1.93 * math.sin(a)
+        parts.append(box("iron", x - 0.045, x + 0.045, y - 0.045, y + 0.045, 34.5, 36.9))
+    parts += [ring("iron", 1.89, 35.95, 0.06, 0.06)] + gallery(3.95, 31.3, 32, 1.15) + gallery(3.05, 34.5, 24, 1.0)
+    return parts + [tufts(4, round_foot(5.0), 1.6), ("lamp", [(0.0, 0.0, 35.7)], [])]
 
 
 def westerheversand():
@@ -714,35 +881,52 @@ def westerheversand():
 
     found = [stand(0, 0, striped_tower())]
     for side in (-1, 1):
-        found.append(stand(1.0, side * 17.0, house(15.0, 9.0, 3.6, 4.6, 5, "brick", "tile", door=2, chimneys=2), 6.0))
+        # Their gables face the marsh, and lilac and elder keep the wind off them.
+        parts = house(15.0, 9.0, 3.6, 4.6, 5, "brick", "tile", size=(1.05, 1.45), panes=(2, 3), door=2, chimneys=2, leaf="green")
+        parts += [tufts(20 + side, [(-7.7, 4.0), (-7.7, -4.8), (-0.8, -4.8)], 1.6), tufts(30 + side, [(0.8, -4.8), (7.7, -4.8), (7.7, 4.0)], 1.6)]
+        parts += garden(Random(40 + side), 15.0, 9.0, 8, 1.0, 2.6)
+        found.append(stand(1.0, side * 17.0, parts, 6.0))
     return found
+
+
+def dormer(cover, front, low, high):
+    """The little gable that the axle of the sails comes out of."""
+    back = front + 1.9
+    return [("oak", [(a, b, c) for b in (front, back) for a, c in ((-0.6, low), (0.6, low), (0.6, high), (0.0, high + 0.55), (-0.6, high))],
+             [(0, 1, 2, 3, 4), (4, 3, 8, 9), (3, 2, 7, 8), (2, 1, 6, 7), (0, 4, 9, 5)]),
+            (cover, [(a, b, high + c) for b in (front - 0.15, back + 0.2) for a, c in ((-0.75, -0.08), (0.0, 0.62), (0.75, -0.08), (0.75, -0.18), (0.0, 0.52), (-0.75, -0.18))],
+             [(0, 1, 7, 6), (1, 2, 8, 7), (2, 3, 9, 8), (3, 4, 10, 9), (4, 5, 11, 10), (5, 0, 6, 11), (0, 5, 4, 1), (1, 4, 3, 2)])]
 
 
 def round_mill():
     """A mill of La Mancha: a whitewashed drum under a black cone, with the long pole that turns the cap."""
-    parts = [loft("chalk", [(0, 0, 3.75, 3.75, -1.0), (0, 0, 3.45, 3.45, 8.6)], 24),
-             loft("dark", [(0, 0, 3.75, 3.75, 8.5), (0, 0, 3.7, 3.7, 8.85)], 24),
-             loft("slate", [(0, 0, r, r, z) for r, z in ((3.65, 8.85), (2.3, 10.6), (0.9, 12.2), (0.1, 13.0))], 24)]
-    parts += [beam("wood", (0, 2.6, 10.4), (0, 9.5, 0.2), 0.3, 0.3)]
     # Small windows under the cap, all round, and the door.
-    for turns in range(4):
-        parts += quarter([box("window", -0.3, 0.3, -3.55, -3.0, 6.9, 7.6)], turns)
-    parts += doorway(0.0, -3.72, 0.0, 1.0, 2.0, "wood")
-    return parts + [("sails", [(0.0, -4.3, 9.3), (8.6, -4.3, 9.3)], [])]
+    windows = [(turn, 0.5, 6.9, 7.5, "dark") for turn in (0, 60, 120, 180, 240, 300)]
+    parts = shell("limed", [(3.85, -1.0), (3.75, 0.0), (3.52, 5.0), (3.45, 8.55)], windows + [(0, 1.05, 0.05, 2.1, "door"), (38, 0.55, 3.6, 4.3, "window"), (-52, 0.55, 3.9, 4.6, "window")], deep=0.5, frame="wood")
+    # Wherever the wall is not limed again every spring, its foot shows the stone.
+    parts += [loft("stone", [(0, 0, 4.0, 4.0, -1.2), (0, 0, 3.92, 3.92, 0.12), (0, 0, 3.78, 3.78, 0.22)], 96),
+              loft("dark", [(0, 0, 3.55, 3.55, 8.5), (0, 0, 3.78, 3.78, 8.6), (0, 0, 3.78, 3.78, 8.82)], 64),
+              loft("slate", [(0, 0, r, r, z) for r, z in ((3.85, 8.78), (3.05, 9.7), (2.3, 10.6), (1.6, 11.4), (0.9, 12.2), (0.35, 12.8), (0.05, 13.1))], 64),
+              *dormer("slate", -3.5, 8.8, 9.75), box("dark", -0.22, 0.22, -4.3, -3.0, 9.08, 9.52)]
+    parts += [beam("wood", (0, 2.6, 10.4), (0, 9.5, 0.2), 0.26, 0.26), beam("wood", (0.9, 2.9, 9.6), (0.05, 7.6, 3.0), 0.14, 0.14), beam("wood", (-0.9, 2.9, 9.6), (-0.05, 7.6, 3.0), 0.14, 0.14)]
+    return parts + [tufts(6, round_foot(4.05), 1.3, 0.2, 0.55), ("sails", [(0.0, -4.3, 9.3), (8.6, -4.3, 9.3)], [])]
 
 
 def tower_mill():
     """The mill of Vrátno: a whitewashed round tower under a red cone, with four lattice sails."""
-    parts = [loft("stone", [(0, 0, 3.45, 3.45, -1.0), (0, 0, 3.4, 3.4, 0.5)], 24),
-             loft("chalk", [(0, 0, 3.3, 3.3, 0.5), (0, 0, 2.85, 2.85, 6.4)], 24),
-             loft("wood", [(0, 0, 3.1, 3.1, 6.3), (0, 0, 3.1, 3.1, 6.65)], 24),
-             loft("tile", [(0, 0, r, r, z) for r, z in ((3.35, 6.6), (2.2, 8.3), (1.0, 10.0), (0.08, 11.3))], 24),
-             beam("wood", (0, -2.0, 7.3), (0, -3.6, 7.3), 0.45, 0.45)]
-    for x, z in ((-1.3, 3.6), (1.5, 2.0)):
-        front = -math.sqrt(3.2 ** 2 - x * x)
-        parts += [box("wood", x - 0.4, x + 0.4, front - 0.08, front + 0.6, z - 0.1, z + 0.9), box("window", x - 0.3, x + 0.3, front - 0.12, front - 0.08, z, z + 0.8)]
-    parts += doorway(0.4, -3.34, 0.0, 1.0, 2.0, "wood")
-    return parts + [("sails", [(0.0, -3.7, 7.3), (6.3, -3.7, 7.3)], [])]
+    parts = shell("render", [(3.42, 0.3), (3.3, 0.8), (3.08, 3.5), (2.88, 6.35)],
+                  [(7, 1.05, 0.55, 2.6, "door"), (-24, 0.62, 3.5, 4.35, "window"), (28, 0.62, 2.1, 2.95, "window"), (62, 0.62, 3.7, 4.5, "window"), (-70, 0.62, 2.0, 2.8, "window")],
+                  deep=0.42, frame="wood")
+    parts += [loft("stone", [(0, 0, 3.62, 3.62, -1.0), (0, 0, 3.55, 3.55, 0.42), (0, 0, 3.4, 3.4, 0.55)], 96),
+              loft("wood", [(0, 0, 2.95, 2.95, 6.2), (0, 0, 3.1, 3.1, 6.32), (0, 0, 3.1, 3.1, 6.62)], 64),
+              loft("red", [(0, 0, r, r, z) for r, z in ((3.42, 6.55), (2.8, 7.42), (2.2, 8.3), (1.6, 9.15), (1.0, 10.0), (0.5, 10.7), (0.08, 11.3))], 64),
+              loft("dark", [(0, 0, 0.16, 0.16, 11.2), (0, 0, 0.05, 0.05, 11.5), (0, 0, 0.03, 0.03, 12.4)], 12),
+              # The dormer that the axle comes out of.
+              *dormer("red", -3.0, 6.7, 7.8),
+              box("dark", -0.2, 0.2, -3.6, -2.9, 7.12, 7.5)]
+    # Worn steps up to the door.
+    parts += [box("stone", 0.41 - w, 0.41 + w, -3.9 - 0.32 * i, -3.2, -1.0, 0.55 - 0.18 * i) for i, w in enumerate((0.75, 0.85, 0.95))]
+    return parts + [tufts(8, round_foot(3.7), 2.2, 0.2, 0.6), ("sails", [(0.0, -3.7, 7.3), (6.3, -3.7, 7.3)], [])]
 
 
 def pickets(start, end, seed):
@@ -752,7 +936,12 @@ def pickets(start, end, seed):
     parts = [beam("wood", (x0, y0, high), (x1, y1, high), 0.06, 0.1) for high in (0.35, 0.85)]
     for i in range(count + 1):
         x, y = x0 + (x1 - x0) * i / count, y0 + (y1 - y0) * i / count
-        parts.append(box("wood", x - 0.07, x + 0.07, y - 0.09, y - 0.05, -0.1, rng.uniform(1.05, 1.22)))
+        lean, top = rng.gauss(0, 0.025), rng.uniform(1.02, 1.24)
+        if rng.random() < 0.05:
+            continue        # one is missing
+        # Sawn to a point against the rain.
+        v = [(x + side * 0.055 + lean * share, y - out, z) for out in (0.09, 0.06) for side, z, share in ((-1, -0.1, 0), (1, -0.1, 0), (1, top - 0.09, 1), (0, top, 1), (-1, top - 0.09, 1))]
+        parts.append(("wood", v, [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)] + [(i, (i + 1) % 5, (i + 1) % 5 + 5, i + 5) for i in range(5)]))
     return parts
 
 
@@ -769,11 +958,13 @@ def vratno():
               box("stone", -20, -6, -9, 9, 9.0, 18.0), box("stone", 0, 12, -9, 9, 9.0, 15.0)]
     # What has no level of its own stands a metre deep in the ground.
     return [(357.0, 33.0, 14.0, lift(tower_mill(), 1.0)), (357.0, 33.0, 0.0, lift(fence, 1.0)),
-            (16.0, 52.0, -28.0, lift(house(6.5, 4.6, 2.5, 3.0, 3, "wood", "slate"), 1.0)),
+            (16.0, 52.0, -28.0, lift(house(6.5, 4.6, 2.5, 3.0, 3, "log", "slate", size=(0.7, 0.9), storey=2.4), 1.0) + [tufts(9, [(-3.4, -2.4), (3.4, -2.4), (3.4, 2.2)], 2.5)]),
             (math.degrees(math.atan2(east, north)), math.hypot(east, north), 0.0, castle)]
 
 
 # The crest of the ridge of Consuegra: metres ahead, to the right, and above the sea.
+# The castle on it: metres ahead and to the right, the turn, and half of its length and depth.
+CASTLE = (472, 8, 20, 32.0, 16.0)
 CREST = ((-150, -4, 826), (0, 0, 830), (70, 8, 828), (150, -6, 833), (260, -30, 829), (380, -18, 838), (470, 6, 854), (560, 30, 846), (800, 90, 712), (1200, 140, 700))
 
 
@@ -784,19 +975,82 @@ def consuegra():
 
     found = [stand(ahead, aside, round_mill(), yaw) for ahead, aside, yaw in (
         (62, 13, 34), (112, -9, 26), (160, 3, 40), (214, -30, 30), (268, -26, 36), (322, -27, 28))]
-    # The castle: a long wall with round towers and the keep.
-    castle = [box("stone", -24, 24, -8, 8, -5.0, 11.0), box("stone", -9, 9, -7, 7, 11.0, 19.0), box("stone", -26, -18, -10, -1, -5.0, 15.0)]
+    # The castle: a long wall with round towers and the keep, its crown broken by the years.
+    random = Random(12)
+
+    def broken(role, x0, x1, y0, y1, high, step=1.6, bite=1.1):
+        """The top of a wall, of which every piece has lost another share."""
+        crest, out = 0.0, []
+        for i in range(round((x1 - x0) / step)):
+            crest = 0.6 * crest + random.uniform(-bite, 0.35 * bite)
+            out.append(box(role, x0 + i * step, x0 + (i + 1) * step, y0, y1, high - 4.0, high + max(crest, -3.0)))
+        return out
+
+    def tower(x, y, high, radius=5.0):
+        """A round tower on a spreading foot, with what is left of its battlements."""
+        rings = [(radius + 1.6, -9.0), (radius + 1.0, -5.0), (radius + 0.25, 1.5), (radius, high)]
+        slits = [(turn, 0.45, z, z + 1.7, "dark") for turn, z in ((-20, 0.45 * high), (30, 0.7 * high)) if high > 9]
+        out = [(role, [(a + x, b + y, c) for a, b, c in v], f) for role, v, f in shell("ochre", rings, slits, 64, deep=0.7)]
+        out.append(loft("ochre", [(x, y, radius + 0.02, radius + 0.02, high - 1.6), (x, y, radius + 0.3, radius + 0.3, high - 1.3), (x, y, radius + 0.3, radius + 0.3, high - 0.1)], 64))
+        for i in range(14):
+            a = math.tau * i / 14
+            if random.random() < 0.7:
+                bx, by, w = x + (radius - 0.15) * math.cos(a), y + (radius - 0.15) * math.sin(a), 0.65
+                out.append(box("ochre", bx - w, bx + w, by - w, by + w, high - 0.4, high + random.uniform(0.4, 1.5)))
+        return out
+
+    slots = [(x, x + 0.7, 6.0, 7.8) for x in (-14.0, -7.5, 8.0, 14.5)]
+    castle = [pierced("ochre", -24, 24, -9.0, 9.0, -8.0, slots, 0.8), box("ochre", -24, 24, -7.1, 8, -9.0, 9.0), box("ochre", -9, 9, -7, 7, 9.0, 16.0),
+              box("ochre", -26, -18, -10, -1, -9.0, 12.0)]
+    castle += [box("dark", a, b, -7.2, -7.12, low, high) for a, b, low, high in slots]
+    castle += broken("ochre", -24, 24, -8.0, -6.6, 11.0) + broken("ochre", -9, 9, -7.0, -5.8, 19.0) + broken("ochre", -26, -18, -10.0, -8.8, 15.0)
     for x, y, high in ((-24, -8, 13.0), (24, -8, 14.0), (24, 8, 13.0), (-2, -9, 15.0), (10, 5, 23.0)):
-        castle += [drum("stone", x, y, 5.0, -5.0, high), drum("stone", x, y, 5.4, high, high + 1.0)]
-    castle += [box("window", x, x + 0.8, -8.1, -8.0, 6.0, 7.6) for x in (-14.0, -7.0, 8.0, 15.0)]
-    found.append(stand(472, 8, castle, 20))
-    for bearing, away, count, spread, seed in ((128.0, 560.0, 90, 110.0, 21), (112.0, 820.0, 140, 170.0, 22), (176.0, 900.0, 80, 130.0, 23)):
-        found += village(bearing, away, count, spread, seed, ("tile",), ("white", "white", "plaster"))
+        castle += tower(x, y, high)
+    found.append(stand(*CASTLE[:2], castle, CASTLE[2]))
+    for bearing, away, radius, seed in ((128.0, 590.0, 150.0, 21), (112.0, 850.0, 210.0, 22), (176.0, 900.0, 150.0, 23)):
+        found += pueblo(bearing, away, radius, seed)
+    return found
+
+
+def pueblo(bearing, away, radius, seed):
+    """A town of La Mancha: low whitewashed houses wall to wall along the streets, with yards behind them."""
+    random = Random(seed)
+    east, north = away * math.sin(math.radians(bearing)), away * math.cos(math.radians(bearing))
+    turn = math.radians(random.uniform(-35, 35))
+    found = []
+    row = -radius
+    while row < radius:
+        at, bend = -radius * 1.4, random.uniform(-0.05, 0.05)
+        while at < radius * 1.4:
+            long, deep = random.uniform(8, 17), random.uniform(7.5, 10.5)
+            at += long
+            # Its edge is ragged, and side streets and squares cut the rows.
+            if math.hypot(at / 1.3, row) > radius * random.uniform(0.72, 1.05) or random.random() < 0.10:
+                at += random.uniform(3, 9)
+                continue
+            side = row + bend * at + random.uniform(-0.5, 0.5)
+            a, b = at - long / 2, side
+            px, py = east + a * math.cos(turn) - b * math.sin(turn), north + a * math.sin(turn) + b * math.cos(turn)
+            walls = random.choice((3.2, 3.6, 5.8, 6.2, 6.4))
+            wall = random.choice(("limed", "limed", "limed", "plaster"))
+            parts = house(long, deep, walls, random.uniform(0.17, 0.24) * deep, random.choice((2, 3, 4)), wall, "clay", size=(0.8, 1.2), fine=away < 700)
+            # A yard behind a wall, some with a shed.
+            back = deep / 2 + random.uniform(5, 9)
+            parts += [box("limed", -long / 2, long / 2, back, back + 0.4, -3.0, 2.2), box("limed", long / 2 - 0.4, long / 2, deep / 2, back, -3.0, 2.2)]
+            if random.random() < 0.5:
+                parts += [box(wall, -long / 2, -long / 2 + 4.5, deep / 2, back, -3.0, 2.6), box("clay", -long / 2 - 0.2, -long / 2 + 4.8, deep / 2, back + 0.3, 2.6, 2.9)]
+            parts = lift(parts, 0.8)
+            if random.random() < 0.18:
+                parts.append(("shrub", [(random.uniform(-0.3, 0.3) * long, deep / 2 + 3.0, random.uniform(3.0, 6.5))], []))
+            distance, heading = math.hypot(px, py), math.degrees(math.atan2(px, py))
+            # sites() turns a house towards the camera; this keeps it along its street.
+            found.append((heading, distance, math.degrees(turn) + heading, parts))
+        row += random.uniform(24, 29)
     return found
 
 
 # Where a town or a viewpoint keeps the woods away: bearing from the camera, metres, radius and how much of it is paved.
-CLEARINGS = {"vratno": [(6, 250, 190.0, 0.0), (6, 700, 320.0, 0.0), (6, 1400, 450.0, 0.0)], "fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900, 750.0, 0.75), (196, 3300, 1000.0, 0.75)]}
+CLEARINGS = {"consuegra": [(128, 590, 190.0, 0.55), (112, 850, 260.0, 0.55), (176, 900, 190.0, 0.55)], "vratno": [(6, 250, 190.0, 0.0), (6, 700, 320.0, 0.0), (6, 1400, 450.0, 0.0)], "fuji": [(196, 90, 150.0, 0.0), (196, 900, 420.0, 0.75), (196, 1900, 750.0, 0.75), (196, 3300, 1000.0, 0.75)]}
 # Terraces the DEM is too coarse for: bearing, metres, level above sea and radius of the flat top.
 MOUNDS = {"fuji": [(180, 80, 875.0, 14.0)]}
 

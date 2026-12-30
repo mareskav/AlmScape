@@ -274,7 +274,15 @@ def ridge(x, y):
     bare = smooth(0.54, 0.66, fractal(x, y, 16, 4, 145)) * smooth(10, 30, off) * smooth(260, 130, off)
     # Olive groves and stone pines in patches on the plain.
     trees = 0.45 * smooth(0.60, 0.66, fractal(x, y, 120, 4, 146)) * smooth(230, 420, off)
-    return z, trees, bare
+    # The crest is narrower than the castle, which stands on a crag of its own, level under all its walls.
+    there, right, turn, long, deep = buildings.CASTLE
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    u, w = (aside - right) * c + (ahead - there) * s, (ahead - there) * c - (aside - right) * s
+    outside = np.hypot(np.maximum(np.abs(u) - long, 0), np.maximum(np.abs(w) - deep, 0))
+    level = z.flat[np.argmin(np.hypot(u, w))]
+    crag = level - 1.7 * np.maximum(outside - 1.5, 0) + 9 * (fractal(x, y, 16, 4, 147) - 0.5) * smooth(1, 9, outside)
+    bare = np.maximum(bare, smooth(-1.0, 1.5, crag - z) * smooth(1.5, 5, outside + 5 * (fractal(x, y, 9, 3, 148) - 0.5)))
+    return np.maximum(z, crag), trees, bare
 
 
 def headland(x, y):
@@ -1135,36 +1143,50 @@ def materials(kind, classes, lie):
 # What buildings are made of: two colours, between which every building has its own, the pattern (height and width
 # of a course in metres, how much one piece differs from the next, how dark the joint is) and how dirty it gets.
 PAINTS = {
-    "dark": ((0.085, 0.066, 0.052), (0.120, 0.095, 0.075), (0.25, 3.0, 0.3, 0.3), 0.3),
-    "wood": ((0.200, 0.135, 0.085), (0.130, 0.090, 0.060), (0.20, 3.0, 0.4, 0.4), 0.5),
-    "slate": ((0.090, 0.097, 0.110), (0.170, 0.155, 0.140), (0.32, 0.40, 0.5, 0.45), 0.4),
-    "tile": ((0.300, 0.130, 0.080), (0.170, 0.092, 0.072), (0.33, 0.36, 0.5, 0.45), 0.7),
-    "red": ((0.215, 0.088, 0.070), (0.185, 0.080, 0.066), (0.26, 0.45, 0.45, 0.4), 0.6),
+    "dark": ((0.075, 0.062, 0.052), (0.110, 0.092, 0.076), ("board", 0.25, 3.0, 0.3, 0.008), 0.4),
+    "wood": ((0.205, 0.150, 0.102), (0.140, 0.108, 0.080), ("board", 0.18, 3.2, 0.4, 0.010), 0.7),
+    "oak": ((0.160, 0.112, 0.074), (0.110, 0.082, 0.060), ("plank", 0.15, 4.0, 0.35, 0.010), 0.8),     # doors
+    "log": ((0.120, 0.082, 0.054), (0.092, 0.066, 0.047), ("log", 0.27, 5.0, 0.3, 0.050), 0.7),
+    "slate": ((0.090, 0.095, 0.105), (0.150, 0.142, 0.132), ("lap", 0.22, 0.26, 0.5, 0.020), 0.7),
+    "tile": ((0.265, 0.125, 0.082), (0.180, 0.100, 0.076), ("pan", 0.33, 0.25, 0.5, 0.045), 1.0),
+    "red": ((0.185, 0.080, 0.056), (0.130, 0.068, 0.054), ("lap", 0.17, 0.22, 0.5, 0.018), 0.8),
     "lacquer": ((0.340, 0.062, 0.036), (0.300, 0.056, 0.034), None, 0.7),
-    "green": ((0.045, 0.095, 0.060), (0.045, 0.095, 0.060), None, 0.4),
+    "green": ((0.040, 0.082, 0.055), (0.040, 0.082, 0.055), ("plank", 0.16, 3.0, 0.15, 0.008), 0.5),
+    "iron": ((0.034, 0.035, 0.037), (0.050, 0.050, 0.050), None, 0.8),
     "gold": ((0.480, 0.340, 0.110), (0.480, 0.340, 0.110), None, 0.4),
-    "brick": ((0.265, 0.112, 0.074), (0.200, 0.092, 0.066), (0.13, 0.40, 0.55, -0.35), 0.7),
-    "thatch": ((0.215, 0.182, 0.135), (0.165, 0.145, 0.118), (0.9, 0.12, 0.25, 0.12), 0.9),
-    "white": ((0.740, 0.735, 0.710), (0.680, 0.690, 0.690), (0.21, 4.0, 0.08, 0.38), 0.5),
-    "chalk": ((0.690, 0.680, 0.650), (0.690, 0.680, 0.650), None, 1.0),
-    "fence": ((0.600, 0.590, 0.560), (0.600, 0.590, 0.560), None, 0.8),   # its heights are above the ground under it
-    "trim": ((0.720, 0.710, 0.680), (0.660, 0.655, 0.630), None, 0.35),
-    "plaster": ((0.680, 0.610, 0.490), (0.580, 0.575, 0.550), None, 0.8),
+    "brick": ((0.250, 0.122, 0.086), (0.185, 0.098, 0.074), ("bond", 0.075, 0.23, 0.6, 0.010), 0.9),
+    "thatch": ((0.180, 0.155, 0.118), (0.135, 0.122, 0.100), ("straw", 0.9, 0.12, 0.25, 0.050), 1.1),
+    "white": ((0.710, 0.705, 0.680), (0.660, 0.665, 0.655), ("lap", 0.13, 4.0, 0.08, 0.020), 0.6),
+    "chalk": ((0.680, 0.665, 0.625), (0.680, 0.665, 0.625), ("coat", 0.32, 0.48, 0.10, 0.028), 1.0),     # whitewash over rubble
+    "render": ((0.560, 0.535, 0.475), (0.560, 0.535, 0.475), ("flaking", 0.30, 0.46, 0.45, 0.035), 1.3),  # plaster that lets the stone show
+    "cast": ((0.270, 0.058, 0.046), (0.270, 0.058, 0.046), ("plate", 1.5, 1.15, 0.10, 0.030), 0.8),       # painted iron
+    "enamel": ((0.690, 0.685, 0.665), (0.690, 0.685, 0.665), ("plate", 1.5, 1.15, 0.06, 0.030), 0.8),
+    "fence": ((0.560, 0.550, 0.520), (0.560, 0.550, 0.520), None, 0.8),   # its heights are above the ground under it
+    "trim": ((0.690, 0.680, 0.650), (0.640, 0.635, 0.610), None, 0.5),
+    "plaster": ((0.620, 0.560, 0.455), (0.550, 0.540, 0.510), ("coat", 0.32, 0.48, 0.04, 0.012), 1.0),
     "light": ((0.500, 0.495, 0.480), (0.400, 0.400, 0.395), None, 0.8),
-    "stone": ((0.430, 0.410, 0.365), (0.330, 0.320, 0.295), (0.45, 0.80, 0.45, 0.3), 0.9),
-    "lime": ((0.530, 0.490, 0.410), (0.430, 0.400, 0.340), (0.42, 0.75, 0.45, 0.22), 1.3),
+    "stone": ((0.385, 0.360, 0.310), (0.270, 0.258, 0.232), ("rubble", 0.24, 0.40, 0.6, 0.035), 1.0),
+    "lime": ((0.600, 0.565, 0.490), (0.450, 0.420, 0.360), ("ruin", 0.44, 0.78, 0.60, 0.070), 1.15),
+    "limed": ((0.800, 0.785, 0.745), (0.760, 0.745, 0.705), ("coat", 0.32, 0.48, 0.10, 0.034), 0.6),       # and limed again every spring
+    "ochre": ((0.660, 0.520, 0.330), (0.520, 0.415, 0.275), ("ruin", 0.38, 0.62, 0.34, 0.060), 0.9),      # the sandstone of La Mancha
+    "clay": ((0.390, 0.240, 0.150), (0.290, 0.195, 0.135), ("pan", 0.33, 0.25, 0.5, 0.045), 1.0),        # and its sunburnt tiles
     "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
-    "pool": ((0.012, 0.150, 0.150), (0.016, 0.175, 0.165), None, 0.0),
-    "moss": ((0.055, 0.125, 0.022), (0.200, 0.210, 0.045), None, 0.9),
+    "pool": ((0.016, 0.180, 0.176), (0.130, 0.440, 0.355), None, 0.0),      # deep and shallow
+    "moss": ((0.040, 0.070, 0.018), (0.150, 0.158, 0.048), None, 0.9),
     "wet": ((0.070, 0.072, 0.070), (0.125, 0.120, 0.110), None, 0.8),
-    "bark": ((0.060, 0.047, 0.036), (0.135, 0.115, 0.095), None, 0.8),
-    "stream": ((0.040, 0.062, 0.054), (0.760, 0.790, 0.800), None, 0.0),    # smooth and foaming, see flow()
-    "fall": ((0.700, 0.750, 0.770), (0.660, 0.720, 0.750), None, 0.0),
+    "tufa": ((0.130, 0.112, 0.080), (0.390, 0.350, 0.255), None, 0.9),      # wet and dry
+    "bark": ((0.062, 0.055, 0.045), (0.185, 0.168, 0.140), None, 0.8),
+    "stream": ((0.030, 0.050, 0.034), (0.640, 0.680, 0.670), None, 0.0),    # smooth and foaming, see flow()
+    "fall": ((0.360, 0.440, 0.420), (0.860, 0.890, 0.890), None, 0.0),      # a thin veil and foam, see strands()
+    "spray": ((0.600, 0.640, 0.640), (0.600, 0.640, 0.640), None, 0.0),
     "window": ((0.040, 0.050, 0.060), (0.055, 0.060, 0.065), None, 0.0),
 }
 
 
-ROUND = ("stream", "moss", "wet")     # what has no flat faces
+ROUND = ("stream", "moss", "wet", "tufa", "bark", "fall")     # what has no flat faces
+SHAPED = ROUND + ("spray", "pool")      # and what brings its own shape
+STONY = ("moss", "wet", "tufa")
+SHEER = ("fall", "spray")        # what lets through what is behind it
 AROUND = (0.42, 0.42, 0.37)
 
 
@@ -1173,62 +1195,225 @@ def flow(m):
     at = m.node("ShaderNodeAttribute", attribute_name="facade").outputs["Vector"]     # across, along, whiteness
     split = m.node("ShaderNodeSeparateXYZ")
     m.feed(split.inputs[0], at)
-    broad = m.noise(m.vector("MULTIPLY", at, (1.0, 0.24, 0.0)), 1.5, 5, 0.6)
+    broad = m.noise(m.vector("MULTIPLY", at, (1.0, 0.15, 0.0)), 1.3, 3, 0.5)
     # Its threads wander with the water rather than run dead straight.
-    bent = m.vector("ADD", m.vector("MULTIPLY", at, (1.0, 0.13, 0.0)), m.vector("MULTIPLY", m.grey(broad), (0.9, 0.0, 0.0)))
-    threads = m.noise(bent, 7.0, 4, 0.65)
-    foam = m.math("ADD", split.outputs[2], m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", broad, 0.5), 2.0),
-                                                  m.math("MULTIPLY", m.math("SUBTRACT", threads, 0.5), 1.3)))
-    return m.math("MINIMUM", m.math("MAXIMUM", m.math("DIVIDE", m.math("SUBTRACT", foam, 0.10), 0.80), 0.0), 1.0)
+    bent = m.vector("ADD", m.vector("MULTIPLY", at, (1.0, 0.075, 0.0)), m.vector("MULTIPLY", m.grey(broad), (0.7, 0.0, 0.0)))
+    threads = m.noise(bent, 6.0, 5, 0.62)
+    foam = m.math("ADD", split.outputs[2], m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", broad, 0.5), 1.1),
+                                                  m.math("MULTIPLY", m.math("SUBTRACT", threads, 0.5), 1.5)))
+    # Thin foam lets the dark water through: only the thickest is white.
+    return m.math("POWER", ramp(m, foam, 0.06, 1.05), 1.25)
+
+
+def strands(m, role):
+    """How dense falling water is, 0 where the rock shows: it comes down in strands that split on every lobe."""
+    at, _, down, white = facade(m)
+    if role == "spray":
+        return m.math("MULTIPLY", white, ramp(m, m.noise(m.vector("MULTIPLY", at, (0.45, 0.45, 0.0)), 1.0, 4, 0.55), 0.25, 0.75))
+    sway = m.vector("MULTIPLY", m.grey(m.math("SUBTRACT", m.noise(m.vector("MULTIPLY", at, (0.7, 0.35, 0.0)), 1.0, 3, 0.55), 0.5)), (0.8, 0.0, 0.0))
+    at = m.vector("ADD", m.vector("MULTIPLY", at, (1.0, 1.0, 0.0)), sway)
+    broad = m.noise(m.vector("MULTIPLY", at, (1.3, 0.16, 0.0)), 1.0, 4, 0.6)
+    fine = m.noise(m.vector("MULTIPLY", at, (6.5, 0.45, 0.0)), 1.0, 4, 0.7)
+    dense = m.math("ADD", white, m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", broad, 0.5), 2.0), m.math("MULTIPLY", m.math("SUBTRACT", fine, 0.5), 1.1)))
+    # Never any where the net itself says there is none.
+    return m.math("MULTIPLY", ramp(m, dense, 0.15, 0.80), ramp(m, white, 0.0, 0.18))
+
+
+def within(m, value, low=0.0, high=1.0):
+    return m.math("MINIMUM", m.math("MAXIMUM", value, low), high)
+
+
+def ramp(m, value, start, end):
+    """From 0 at start to 1 at end."""
+    return within(m, m.math("MULTIPLY", m.math("SUBTRACT", value, start), 1 / (end - start)))
+
+
+def blend(m, one, two, share):
+    return m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(share)))
+
+
+def facade(m):
+    """The place on a face: the vector itself, metres along it, up it and above the foot. From raise_buildings()."""
+    vector = m.node("ShaderNodeAttribute", attribute_name="facade").outputs["Vector"]
+    split = m.node("ShaderNodeSeparateXYZ")
+    m.feed(split.inputs[0], vector)
+    return vector, *split.outputs
+
+
+def pieces(m, along, up, tall, wide, rubble=False, mortar=0.02):
+    """The stones, bricks or tiles of a wall: a random number for each, and how near its joint a point is, 0 to 1."""
+    luck = m.math("MULTIPLY", m.attribute("luck", "GEOMETRY"), 100)
+    at = m.node("ShaderNodeCombineXYZ")
+    if rubble:
+        m.feed(at.inputs[0], m.math("ADD", m.math("DIVIDE", along, wide), luck))
+        m.feed(at.inputs[1], m.math("DIVIDE", up, tall))
+        cell, edge = (m.node("ShaderNodeTexVoronoi", voronoi_dimensions="2D", feature=feature) for feature in ("F1", "DISTANCE_TO_EDGE"))
+        for node in (cell, edge):
+            m.feed(node.inputs["Vector"], at.outputs[0])
+            node.inputs["Scale"].default_value = 1.0
+            node.inputs["Randomness"].default_value = 0.8
+        split = m.node("ShaderNodeSeparateXYZ")
+        m.feed(split.inputs[0], cell.outputs["Color"])
+        return split.outputs[0], ramp(m, edge.outputs["Distance"], 2.2 * mortar / tall, 0.4 * mortar / tall)
+    row = m.math("DIVIDE", up, tall)
+    number = m.math("FLOOR", row)
+    # Every other course starts half a piece further on.
+    column = m.math("ADD", m.math("DIVIDE", along, wide), m.math("MULTIPLY", number, 0.5))
+    m.feed(at.inputs[0], m.math("FLOOR", column))
+    m.feed(at.inputs[1], number)
+    m.feed(at.inputs[2], luck)
+    each = m.node("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+    m.feed(each.inputs["Vector"], at.outputs[0])
+    edges = [m.math("MULTIPLY", m.math("SUBTRACT", 0.5, m.math("ABSOLUTE", m.math("SUBTRACT", m.math("FRACT", value), 0.5))), size)
+             for value, size in ((row, tall), (column, wide))]
+    return each.outputs["Value"], ramp(m, m.math("MINIMUM", *edges), 0.9 * mortar, 0.3 * mortar)
+
+
+def bare(m):
+    """Where the plaster has come off a wall: at its foot first, and in patches higher up."""
+    vector, _, _, high = facade(m)
+    patch = m.noise(m.vector("ADD", vector, (31, 7, 0)), 0.55, 6, 0.6)
+    return ramp(m, m.math("ADD", patch, m.math("MULTIPLY", ramp(m, high, 2.2, 0.2), 0.20)), 0.63, 0.67)
+
+
+def finish(m, role):
+    """What a wall or roof is made of, for its colour and its relief alike: the brightness of its pieces, how much of a
+    joint there is, and the height of the surface in metres."""
+    kind, tall, wide, differ, depth = PAINTS[role][2]
+    vector, along, up, high = facade(m)
+    here = m.geometry.outputs["Position"]
+    if kind in ("rubble", "ruin", "coat", "flaking"):
+        # Laid by eye: no course is quite level.
+        for axis, seed in enumerate((1.7, 9.3)):
+            bent = m.math("MULTIPLY", m.math("SUBTRACT", m.noise(m.vector("ADD", vector, (seed, seed, seed)), 0.8, 3, 0.55), 0.5), 0.6)
+            along, up = (m.math("ADD", along, bent), up) if axis == 0 else (along, m.math("ADD", up, bent))
+        each, joint = pieces(m, along, up, tall, wide, True)
+        # Here and there the mortar is flush with the stones or smeared over them.
+        joint = m.math("MULTIPLY", joint, m.math("ADD", 0.15, m.math("MULTIPLY", ramp(m, m.noise(m.vector("ADD", vector, (3, 8, 0)), 0.9, 5, 0.65), 0.36, 0.62), 0.85)))
+        rough = m.noise(here, 3.0, 5, 0.65)
+        height = m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", m.math("MULTIPLY", each, 0.7), joint), 0.5), m.math("MULTIPLY", rough, 1.3))
+        if kind == "ruin":
+            # Centuries without a roof have eaten hollows into it.
+            hollow = m.noise(m.vector("ADD", here, (7, 7, 7)), 0.33, 6, 0.62)
+            shade = m.math("MULTIPLY", shaded(m, each, joint, differ, 0.42), m.math("ADD", 0.52, m.math("MULTIPLY", hollow, 0.96)))
+            return shade, joint, m.math("ADD", m.math("MULTIPLY", height, depth), m.math("MULTIPLY", hollow, 0.8))
+        if kind == "rubble":
+            return shaded(m, each, joint, differ, 0.42), joint, m.math("MULTIPLY", height, depth)
+        # A coat of lime over the stones: they only just show through it, and it waves by itself.
+        wave = m.math("ADD", m.math("MULTIPLY", m.noise(here, 0.9, 4, 0.55), 1.8), m.math("MULTIPLY", height, 0.18))
+        if kind == "coat":
+            return shaded(m, each, joint, differ, 0.05), joint, m.math("MULTIPLY", wave, depth)
+        off = bare(m)
+        shade = m.math("ADD", m.math("MULTIPLY", shaded(m, each, joint, differ, 0.35), off), m.math("SUBTRACT", 1.0, off))
+        height = m.math("ADD", m.math("MULTIPLY", height, off), m.math("MULTIPLY", m.math("ADD", wave, 1.2), m.math("SUBTRACT", 1.0, off)))
+        return shade, joint, m.math("MULTIPLY", height, depth)
+    if kind == "straw":
+        # Reed laid down the slope, combed even but never quite.
+        lines = m.noise(m.vector("MULTIPLY", vector, (9.0, 0.7, 0.0)), 1.0, 5, 0.75)
+        broad = m.noise(m.vector("MULTIPLY", vector, (1.2, 0.8, 0.0)), 1.0, 4, 0.6)
+        shade = m.math("ADD", 0.45, m.math("MULTIPLY", lines, 1.1))
+        return shade, 0.0, m.math("MULTIPLY", m.math("ADD", lines, m.math("MULTIPLY", broad, 2.0)), depth)
+    if kind == "plank":
+        along, up = up, along
+    each, joint = pieces(m, along, up, tall, wide, mortar={"bond": 0.013, "plate": 0.035, "log": 0.05}.get(kind, 0.016))
+    part = m.math("FRACT", m.math("DIVIDE", up, tall))
+    fine = m.noise(here, 9.0, 4, 0.7)
+    if kind == "bond":
+        shade, height = shaded(m, each, joint, differ, 0.0), m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", each, 0.5), 0.5), m.math("SUBTRACT", m.math("MULTIPLY", fine, 0.8), joint))
+    elif kind == "lap":
+        # Each lies on the one below, thickest at its lower edge, and shades the top of that.
+        shade = shaded(m, each, m.math("MULTIPLY", ramp(m, part, 0.80, 1.0), 1.0), differ, 0.38)
+        height = m.math("ADD", m.math("SUBTRACT", 1.0, part), m.math("ADD", m.math("MULTIPLY", each, 0.35), m.math("MULTIPLY", fine, 0.25)))
+    elif kind == "pan":
+        # The hollows between the rolls of the tiles run straight down the roof, so its columns do not alternate.
+        roll = m.math("SINE", m.math("MULTIPLY", m.math("DIVIDE", along, wide), math.tau))
+        each = pieces(m, m.math("SUBTRACT", along, m.math("MULTIPLY", m.math("FLOOR", m.math("DIVIDE", up, tall)), 0.5 * wide)), up, tall, wide)[0]
+        shade = m.math("MULTIPLY", shaded(m, each, ramp(m, part, 0.84, 1.0), differ, 0.4), m.math("ADD", 0.93, m.math("MULTIPLY", roll, 0.14)))
+        height = m.math("ADD", m.math("MULTIPLY", roll, 0.42), m.math("ADD", m.math("SUBTRACT", 1.0, part), m.math("MULTIPLY", each, 0.3)))
+    elif kind == "log":
+        bow = m.math("SQRT", m.math("MAXIMUM", m.math("SUBTRACT", 1.0, m.math("POWER", m.math("ABSOLUTE", m.math("SUBTRACT", m.math("MULTIPLY", part, 2.0), 1.0)), 2.0)), 0.0))
+        shade, height = m.math("ADD", 0.8, m.math("MULTIPLY", each, differ)), bow
+        joint = ramp(m, bow, 0.62, 0.45)
+    elif kind == "plate":
+        shade, height = shaded(m, each, joint, differ, 0.25), m.math("ADD", joint, m.math("MULTIPLY", m.noise(here, 1.4, 3, 0.5), 0.5))
+    else:
+        # The grain of a board runs along it.
+        grain = m.noise(m.vector("MULTIPLY", vector, (0.8, 14.0, 0.0) if kind == "board" else (14.0, 0.8, 0.0)), 1.0, 4, 0.7)
+        shade = m.math("MULTIPLY", shaded(m, each, joint, differ, 0.5), m.math("ADD", 0.6, m.math("MULTIPLY", grain, 0.8)))
+        height = m.math("ADD", m.math("SUBTRACT", m.math("MULTIPLY", each, 0.5), joint), m.math("MULTIPLY", grain, 0.4))
+    return shade, joint, m.math("MULTIPLY", height, depth)
+
+
+def shaded(m, each, joint, differ, dark):
+    """The brightness of pieces that differ this much, with joints darker by a share."""
+    return m.math("MULTIPLY", m.math("ADD", m.math("MULTIPLY", each, differ), 1 - differ / 2), m.math("SUBTRACT", 1.0, m.math("MULTIPLY", joint, dark)))
 
 
 def paint(m, role):
-    """The colour of a part of a building, as its square root, which is fairer to the dark ones: courses of brick,
-    boards or tiles, stains, dirt near the ground and the shade in every corner. Its place on the face and its height
-    come from raise_buildings()."""
+    """The colour of a part of a building, as its square root, which is fairer to the dark ones: its pieces, stains,
+    what the rain and the years have left on it and the shade in every corner."""
     one, two, courses, dirt = PAINTS[role]
-    place_, luck = m.node("ShaderNodeAttribute", attribute_name="facade").outputs["Vector"], m.attribute("luck", "GEOMETRY")
-    split = m.node("ShaderNodeSeparateXYZ")
-    m.feed(split.inputs[0], place_)
-    along, up, high = split.outputs
-    shade = 1.0
+    vector, along, up, high = facade(m)
+    here, luck = m.geometry.outputs["Position"], m.attribute("luck", "GEOMETRY")
+    kind = courses[0] if courses else None
+    shade, joint = 1.0, 0.0
+    spread = blend(m, one, two, luck)
     if courses:
-        tall, wide, differ, joint = courses
-        if role == "lime":
-            # Rubble as it came from the rock, in courses that no one drew with a line. Of its render only patches are left.
-            for axis, seed in ((0, 1.7), (1, 9.3)):
-                bent = m.math("MULTIPLY", m.math("SUBTRACT", m.noise(m.vector("ADD", place_, (seed, seed, seed)), 1.1, 3, 0.6), 0.5), 1.5)
-                along, up = (m.math("ADD", along, bent), up) if axis == 0 else (along, m.math("ADD", up, bent))
-            patch = m.noise(m.vector("ADD", m.geometry.outputs["Position"], (31, 7, 19)), 0.13, 5, 0.65)
-            render = m.math("MULTIPLY", m.math("SUBTRACT", patch, 0.52), 9.0)
-            render = m.math("MINIMUM", m.math("MAXIMUM", render, 0.0), 1.0)
-        row = m.math("DIVIDE", up, tall)
-        number = m.math("FLOOR", row)
-        piece = m.node("ShaderNodeCombineXYZ")
-        m.feed(piece.inputs[0], m.math("FLOOR", m.math("ADD", m.math("DIVIDE", along, wide), m.math("MULTIPLY", number, 0.5))))
-        m.feed(piece.inputs[1], number)
-        m.feed(piece.inputs[2], m.math("MULTIPLY", luck, 100))
-        each = m.node("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
-        m.feed(each.inputs["Vector"], piece.outputs[0])
-        shade = m.math("ADD", m.math("MULTIPLY", each.outputs["Value"], differ), 1 - differ / 2)
-        # The edge of a tile or board casts a shadow on the next; the mortar between bricks is pale.
-        shade = m.math("MULTIPLY", shade, m.math("SUBTRACT", 1.0, m.math("MULTIPLY", m.math("LESS_THAN", m.math("FRACT", row), 0.24), joint)))
-        if role == "lime":
-            shade = m.math("ADD", m.math("MULTIPLY", shade, m.math("SUBTRACT", 1.0, render)), m.math("MULTIPLY", render, 1.16))
+        shade, joint, _ = finish(m, role)
+    if kind in ("rubble", "ruin", "bond", "pan", "lap") and role != "white":
+        # No two of its pieces came out of the same clay or the same bed.
+        spread = blend(m, spread, m.vector("ADD", m.vector("MULTIPLY", one, (0.5, 0.5, 0.5)), m.vector("MULTIPLY", two, (0.5, 0.5, 0.5))), 0.5)
+        spread = blend(m, spread, two, m.math("MULTIPLY", m.noise(m.vector("ADD", here, (5, 1, 8)), 0.8, 4, 0.6), 0.8))
+    if kind == "bond":
+        spread = blend(m, spread, (0.40, 0.37, 0.32), m.math("MULTIPLY", joint, 0.75))
+    if kind == "log":
+        spread = blend(m, spread, (0.46, 0.43, 0.36), joint)
+    if kind == "flaking":
+        spread = blend(m, spread, (0.30, 0.265, 0.21), bare(m))
     if dirt:
-        spots = m.noise(m.vector("ADD", m.geometry.outputs["Position"], (3, 5, 7)), 0.45, 5, 0.62)
-        runs = m.noise(m.vector("MULTIPLY", place_, (2.6, 0.16, 0.16)), 1.0, 4, 0.6)
-        for pattern, much in ((spots, 0.9), (runs, 0.7)):
+        spots = m.noise(m.vector("ADD", here, (3, 5, 7)), 0.45, 6, 0.65)
+        broad = m.noise(m.vector("ADD", here, (13, 2, 9)), 0.11, 3, 0.55)
+        runs = m.noise(m.vector("MULTIPLY", vector, (2.2, 0.12, 0.0)), 1.0, 4, 0.6)
+        bright = one[1] > 0.45
+        for pattern, much in ((spots, 0.7 if bright else 0.9), (runs, 0.6), (broad, 0.7 if bright else 0.9)):
             shade = m.math("MULTIPLY", shade, m.math("ADD", m.math("MULTIPLY", pattern, much * dirt), 1 - 0.5 * much * dirt))
-        # Rain splashes the soil up the foot of a wall.
-        foot = m.math("MAXIMUM", m.math("SUBTRACT", 1.0, m.math("DIVIDE", m.math("MAXIMUM", high, 0.0), m.math("ADD", 0.4, m.math("MULTIPLY", runs, 1.6)))), 0.0)
-        shade = m.math("MULTIPLY", shade, m.math("SUBTRACT", 1.0, m.math("MULTIPLY", foot, 0.45 * dirt)))
+        if kind in ("rubble", "ruin", "pan", "lap", "straw", "coat", "flaking") and role != "white":
+            # Grey lichen, and moss where the water stays.
+            old = m.noise(m.vector("ADD", here, (41, 3, 17)), 1.3, 6, 0.72)
+            spread = blend(m, spread, (0.26, 0.255, 0.215), m.math("MULTIPLY", ramp(m, old, 0.50, 0.74), {"red": 0.22, "tile": 0.3}.get(role, 0.12 if bright else 0.45)))
+            spread = blend(m, spread, (0.085, 0.100, 0.045), m.math("MULTIPLY", ramp(m, m.math("MULTIPLY", m.math("ADD", spots, runs), 0.5), 0.54, 0.68), 0.12 if bright else 0.5))
+        # Rain splashes the soil up the foot of a wall, and the damp in it grows green.
+        foot = within(m, m.math("SUBTRACT", 1.0, m.math("DIVIDE", m.math("MAXIMUM", high, 0.0), m.math("ADD", 0.15, m.math("MULTIPLY", spots, 2.4)))))
+        spread = blend(m, spread, (0.150, 0.145, 0.090), m.math("MULTIPLY", foot, min(0.55 * dirt, 0.7)))
     near = m.node("ShaderNodeAmbientOcclusion", samples=4)
     near.inputs["Distance"].default_value = 0.8
-    shade = m.math("MULTIPLY", shade, m.math("ADD", 0.52, m.math("MULTIPLY", near.outputs["AO"], 0.48)))
-    spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(luck)))
+    shade = m.math("MULTIPLY", shade, m.math("ADD", 0.45, m.math("MULTIPLY", near.outputs["AO"], 0.55)))
     if role == "stream":
         spread = m.vector("ADD", one, m.vector("MULTIPLY", m.vector("SUBTRACT", two, one), m.grey(flow(m))))
+    if role in SHEER:
+        spread, shade = blend(m, one, two, strands(m, role)), 1.0
+    if role == "pool":
+        # Pale lime shows through the shallows, whose edges wander.
+        depth = m.math("ADD", high, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(m.vector("MULTIPLY", here, (1.0, 1.0, 0.0)), 0.07, 5, 0.6), 0.5), 1.3))
+        spread, shade = blend(m, one, two, ramp(m, depth, 0.05, 1.05)), 1.0
+    if role == "tufa":
+        # Curtains of moss hang from the brim and the lobes, the stone between them is brown and wet or pale and dry.
+        long = m.vector("MULTIPLY", here, (1.0, 1.0, 0.28))
+        veins, fine = m.noise(long, 1.1, 6, 0.65), m.noise(here, 6.0, 4, 0.7)
+        upright = m.node("ShaderNodeSeparateXYZ")
+        m.feed(upright.inputs[0], m.geometry.outputs["Normal"])
+        green = ramp(m, m.math("ADD", m.math("MULTIPLY", upright.outputs["Z"], 0.55), m.noise(m.vector("ADD", long, (9, 4, 1)), 0.55, 6, 0.62)), 0.44, 0.62)
+        spread = blend(m, one, two, ramp(m, veins, 0.42, 0.68))
+        spread = blend(m, spread, blend(m, (0.060, 0.098, 0.022), (0.185, 0.215, 0.060), ramp(m, m.noise(here, 1.6, 4, 0.6), 0.3, 0.7)), m.math("MULTIPLY", green, 0.9))
+        shade = m.math("MULTIPLY", m.math("ADD", 0.35, m.math("MULTIPLY", near.outputs["AO"], 0.65)), m.math("ADD", 0.45, m.math("MULTIPLY", fine, 1.1)))
+    if role == "bark":
+        # Furrows and plates that run up the trunk, grey lichen in patches, and moss at the foot.
+        furrow = m.noise(m.vector("MULTIPLY", vector, (1.0, 0.16, 0.0)), 14.0, 4, 0.7)
+        patch = ramp(m, m.noise(here, 1.6, 5, 0.65), 0.50, 0.62)
+        spread = blend(m, blend(m, one, two, ramp(m, furrow, 0.35, 0.65)), (0.255, 0.260, 0.225), m.math("MULTIPLY", patch, 0.55))
+        green = ramp(m, m.math("SUBTRACT", m.math("MULTIPLY", m.noise(m.vector("ADD", here, (6, 2, 3)), 1.4, 5, 0.65), 4.0), high), 0.9, 1.7)
+        spread = blend(m, spread, (0.085, 0.105, 0.030), m.math("MULTIPLY", green, 0.85))
+        shade = m.math("MULTIPLY", shade, m.math("ADD", 0.55, m.math("MULTIPLY", furrow, 0.9)))
     if role == "moss":
         # Cushions of moss, thickest on top, with the grey stone showing through down the sides.
         here = m.geometry.outputs["Position"]
@@ -1241,6 +1426,10 @@ def paint(m, role):
         rock = m.vector("MULTIPLY", (0.115, 0.108, 0.095), m.grey(m.math("ADD", fine, 0.45)))
         spread = m.vector("ADD", rock, m.vector("MULTIPLY", m.vector("SUBTRACT", spread, rock), m.grey(green)))
         shade = m.math("MULTIPLY", shade, m.math("ADD", m.math("MULTIPLY", fine, 1.4), 0.3))
+    if role in ("moss", "wet"):
+        # The stream keeps the foot of a rock wet, dark and bare.
+        wet = m.math("MULTIPLY", ramp(m, m.math("ADD", high, m.math("MULTIPLY", m.noise(here, 2.2, 4, 0.6), 0.25)), 0.36, 0.20), 0.85)
+        spread = blend(m, spread, (0.030, 0.028, 0.022), wet)
     root = m.node("ShaderNodeGamma")
     m.feed(root.inputs["Color"], m.vector("MULTIPLY", spread, m.grey(shade)))
     root.inputs["Gamma"].default_value = 0.5
@@ -1251,14 +1440,26 @@ def built_material(kind, role):
     """What the pass writes for a part of a building. Its material is 1, and only a window has a tone of 1."""
     m = Material(f"{role}-{kind}")
     if kind == "normal":
-        facing = m.geometry.outputs["True Normal"]
-        if role in ROUND:
-            facing = m.geometry.outputs["Normal"]
-        if role in ("moss", "wet"):
+        facing = m.geometry.outputs["Normal"]
+        if role in STONY or role in ("bark", "fall"):
             here = m.geometry.outputs["Position"]
             bump = m.node("ShaderNodeBump")
-            m.feed(bump.inputs["Height"], m.math("ADD", m.noise(here, 2.4, 6, 0.62), m.math("MULTIPLY", m.noise(here, 16.0, 3, 0.7), 0.25 if role == "moss" else 0.08)))
-            bump.inputs["Distance"].default_value = 0.30
+            if role == "bark":
+                height, deep = m.noise(m.vector("MULTIPLY", facade(m)[0], (1.0, 0.16, 0.0)), 14.0, 4, 0.7), 0.05
+            elif role == "fall":
+                height, deep = strands(m, role), 0.20
+            elif role == "tufa":
+                height, deep = m.noise(m.vector("MULTIPLY", here, (1.0, 1.0, 0.35)), 1.8, 7, 0.68), 0.9
+            else:
+                height, deep = m.math("ADD", m.noise(here, 2.4, 6, 0.62), m.math("MULTIPLY", m.noise(here, 16.0, 3, 0.7), 0.25 if role == "moss" else 0.08)), 0.36
+            m.feed(bump.inputs["Height"], height)
+            bump.inputs["Distance"].default_value = deep
+            facing = bump.outputs["Normal"]
+        if PAINTS[role][2]:
+            # The Sun of the hour lights every course and tile, which a painted wall does not get.
+            bump = m.node("ShaderNodeBump")
+            m.feed(bump.inputs["Height"], finish(m, role)[2])
+            bump.inputs["Distance"].default_value = 1.0
             facing = bump.outputs["Normal"]
         m.emit(m.vector("ADD", m.vector("MULTIPLY", facing, (0.5, 0.5, 0.5)), (0.5, 0.5, 0.5)))
     elif kind == "data":
@@ -1269,8 +1470,10 @@ def built_material(kind, role):
     elif kind == "relief":
         near = m.node("ShaderNodeAmbientOcclusion", samples=6)
         near.inputs["Distance"].default_value = 8
+        # The foam that floats on a lake hardly shades it, thin as it is.
+        open_ = 1.0 if role == "pool" else near.outputs["AO"]
         tone = m.math("MULTIPLY", flow(m), 0.5) if role == "stream" else 1.0 if role == "window" else 0.3
-        m.emit(near.outputs["AO"], tone, {"pool": 1.0, "stream": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
+        m.emit(open_, tone, {"pool": 1.0, "stream": 1.0, "fall": 0.6}.get(role, 0.0))   # water, for the shader
     elif kind == "paint":
         m.emit(paint(m, role))
     else:
@@ -1286,6 +1489,12 @@ def built_material(kind, role):
                 facing = both
             surface = facing.outputs[0]
         m.tree.links.new(surface, m.output.inputs["Surface"])
+    if role in SHEER:
+        mixed = m.node("ShaderNodeMixShader")
+        m.feed(mixed.inputs[0], strands(m, role))
+        m.tree.links.new(m.node("ShaderNodeBsdfTransparent").outputs[0], mixed.inputs[1])
+        m.tree.links.new(m.output.inputs["Surface"].links[0].from_socket, mixed.inputs[2])
+        m.tree.links.new(mixed.outputs[0], m.output.inputs["Surface"])
     return m.material
 
 
@@ -1317,9 +1526,13 @@ def clear_ground(share, x, y, found):
     for (east, north, _), turn, parts in found:
         points = np.array([v for role, vertices, _ in parts for v in vertices if role != "shrub"] or [(0, 0, 0)])
         right, deep = points[:, 0], points[:, 1]
-        u = (x - east) * math.cos(turn) + (y - north) * math.sin(turn)
-        w = -(x - east) * math.sin(turn) + (y - north) * math.cos(turn)
-        share[(u > right.min() - 8) & (u < right.max() + 8) & (w > deep.min() - 3) & (w < deep.max() + 8)] = 0
+        # Only the ground around it: a town has hundreds of houses and the grid millions of points.
+        reach = np.hypot(np.abs(right).max(), np.abs(deep).max()) + 12
+        rows, columns = (slice(max(int((at - reach - start) / STEP), 0), max(int((at + reach - start) / STEP) + 2, 0))
+                         for at, start in ((north, Y_RANGE[0]), (east, X_RANGE[0])))
+        across, along = x[rows, columns] - east, y[rows, columns] - north
+        u, w = across * math.cos(turn) + along * math.sin(turn), along * math.cos(turn) - across * math.sin(turn)
+        share[rows, columns][(u > right.min() - 8) & (u < right.max() + 8) & (w > deep.min() - 3) & (w < deep.max() + 8)] = 0
     return share
 
 
@@ -1339,11 +1552,16 @@ def raise_buildings(found, materials_of, z):
                 if kind == "fence":
                     vertices[first:] = [(px, py, float(bilinear(z, np.array([(py - Y_RANGE[0]) / STEP]), np.array([(px - X_RANGE[0]) / STEP]))[0]) + p[2])
                                         for (px, py, _), p in zip(vertices[first:], points)]
+                # Round a tower or a cone the courses run on from face to face.
+                mid = round_ = None
+                if len(sides) >= 80 and role not in SHAPED:
+                    mid = sum((Vector(p) for p in points), Vector()) / len(points)
+                    round_ = sum(math.hypot(p[0] - mid.x, p[1] - mid.y) for p in points) / len(points)
                 for side in sides:
                     faces.append(tuple(first + i for i in side))
                     lucks += [luck] * len(side)
-                    if kind == "stream":
-                        facade += [value for i in side for value in (points[i][3], points[i][1], points[i][4])]
+                    if len(points[side[0]]) > 3:      # it brings its own
+                        facade += [value for i in side for value in points[i][3:6]]
                         continue
                     # Metres along the face and up it, and above the foot.
                     corners = [Vector(points[i]) for i in side]
@@ -1352,10 +1570,19 @@ def raise_buildings(found, materials_of, z):
                     level = level.normalized() if level.length > 1e-3 * normal.length else Vector((1, 0, 0))
                     up = normal.normalized().cross(level)
                     up = -up if up.z < 0 else up
+                    if mid and abs(normal.normalized().z) < 0.98:
+                        start = math.atan2(corners[0].y - mid.y, corners[0].x - mid.x)
+                        turns = [start + math.remainder(math.atan2(p.y - mid.y, p.x - mid.x) - start, math.tau) for p in corners]
+                        facade += [value for p, a in zip(corners, turns) for value in (a * round_, (p - Vector((mid.x, mid.y, 0))).dot(up), p.z)]
+                        continue
                     facade += [value for p in corners for value in (p.dot(level), p.dot(up), p.z)]
         if not faces:
             continue
         mesh = new_mesh(f"built-{role}", vertices, faces, smooth_faces=role in ROUND)
+        if role not in SHAPED:
+            # Towers and caps are round, all other edges stay sharp.
+            mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
+            mesh.set_sharp_from_angle(angle=math.radians(24))
         mesh.attributes.new("facade", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", facade)
         mesh.attributes.new("luck", "FLOAT", "CORNER").data.foreach_set("value", lucks)
         mesh.materials.append(materials_of["data"][role])
