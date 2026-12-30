@@ -40,7 +40,7 @@ uniform float uStorm;
 uniform float uReeds;     // up to so many metres above the lake there is reed, not trees
 uniform float uFields;    // 1 in farmed country, where the open ground is a patchwork of fields
 uniform float uFalls;     // 1 where what is built includes pools and falling water, marked in the relief picture
-uniform float uStream;    // metres from the eye down to the water of a stream full of foam; 0 where there is none
+uniform float uStream;    // 1 where a stream full of foam runs towards the eye
 uniform float uWind;      // km/h across the picture, positive to the right
 uniform float uSquall;    // km/h the gusts reach above the mean wind
 uniform float uFallen;    // metres the snowflakes have gone
@@ -66,6 +66,7 @@ uniform sampler2D uData;
 uniform sampler2D uShadow;
 uniform sampler2D uRelief;
 uniform sampler2D uPaint;     // the colours of the buildings
+uniform sampler2D uFlow;      // the way of a stream, see flowing()
 uniform float uTanHalf;   // tangent of half the horizontal field of view
 uniform vec3 uWater;      // how much of the light deep water sends back
 uniform float uLake;      // metres above sea level
@@ -625,6 +626,46 @@ float building(vec2 t) {
   return share;
 }
 
+// Where the water of a stream comes from, see flow_picture() in scene/oirase.py: metres across the stream and seconds
+// down to the eye. A number is spread over the bytes, which the hardware would not filter. to: how much both change over one pixel.
+vec2 flowing(vec2 t, vec2 dx, vec2 dy, out vec2 to) {
+  vec2 size = vec2(textureSize(uFlow, 0)), at = t * size - 0.5, part = fract(at);
+  ivec2 corner = ivec2(floor(at)), last = ivec2(size) - 1;
+  vec2 found[4];
+  for (int i = 0; i < 4; i++) {
+    ivec3 bytes = ivec3(texelFetch(uFlow, clamp(corner + ivec2(i & 1, i >> 1), ivec2(0), last), 0).rgb * 255.0 + 0.5);
+    found[i] = vec2(bytes.r << 4 | bytes.g >> 4, (bytes.g & 15) << 8 | bytes.b) / vec2(200.0, 40.0);
+  }
+  to = abs(found[1] - found[0]) * dx.x * size.x + abs(found[2] - found[0]) * dy.y * size.y;
+  return mix(mix(found[0], found[1], part.x), mix(found[2], found[3], part.x), part.y);
+}
+
+// Noise around 0, gone where its cells are too small for the pixels.
+float strand(vec2 p, vec2 to) {
+  return (noise(p) - 0.5) * smoothstep(1.0, 0.35, max(to.x, to.y));
+}
+
+bool level(vec2 t) {
+  // The walk over the water is as level, and its side is thinner than any step.
+  return textureLod(uNormal, t, 1.0).b > 0.96 || textureLod(uNormal, t + vec2(0.0, 0.012), 1.0).b > 0.96;
+}
+
+// What a pool shows upside down, unlit, and in alpha whether it is land at all. The shore above the point is looked for,
+// as the distances in the picture are too coarse to tell how high the pool lies.
+vec4 upended(vec2 t, vec2 ripple) {
+  float shore = 0.004, last = 0.0;
+  for (int i = 0; i < 14 && level(t + vec2(0.0, shore)); i++) { last = shore; shore *= 1.4; }
+  for (int i = 0; i < 4; i++) {
+    float mid = 0.5 * (last + shore);
+    if (level(t + vec2(0.0, mid))) last = mid; else shore = mid;
+  }
+  vec2 at = t + vec2(0.012 * ripple.x, shore * (2.0 + 0.5 * ripple.y));
+  vec3 data = textureLod(uData, at, 2.0).rgb, own = textureLod(uPaint, at, 2.0).rgb;
+  vec3 woods = mix(vec3(0.10, 0.13, 0.05), vec3(0.20, 0.13, 0.05), uSeason.y);
+  woods = mix(woods, vec3(0.24, 0.24, 0.25), max(uSeason.z, uGround));
+  return vec4(mix(woods, own * own, smoothstep(0.75, 0.95, data.g / max(data.b, 0.01))), at.y < 1.0 ? data.b : 0.0);
+}
+
 // The lit land at a point of the pictures; coverage goes to alpha.
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uTropic > 0.0) t = swayed(t);
@@ -775,6 +816,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uSea.x > 0.0) snow *= smoothstep(1.0, 4.5, above + 2.0 * (wide - 0.5));
   float window = 0.0;
   float wet = 0.0, still = 0.0;   // falling and standing water
+  vec2 swell = vec2(0.0);
   if (built > 0.0) {
     // Their colours come from a picture of their own, as square roots. Snow lies on what is flat enough only.
     vec3 own = min(textureGrad(uPaint, t, dx, dy).rgb / all, 1.0);
@@ -783,32 +825,56 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     albedo = mix(albedo, own * own, built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
     if (uStream > 0.0) {
-      // The tone of the picture is how white the water is. The foam itself drifts along, softly as in a long exposure.
-      wet = built * smoothstep(0.76, 0.92, relief.b);
-      float foam = clamp(tone / 0.5, 0.0, 1.0);
-      // The stream comes down towards the eye, some 4 cm in every metre.
-      vec2 at = view.xy * uStream / max(0.037 * length(view.xy) - view.z, 0.004);
-      float run = uTime * 0.9, bent = 0.5 * noise(at * 0.6);
-      float threads = 0.55 * noise(vec2(at.x * 2.3 + bent, at.y * 0.5 + run)) + 0.45 * noise(vec2(at.x * 7.0 + 3.0 * bent, at.y * 0.9 + 1.7 * run));
-      float drift = clamp(foam + (threads - 0.5) * (0.25 + 2.4 * foam * (1.0 - foam)), 0.0, 1.0) - foam;
-      albedo += vec3(0.50, 0.53, 0.52) * drift * wet;
-      still = wet * (1.0 - clamp(1.6 * (foam + drift), 0.0, 1.0));
-      snow *= 1.0 - wet;      // it runs too fast to freeze over
+      // The edge of a rock against the water is neither, and would hold snow. Both keep their share of it, or there is a line.
+      wet = built * smoothstep(0.04, 0.96, relief.b);
+      snow *= 1.0 - built * smoothstep(0.02, 0.20, relief.b);
+      // The tone of the picture is how white the water is, and 0.3 on the rocks.
+      float white = clamp((tone - 0.3 * (1.0 - relief.b)) / max(0.5 * relief.b, 0.1), 0.0, 1.0);
+      // What floats keeps its line, and gets to the eye as much later as it is farther up: so all goes with the water,
+      // slowly in the pools and fast down the steps, and is drawn out there.
+      vec2 to, at = flowing(t, dx, dy, to);
+      at.y += uTime;
+      float patchy = strand(at * vec2(0.9, 0.55), to);
+      vec2 bent = at + vec2(0.5 * patchy, 0.0);
+      float threads = 0.0, most = 0.40;
+      for (vec2 fine = vec2(3.1, 1.2); most > 0.10; fine *= vec2(2.3, 2.1), most *= 0.78) threads += most * strand(bent * fine + fine.yx, to * fine);
+      float foam = smoothstep(0.12, 0.95, white * 0.95 + 0.10 + 0.9 * patchy * (0.35 + white) + 2.2 * threads * (0.25 + white));
+      albedo = mix(albedo, vec3(0.60, 0.64, 0.63), foam * wet);
+      swell = 0.5 * (vec2(patchy, strand(at * vec2(1.7, 1.1) + 57.0, to * 1.7)) + vec2(threads, strand(at * vec2(9.0, 5.0) + 31.0, to * 9.0)));
+      still = wet * (1.0 - foam);
     } else if (uFalls > 0.0) {
       wet = built * smoothstep(0.10, 0.50, relief.b);
       still = built * smoothstep(0.76, 0.92, relief.b);
+      float frost = smoothstep(0.2, 0.7, load) * max(winter, uGround);
+      // Snow holds on every lobe of the tufa, but on no water, nor on the edge of any, which would draw a line.
+      snow = max(snow, built * smoothstep(0.2, 0.7, load) * smoothstep(0.30, 0.62, n.z + 0.3 * (grain - 0.5))) * (1.0 - built * smoothstep(0.02, 0.25, relief.b));
+      // Its tone says where icicles hang.
+      vec3 ice = vec3(0.60, 0.70, 0.76);
+      albedo = mix(albedo, ice, 0.9 * built * frost * (1.0 - wet) * smoothstep(0.32, 0.46, tone) * (1.0 - smoothstep(0.52, 0.60, tone)));
       // The strands of the falls and the foam at their feet are painted. Streaks run down them, two sizes at two speeds.
-      float white = smoothstep(0.22, 0.62, albedo.g), thaw = 1.0 - uFrozen;
-      float streak = 0.55 * noise(vec2(t.x * 900.0, t.y * 90.0 + uTime * 4.0 * thaw)) + 0.45 * noise(vec2(t.x * 1700.0, t.y * 260.0 + uTime * 9.0 * thaw));
-      vec3 falling = albedo * (1.0 + 0.8 * (streak - 0.5) * smoothstep(0.10, 0.45, albedo.g));
-      falling = mix(falling, vec3(0.50, 0.66, 0.76) * (0.25 + 0.9 * white), 0.8 * uFrozen);
-      // Where a fall comes down the foam heaves.
-      float churn = noise(vec2(t.x * 420.0, t.y * 900.0 + uTime * 0.8)) * 0.6 + noise(vec2(t.x * 1100.0 - uTime * 0.5, t.y * 2100.0)) * 0.4;
-      vec3 lake = albedo * (1.0 + 0.7 * (churn - 0.5) * white);
-      lake = mix(lake, vec3(0.42, 0.52, 0.58), uFrozen);
+      float white = smoothstep(0.22, 0.62, albedo.g);
+      float streak = 0.55 * noise(vec2(t.x * 700.0, t.y * 70.0 + uTime * 4.0)) + 0.45 * noise(vec2(t.x * 1500.0, t.y * 200.0 + uTime * 9.0));
+      vec3 falling = albedo * (1.0 + 0.6 * (streak - 0.5) * smoothstep(0.10, 0.45, albedo.g));
+      // The feet of the falls: a pool lies below and a fall comes down above.
+      vec2 up = vec2(0.0, 0.022);
+      float over = textureLod(uRelief, t + up, 4.5).b;
+      float foot = smoothstep(0.08, 0.40, textureLod(uRelief, t - up, 4.5).b - over) * smoothstep(0.20, 0.50, over);
+      // In the frost less comes down, the rock shows between the strands, and along them it freezes.
+      falling = mix(falling, mix(vec3(0.075, 0.080, 0.080), falling * vec3(0.96, 1.02, 1.07), smoothstep(0.15, 0.85, white)), 0.75 * frost * (1.0 - foot));
+      falling = mix(falling, ice, 1.6 * white * (1.0 - white) * frost * (1.0 - foot));
+      // Where a fall comes down the foam heaves, and drifts off.
+      float churn = noise(vec2(t.x * 420.0, t.y * 900.0 + uTime * 1.6)) * 0.6 + noise(vec2(t.x * 1100.0 - uTime * 0.5, t.y * 2100.0 + uTime * 2.5)) * 0.4;
+      vec3 pool = albedo * mix(vec3(1.0), vec3(0.62, 0.70, 0.70), winter * (1.0 - white)) * (1.0 + 0.7 * (churn - 0.5) * white);
       albedo = mix(albedo, falling, wet * (1.0 - still));
-      albedo = mix(albedo, lake, still);
-      snow *= (1.0 - still * (1.0 - smoothstep(0.3, 0.8, uFrozen))) * (1.0 - 0.7 * wet * (1.0 - still));
+      albedo = mix(albedo, pool, still);
+      // Mist drifts about there, the more the higher the fall is.
+      vec3 poured = textureLod(uPaint, t + 2.0 * up, 5.0).rgb;
+      float puffs = noise(vec2(t.x * 34.0 - uTime * (0.10 + 0.01 * uWind), t.y * 60.0 - uTime * 0.16)) * 0.6 + noise(vec2(t.x * 90.0 - uTime * 0.2, t.y * 130.0 - uTime * 0.4)) * 0.4;
+      float mist = 0.75 * built * foot * smoothstep(0.38, 0.62, min(poured.r, poured.g)) * smoothstep(0.15, 0.75, puffs);
+      albedo = mix(albedo, vec3(0.62, 0.66, 0.67), mist);
+      // Light goes through drops, so they shade each other less than rock does.
+      open = max(open, 0.85 * max(wet * (1.0 - still), mist));
+      still *= 1.0 - mist;
     }
   }
   albedo = mix(albedo, snowWhite() * (0.93 + 0.10 * tone + 0.10 * crust.z), snow);
@@ -833,7 +899,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     leaves = mix(leaves, mix(lush, dry, clamp(0.2 + tone, 0.0, 1.0)) * 1.1, blades);
     vec3 tree = mix(needles, leaves, leafy) * (0.86 + 0.28 * grain);
     // Snow lies on the upper branches, more on some trees than on others.
-    float laden = load * smoothstep(0.22, 1.05, open * 0.7 + 0.35 * n.z + 0.5 * (tone - 0.5) + 0.4 * (grain - 0.5)) * (1.0 - 0.55 * leafy);
+    float laden = load * smoothstep(0.22, 1.05, open * 0.7 + 0.35 * n.z + 0.5 * (tone - 0.5) + 0.4 * (grain - 0.5)) * (1.0 - (uFalls > 0.0 ? 0.15 : 0.55) * leafy);
     laden = max(laden, 0.95 * lawn * load * smoothstep(0.3, 0.7, grain + 0.35));
     tree = mix(tree, snowWhite() * 1.12, 0.8 * laden);
     albedo = mix(albedo, tree, grown);
@@ -880,12 +946,15 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   // The pools mirror the sky, the more the flatter they are looked across.
   if (still > 0.0) {
-    vec2 ripple = vec2(noise(vec2(t.x * 240.0, t.y * 900.0 + uTime * 0.7)), noise(vec2(t.x * 610.0 + uTime * 0.9, t.y * 1900.0))) - 0.5;
-    if (uStream > 0.0) ripple *= 0.35;       // drawn out by its speed
+    vec2 ripple = uStream > 0.0 ? swell : vec2(noise(vec2(t.x * 240.0, t.y * 900.0 + uTime * 0.7)), noise(vec2(t.x * 610.0 + uTime * 0.9, t.y * 1900.0))) - 0.5;
     vec3 way = normalize(view), back = reflect(way, normalize(vec3((0.05 + 0.002 * abs(uWind)) * ripple, 1.0)));
     vec3 above_ = mix(vec3(0.05, 0.09, 0.07), vec3(0.55, 0.72, 0.95), smoothstep(0.08, 0.45, back.z));
     // Over a stream the leaves close, and only specks of the sky come through.
-    if (uStream > 0.0) above_ = mix(vec3(0.10, 0.15, 0.05), vec3(0.62, 0.72, 0.72), 0.55 * smoothstep(0.45, 0.75, noise(back.xy * 9.0 + ripple * 2.0)));
+    if (uStream > 0.0) above_ = mix(vec3(0.10, 0.15, 0.05), vec3(0.62, 0.72, 0.72), 0.45 * smoothstep(0.30, 0.85, noise(back.xy * 9.0 + ripple * 2.0)));
+    if (uStream == 0.0) {
+      vec4 land = upended(t, ripple);
+      above_ = mix(above_, 0.75 * land.rgb, land.a);
+    }
     vec3 mirrored = above_ * horizonColor(day, dusk);
     lit = mix(lit, mirrored, (0.04 + 0.96 * pow(1.0 - clamp(-way.z, 0.0, 1.0), 4.0)) * still * (1.0 - snow));
   }

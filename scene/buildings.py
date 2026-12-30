@@ -3,7 +3,7 @@
 A building is a list of parts (role, vertices, faces) in metres around its own foot: x to the right and y away as
 the camera sees it, z up. The role says what it is made of, see PAINTS in build.py; "window" is glass that is lit at night.
 Some are no bodies: "sails" the hub of a wheel and the tip of an arm of it, which the wallpaper draws turning, "lamp" the light
-of a lighthouse, a single point, and "shrub" the places of bushes, with their height in the place of z.
+of a lighthouse, a single point, and "shrub" the places of bushes, with their height in the place of z, and maybe that of their foot after it.
 """
 import math
 from random import Random

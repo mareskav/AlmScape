@@ -59,8 +59,8 @@ def terrain(x, y, fractal):
     z = np.maximum(z, np.where(y < 110, slope, -10))
     steep = np.clip(1 - np.abs(into - 17) / 24, 0, 1)
     dry = (into > 0) | (slope > water - 0.5) & (y < 110)
-    bare = np.where(dry, np.clip(0.25 + 1.4 * steep * (0.55 + 1.6 * fine) - 0.2, 0, 1), 0.75)
-    woods = np.where(dry, np.clip(1.25 - 1.3 * steep + 2.2 * (fractal(x, y, 30, 4, 203) - 0.5), 0, 1), 0.0)
+    bare = np.where(dry, np.clip(0.25 + 1.2 * steep * (0.55 + 1.6 * fine) - 0.2, 0, 1), 0.75)
+    woods = np.where(dry, np.clip(1.25 - 0.8 * steep + 2.2 * (fractal(x, y, 30, 4, 203) - 0.5), 0, 1), 0.0)
     # Bushes on the barriers between the falls, none in front of the view.
     for step, (away, _) in enumerate(barriers(x)):
         brink = (y - away > 0.5) & (y - away < 6) & (into <= 0) & ~flowing(step, x)
@@ -75,7 +75,7 @@ def terrain(x, y, fractal):
 FALLS = [(0, -52, -47), (0, -41, -30), (0, -23, -20), (0, -14, -9),
          (1, -55, -43), (1, -36, -33), (1, -27, -16), (1, -10, -6),
          (2, -48, -40), (2, -31, -22), (2, -17, -13),
-         (0, 8, 11), (0, 15, 27), (0, 31, 36), (0, 39, 41), (0, 45, 50),
+         (0, 6.5, 8), (0, 11, 20), (0, 22.5, 25.5), (0, 29, 38), (0, 40, 41.2), (0, 44, 50.5),
          (3, -58, -44), (3, -30, -26), (3, -12, 4), (3, 18, 24), (3, 36, 52),
          (4, -40, -22), (4, -4, 2), (4, 14, 34)]
 
@@ -96,7 +96,11 @@ def tufa(step, x, down):
     def lumps(wide, tall, seed):
         return noise3(np.stack([x / wide + 90, z / tall + 40, np.full(x.shape, 0.5)], axis=-1).reshape(-1, 3), seed).reshape(x.shape)
 
-    out = 0.9 + 0.07 * high + np.sqrt(np.clip(down * 5, 0, 1)) * (1.8 * lumps(3.4, 5.0, 231) + 0.9 * lumps(1.1, 2.6, 232) + 0.35 * lumps(0.4, 0.9, 233)) - 0.05 * high * down
+    # Where nothing runs over it the moss has grown above the water. Lower down the tufa swells into buttresses.
+    z = z + 1.1 * lumps(2.6, 1e9, 234) * (1 - down) ** 6 * ~flowing(step, x)
+    swell = 0.24 * high * np.clip(lumps(6.5, 9.0, 235) - 0.25, 0, 1) * np.clip(2.5 * down, 0, 1) + 0.10 * high * down ** 2
+
+    out = 0.9 + swell + 0.07 * high + np.sqrt(np.clip(down * 5, 0, 1)) * (1.8 * lumps(3.4, 5.0, 231) + 0.9 * lumps(1.1, 2.6, 232) + 0.35 * lumps(0.4, 0.9, 233)) - 0.05 * high * down
     return away - out, z, top, below
 
 
@@ -108,35 +112,40 @@ def net(role, rows):
 
 
 def pour(step, left, right, seed, strength):
-    """A fall, how white it is before build.strands() parts it, the foam it beats out of the pool, and its spray."""
+    """A fall, how white it is before build.strands() parts it, the foam it beats out of the pool, and its spray.
+    It fans out on its way down."""
     parts = []
     across = np.linspace(left, right, max(int((right - left) / 0.25), 6))
     down = np.linspace(0, 1, 26)[:, None]
     x, t = np.broadcast_to(across, (26, len(across))), np.broadcast_to(down, (26, len(across)))
     wander = noise3(np.stack([x * 0.9 + 7, t * 3, np.full(x.shape, seed + 0.5)], axis=-1).reshape(-1, 3), 241).reshape(x.shape) - 0.5
     # It hugs the lobes of the rock, but a strong one shoots clear of them.
-    rock, z, top, below = tufa(step, x, 0.96 * t)
+    drop = float(np.mean(barriers(across)[step][1] - level(across, barriers(across)[step][0] - 1.0)))
+    fan = (0.03 + 0.08 * strength) * drop / (right - left) * 2
+    fanned = x + (x - (left + right) / 2) * fan * t ** 0.8
+    rock, z, top, below = tufa(step, fanned, 0.96 * t)
     high = top - below
     y = np.minimum(rock, np.minimum.accumulate(rock, axis=0) + 0.5) - 0.12 - 0.25 * strength * np.sqrt(t)
     y = np.where(t < 0.02, y + 1.2, y)
     z = np.maximum(z, below + 0.02) + 0.06
     side = np.minimum(x - left, right - x) + 0.9 * wander
-    white = np.clip(side / min(1.0, 0.35 * (right - left)), 0, 1) * (0.52 + 0.34 * strength + 0.5 * wander)
+    white = np.clip(side / min(1.0, 0.35 * (right - left)), 0, 1) * (0.58 + 0.40 * strength + 0.5 * wander)
     # Smooth and clear where it bends over the brim, broken up lower down.
     white = white * np.clip(0.55 + 4 * t, 0, 1)
-    parts.append(net("fall", np.stack([x + 0.5 * wander * t, y, z, x, high * t, white], axis=-1)))
-    reach = (1.8 + 0.42 * high[0]) * (0.7 + 0.5 * strength)
+    parts.append(net("fall", np.stack([fanned + 0.5 * wander * t, y, z, x, high * t, white], axis=-1)))
+    reach = (3.0 + 1.1 * high[0]) * (0.5 + 0.7 * strength)
     far = np.linspace(0, 1, 9)[:, None]
     x, f = np.broadcast_to(across, (9, len(across))), np.broadcast_to(far, (9, len(across)))
-    foam = np.clip(side[-1] + 0.5, 0, 1) * (1.15 * (1 - f) - 0.05) * (0.6 + 0.4 * strength)
-    spread = x + (x - (left + right) / 2) * 0.35 * f
-    parts.append(net("fall", np.stack([spread, y[-1] + 0.6 - reach * f, below[0] + 0.05 + 0.10 * (1 - f), 1.3 * x, 60 + 3.5 * reach * f, foam], axis=-1)))
+    foam = np.clip(side[-1] + 0.5, 0, 1) * (1.10 * (1 - f) ** 1.6 - 0.02) * (0.6 + 0.4 * strength)
+    spread = x + (x - (left + right) / 2) * (fan + 0.35 * f)
+    parts.append(net("foam", np.stack([spread, y[-1] + 0.6 - reach * f, below[0] + 0.05 + 0.10 * (1 - f), 1.3 * x, 60 + 3.5 * reach * f, foam], axis=-1)))
     if high.mean() > 3 and right - left > 2:
         up = np.linspace(1, 0, 7)[:, None]
+        left, right = (left + right) / 2 + (np.array([left, right]) - (left + right) / 2) * (1 + fan)
         wide = np.linspace(left - 1.5, right + 1.5, 14)
         x, u = np.broadcast_to(wide, (7, 14)), np.broadcast_to(up, (7, 14))
         ends = np.clip(np.minimum(x - left + 1.5, right + 1.5 - x) / 2.5, 0, 1)
-        parts.append(net("spray", np.stack([x, np.full(x.shape, y[-1].min() - 0.5), below.mean() + u * (1.0 + 0.45 * high.mean()), x, 8 * u, 0.80 * strength * ends * (1 - u) ** 1.4], axis=-1)))
+        parts.append(net("spray", np.stack([x, np.full(x.shape, y[-1].min() - 0.5), below.mean() + u * (1.5 + 0.65 * high.mean()), x, 8 * u, 0.95 * strength * ends * (1 - u) ** 1.4], axis=-1)))
     return parts
 
 
@@ -166,10 +175,10 @@ def view(box):
         x = np.broadcast_to(np.arange(-90.0, 90.0, 0.3), (30, 600))
         down = np.broadcast_to(np.linspace(0, 1, 30)[:, None], x.shape)
         y, z, top, below = tufa(step, x, down)
-        parts.append(net("tufa", np.stack([x, y, z, x, z, z - below], axis=-1)))
+        parts.append(net("tufa", np.stack([x, y, z, x, z - top, z - below], axis=-1)))
         # Its brim runs back to the bushes.
-        back = np.stack([x[0], y[0] + 2.5, z[0] - 0.15, x[0], z[0], z[0] - below[0]], axis=-1)
-        parts.append(net("tufa", np.stack([back, np.stack([x[0], y[0], z[0], x[0], z[0], z[0] - below[0]], axis=-1)])))
+        back = np.stack([x[0], y[0] + 2.5, z[0] - 0.15, x[0], z[0] - top[0], z[0] - below[0]], axis=-1)
+        parts.append(net("tufa", np.stack([back, np.stack([x[0], y[0], z[0], x[0], z[0] - top[0], z[0] - below[0]], axis=-1)])))
     for number, (step, left, right) in enumerate(FALLS):
         parts += pour(step, left, right, number, dice.uniform(0.6, 1.0))
     # Between them it trickles everywhere.
@@ -191,6 +200,14 @@ def view(box):
         x, y = dice.uniform(-8, 5), dice.uniform(158, 250)
         if y > float(barriers(x)[0][0]) + 0.5:
             bushes.append((x, y, dice.uniform(0.8, 3.4)))
+    # Others hold on to the face of the tufa, the most under the brim, and hang over it.
+    for _ in range(620):
+        step, x = dice.choice((0, 0, 0, 0, 1, 2, 3, 3, 4)), dice.uniform(-62, 60)
+        if step in (1, 2) and x > -8 or flowing(step, x):
+            continue
+        y, z, _, below = (float(v[0]) for v in tufa(step, np.array([x]), np.array([dice.random() ** 1.7 * 0.85])))
+        if z > below + 0.8:
+            bushes.append((x, y + 0.15, dice.uniform(0.35, 1.25), z - 0.3))
     parts.append(("shrub", bushes, []))
     # The wooden walk along the right shore, and people on it.
     walk = [(44.0, 100.0), (38.0, 118.0), (43.0, 136.0), (52.0, 150.0), (56.0, 162.0)]

@@ -1,7 +1,9 @@
 {
   "name": "Oirase Stream",
   "country": "Japan",
-  "kinds": ["Waterfalls and forests"],
+  "kinds": [
+    "Waterfalls and forests"
+  ],
   "latitude": 40.552,
   "longitude": 140.973,
   "heading": 0.0,
@@ -10,6 +12,6 @@
   "height": 253,
   "paint": true,
   "falls": true,
-  "stream": 3.0,
+  "flow": true,
   "snowRise": -1000
 }
