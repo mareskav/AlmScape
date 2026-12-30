@@ -4,7 +4,9 @@
 
 Un fond d’écran animé pour Windows : les Alpes, les Hautes Tatras et les collines de Bohême derrière les icônes du bureau, avec l’heure, la météo et la saison du moment.
 
-![AlmScape: Zugspitze, Milešovka, Štrbské pleso, Matterhorn](docs/images/demo.webp)
+![AlmScape: Zugspitze, Matterhorn, Fuji, Oirase, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
+
+[Voir la vidéo de 20 s (MP4)](docs/images/almscape.mp4)
 
 ## Installation
 

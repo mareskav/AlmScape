@@ -4,13 +4,16 @@
 
 A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills behind your desktop icons, with the time, weather and season of the moment.
 
-![AlmScape: Zugspitze, Milešovka, Štrbské pleso, Matterhorn](docs/images/demo.webp)
+![AlmScape: Zugspitze, Matterhorn, Fuji, Oirase, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
+
+[Watch the 20 s video (MP4)](docs/images/almscape.mp4)
 
 | | |
 |---|---|
-| ![Sunset at the Eibsee](docs/images/eibsee-sunset.jpg) Sunset | ![The Matterhorn on a winter night](docs/images/matterhorn-night.jpg) Night |
-| ![Hallstatt in spring](docs/images/hallstatt-spring.jpg) Spring | ![The Oeschinensee in autumn](docs/images/oeschinensee-autumn.jpg) Autumn |
-| ![The Watzmann in falling snow](docs/images/watzmann-snow.jpg) Snow | ![Rain below the Jungfrau](docs/images/jungfrau-rain.jpg) Rain |
+| ![Evening at the Eibsee](docs/images/eibsee-sunset.jpg) Zugspitze, evening | ![The Matterhorn on a winter night](docs/images/matterhorn-night.jpg) Matterhorn, night |
+| ![Mount Fuji in spring](docs/images/fuji-spring.jpg) Fuji, spring | ![The Oirase stream in autumn](docs/images/oirase-autumn.jpg) Oirase, autumn |
+| ![Kelingking beach](docs/images/kelingking-summer.jpg) Kelingking, summer | ![Portland Head lighthouse at dusk](docs/images/portlandhead-evening.jpg) Portland Head, dusk |
+| ![Windmills at Kinderdijk](docs/images/kinderdijk-wind.jpg) Kinderdijk, wind | ![The Watzmann in falling snow](docs/images/watzmann-snow.jpg) Watzmann, snow |
 
 ## Install
 
