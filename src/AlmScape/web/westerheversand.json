@@ -1,6 +1,7 @@
 {
   "name": "Westerheversand Lighthouse",
   "country": "Germany",
+  "kinds": ["Lighthouses", "Sea and coast"],
   "latitude": 54.3733,
   "longitude": 8.6398,
   "heading": 285.0,

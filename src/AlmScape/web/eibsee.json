@@ -1,6 +1,7 @@
 {
   "name": "Zugspitze from the Eibsee",
   "country": "Germany",
+  "kinds": ["Mountains", "Lakes"],
   "latitude": 47.465,
   "longitude": 10.98,
   "heading": 182.0,

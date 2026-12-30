@@ -1,6 +1,7 @@
 {
   "name": "Bl\u00fcemlisalp above the Oeschinensee",
   "country": "Switzerland",
+  "kinds": ["Mountains", "Lakes"],
   "latitude": 46.4985,
   "longitude": 7.699,
   "heading": 101.0,

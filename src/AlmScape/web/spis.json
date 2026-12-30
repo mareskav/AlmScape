@@ -1,6 +1,7 @@
 {
   "name": "Spi\u0161 Castle",
   "country": "Slovakia",
+  "kinds": ["Castles"],
   "latitude": 48.99708,
   "longitude": 20.77475,
   "heading": 310.0,

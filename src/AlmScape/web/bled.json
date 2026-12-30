@@ -1,6 +1,7 @@
 {
   "name": "Lake Bled from Mala Osojnica",
   "country": "Slovenia",
+  "kinds": ["Lakes", "Castles", "Mountains"],
   "latitude": 46.3592,
   "longitude": 14.0822,
   "heading": 57.0,

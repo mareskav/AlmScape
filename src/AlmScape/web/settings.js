@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 let state;
 let chosenMonitor = ''; // empty for all of them
 let chosenCountry = ''; // whose views are shown, empty for all
+let chosenKind = ''; // what they show, empty for all
 
 const t = english => state.words[english] ?? english;
 const filled = (english, ...values) => t(english).replace(/\{(\d)\}/g, (_, i) => values[i]);
@@ -35,6 +36,13 @@ function check(box, value) {
   for (const input of box.querySelectorAll('input')) input.checked = input.value === value;
 }
 
+/** A drop-down of the names, with all of them first. */
+function list(select, all, names, value, chosen) {
+  choices(select, [['', all], ...names.map(name => [name, name])], ([id, name]) => new Option(name, id));
+  select.value = value;
+  select.onchange = () => chosen(select.value);
+}
+
 function showViews() {
   const { monitors } = state;
   if (!monitors.some(m => m.id === chosenMonitor)) chosenMonitor = '';
@@ -47,13 +55,14 @@ function showViews() {
   }));
   check($('monitors'), chosenMonitor);
 
-  const countries = [...new Set(state.views.map(view => view.country))].sort((a, b) => a.localeCompare(b, state.language));
+  const sorted = names => [...new Set(names)].sort((a, b) => a.localeCompare(b, state.language));
+  const countries = sorted(state.views.map(view => view.country));
   if (!countries.includes(chosenCountry)) chosenCountry = '';
-  choices($('countries'), [['', t('All countries')], ...countries.map(c => [c, c])], ([id, name]) => choice('chip', 'country', id, name, chosen => {
-    chosenCountry = chosen;
-    showViews();
-  }));
-  check($('countries'), chosenCountry);
+  // Only what the chosen country has, so that the two never leave nothing to show.
+  const kinds = sorted(state.views.filter(view => !chosenCountry || view.country === chosenCountry).flatMap(view => view.kinds));
+  if (!kinds.includes(chosenKind)) chosenKind = '';
+  list($('countries'), t('All countries'), countries, chosenCountry, chosen => { chosenCountry = chosen; showViews(); });
+  list($('kinds'), t('All categories'), kinds, chosenKind, chosen => { chosenKind = chosen; showViews(); });
 
   choices($('views'), state.views.map(({ id, name }) => ({ id, name })), ({ id, name }) => {
     const tile = choice('view', 'view', id, name,
@@ -70,8 +79,8 @@ function showViews() {
     return tile;
   });
   [...$('views').children].forEach((tile, i) => {
-    const { country, files, favourite } = state.views[i];
-    tile.hidden = !!chosenCountry && country !== chosenCountry;
+    const { country, kinds, files, favourite } = state.views[i];
+    tile.hidden = (!!chosenCountry && country !== chosenCountry) || (!!chosenKind && !kinds.includes(chosenKind));
     const star = tile.querySelector('.star');
     star.title = star.ariaLabel = t('Show in the tray menu');
     star.ariaPressed = favourite;
@@ -118,7 +127,7 @@ function show() {
   showGroups();
   const lists = { ...state.lists, language: state.languages };
   const chosen = { provider: state.provider, language: state.languageChoice };
-  for (const select of document.querySelectorAll('select')) {
+  for (const select of document.querySelectorAll('select[data-list]')) {
     choices(select, lists[select.dataset.list], ({ id, name }) => new Option(name, id));
     select.value = chosen[select.dataset.list];
   }

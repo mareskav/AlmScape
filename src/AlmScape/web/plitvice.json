@@ -1,6 +1,7 @@
 {
   "name": "Plitvice Lakes",
   "country": "Croatia",
+  "kinds": ["Waterfalls and forests", "Lakes"],
   "latitude": 44.8955,
   "longitude": 15.614,
   "heading": 0.0,
