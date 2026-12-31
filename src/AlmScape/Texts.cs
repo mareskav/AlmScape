@@ -26,6 +26,10 @@ internal static class Texts
     /// <summary>All translations of the language chosen, for the settings page.</summary>
     public static IReadOnlyDictionary<string, string> Words => Of(Language);
 
+    /// <summary>The README on GitHub in the program's language, or the English one.</summary>
+    public static string Readme => "https://github.com/mareskav/AlmScape/blob/main/README" +
+        (Language != "en" && Languages.Any(language => language.Id == Language) ? $".{Language}" : "") + ".md";
+
     public static string T(string english) => Of(Language).GetValueOrDefault(english, english);
 
     public static string T(string english, params object[] values) => string.Format(CultureInfo.CurrentCulture, T(english), values);
