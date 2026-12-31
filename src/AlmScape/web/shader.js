@@ -747,7 +747,7 @@ vec3 windowGlow(vec2 t, float away) {
   vec2 pixel = 1.0 / vec2(textureSize(uData, 0)), pane = t;
   float sum = 0.0;
   for (int i = 0; i < 16; i++) {
-    float turn = float(i) * 0.785398 + (i < 8 ? 0.0 : 0.392699), reach = i < 8 ? 1.5 : 3.5;
+    float turn = float(i) * 0.785398 + (i < 8 ? 0.0 : 0.392699), reach = i < 8 ? 2.2 : 5.0;
     vec2 at = t + reach * pixel * vec2(cos(turn), sin(turn));
     vec3 there = textureLod(uData, at, 0.0).rgb;
     // Of a building, and as bright as glass is.
@@ -1170,7 +1170,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     lit += roomLight(t, away) * window * (1.0 - day);
   }
 
-  if (built > 0.0 && day < 1.0) lit += 0.9 * windowGlow(t, away) * (1.0 - window) * (1.0 - day);
+  if (built > 0.0 && day < 1.0) lit += 1.3 * windowGlow(t, away) * (1.0 - window) * (1.0 - day);
 
   return vec4(veil(lit, t, away, height, day, dusk), cover);
 }
