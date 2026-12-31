@@ -630,6 +630,8 @@ vec2 leaned(vec2 t, float away) {
   float blown = push(length(uBreeze) + uSquall * gust * gust);
   // Metres: at one's feet it is grass that nods, farther on trees.
   float off = blown * min(0.007 * away, 0.6) * (1.4 * push(uWind) * (gust - 0.15) + 0.12 * sin(uTime * 2.6 + 11.0 * gust + 0.9 * cell.x));
+  // Even a light air stirs the stalks and the tips of the twigs: each patch in its own time.
+  off += smoothstep(1.0, 6.0, length(uBreeze)) * min(0.025 + 0.001 * away, 0.4) * sin(uTime * 2.2 + 14.0 * gust + 1.7 * cell.x);
   return t - vec2(off * uSway * smoothstep(0.0, 0.03, t.x) * smoothstep(1.0, 0.97, t.x) / (2.0 * uTanHalf * max(away, 12.0)), 0.0);
 }
 
@@ -722,7 +724,7 @@ vec4 upended(vec2 t, vec2 ripple) {
 // The lit land at a point of the pictures; coverage goes to alpha.
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uTropic > 0.0) t = swayed(t);
-  else if (uSway * length(uBreeze) > 4.0 && (uFields > 0.0 || uReeds > 0.0)) t = waved(t);
+  else if (uSway * length(uBreeze) > 1.0 && (uFields > 0.0 || uReeds > 0.0)) t = waved(t);
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
   if (data.b < 0.004) return vec4(0.0);
   float cover = data.b, edge = 0.0;
