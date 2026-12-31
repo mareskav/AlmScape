@@ -400,7 +400,7 @@ vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
   float air = away * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
   lit = mix(lit, haze, 1.0 - exp(-air * mix(vec3(3.8e-5, 5.0e-5, 6.8e-5), vec3(1.9e-4 + 3.8e-4 * uSnow * uSnow), max(uRain, uSnow))));
   float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
-  float mist = uMist * smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
+  float mist = uMist * smoothstep(0.1, 0.5, uRags) * smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);   // none in dry air
   if (mist > 0.0) {
     mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uTime * 0.006, t.y * 26.0)));
     lit = mix(lit, haze * 1.05, mist * (0.12 + 0.68 * morning));
@@ -1256,7 +1256,7 @@ vec3 rags(vec3 col, vec2 t, float away, float day, float dusk) {
     q += 0.6 * vec2(noise(q * 0.7 + uTime * 0.012), noise(q * 0.7 - uTime * 0.009));
     float from = mix(0.72, 0.42, uRags);
     float cloud = smoothstep(from, from + 0.28, fbm(q, 5)) * smoothstep(0.0, 0.3, band) * smoothstep(1.0, 0.55, band);
-    col = mix(col, white, cloud * smoothstep(far - 500.0, far + 500.0, away) * mix(0.55, 0.9, uRags));
+    col = mix(col, white, cloud * smoothstep(far - 500.0, far + 500.0, away) * 0.9 * smoothstep(0.05, 0.7, uRags));   // thin in dry air
   }
   return col;
 }

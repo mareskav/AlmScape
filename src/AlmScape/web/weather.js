@@ -96,10 +96,14 @@ export const sailSpeed = ({ wind }) => 2.1 * clamp((wind - 5) / 45) ** 0.75;
 /** The swell of the sea, 0..1: never quite 0, long and low in a calm and as high as it gets in a storm. */
 export const swell = ({ wind, gust }) => clamp(0.05 + (wind + 0.3 * Math.max(gust - wind, 0)) / 62);
 
-/** Torn cloud around the mountains, 0..1: it comes with clouds and rain, and rises on fine mornings; dense fog hides it. */
-export const rags = ({ cloud, fog, rain, snow }, sun) => {
-  const morning = sun.azimuth < 180 ? Math.exp(-(((sun.altitude - 8) / 14) ** 2)) : 0;
-  return clamp(0.15 + 0.75 * smoothstep(0.15, 0.9, cloud) + 0.3 * Math.max(rain, snow) + 0.35 * morning) * (1 - 0.7 * fog);
+/** Torn cloud around the mountains, 0..1: it needs damp air (a cloud base near the ground, rain, snow or a fine
+ *  morning), and a grey sky alone brings hardly any; dense fog hides it. */
+export const rags = ({ cloud, fog, rain, snow, lift }, sun) => {
+  // The Sun still in the east tells a morning from a winter noon, when it stands just as low.
+  const morning = Math.exp(-(((sun.altitude - 8) / 14) ** 2)) * smoothstep(180, 150, sun.azimuth) * (1 - 0.8 * cloud);
+  const falling = Math.max(rain, snow);
+  const damp = Math.max(falling, morning, lift === undefined ? 0 : smoothstep(600, 150, lift));
+  return clamp(0.05 + 0.15 * cloud + damp * (0.35 + 0.65 * cloud) + 0.3 * falling) * (1 - 0.7 * fog);
 };
 
 /** Wind across the picture in km/h, positive to the right, for a camera looking towards `heading`. */
