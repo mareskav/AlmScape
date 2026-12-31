@@ -93,13 +93,13 @@ uniform float uCameraZ;   // metres above sea level
 const float PICTURE = 1.6;    // width / height of the pictures
 const float FAR = 25000.0;
 
-// Integer hash: no visible repetition at large coordinates. Arguments are whole numbers or lattice corners.
 // How hard a wind in km/h pushes a plant, -1..1: hardly in a light air, with the square of its speed in a breeze, and ever
 // less after that, for in a gale the leaves fold and the stalks lie down.
 float push(float wind) {
   return wind * abs(wind) / (wind * wind + 500.0);
 }
 
+// Integer hash: no visible repetition at large coordinates. Arguments are whole numbers or lattice corners.
 float hash(vec2 p) {
   uvec2 q = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
   uint n = (q.x ^ q.y) * 2654435761u;
@@ -631,7 +631,9 @@ vec2 leaned(vec2 t, float away) {
   // Metres: at one's feet it is grass that nods, farther on trees.
   float off = blown * min(0.007 * away, 0.6) * (1.4 * push(uWind) * (gust - 0.15) + 0.12 * sin(uTime * 2.6 + 11.0 * gust + 0.9 * cell.x));
   // Even a light air stirs the stalks and the tips of the twigs: each patch in its own time.
-  off += smoothstep(1.0, 6.0, length(uBreeze)) * min(0.025 + 0.001 * away, 0.4) * sin(uTime * 2.2 + 14.0 * gust + 1.7 * cell.x);
+  // Far off the patches are wider, or the shift would change within a crown and smear it.
+  off += smoothstep(1.0, 6.0, length(uBreeze)) * min(0.025 + 0.001 * away, 0.4)
+    * sin(uTime * 2.2 + (14.0 * gust + 1.7 * cell.x) * 150.0 / (150.0 + away));
   return t - vec2(off * uSway * smoothstep(0.0, 0.03, t.x) * smoothstep(1.0, 0.97, t.x) / (2.0 * uTanHalf * max(away, 12.0)), 0.0);
 }
 
@@ -1489,7 +1491,7 @@ void main() {
   // that in their own time, tall ones more slowly. In a calm nothing moves.
   float gust = noise(vec2(place.x * 3.0 - 0.05 * uAir.x, 0.05 * uAir.y + phase));
   float blown = push(length(uBreeze) + uSquall * gust);
-  swaying = 2.4 * bends * uSway * blown;
+  swaying = bends * uSway * (2.4 * blown + 0.35 * smoothstep(1.0, 6.0, length(uBreeze)));
   vec2 p = place.xy + at * place.zw;
   float pace = mix(1.9, 0.9, clamp(place.w, 0.0, 1.0));
   float bend = push(uWind) * (0.35 + 1.0 * gust) + (0.15 + 0.35 * gust) * (sin(uTime * pace + phase) + 0.35 * sin(uTime * pace * 2.3 + phase * 1.7));
@@ -1546,7 +1548,9 @@ void main() {
     float x = at.x * hub.y;   // in heights of the sprite, which is about a metre
     float gust = 0.6 * noise(vec2(x * 1.3 - 0.5 * uAir.x, 3.0 + 0.5 * uAir.y)) + 0.4 * noise(vec2((x - uAir.x) * 0.15, 9.0));
     float blown = uSway * push(length(uBreeze) + uSquall * gust) * (1.0 - 0.7 * uTreeSnow);   // snow weighs it down
-    float off = blown * (0.30 * push(uWind) * (gust - 0.1) + 0.03 * sin(uTime * 2.6 + 9.0 * gust + 3.0 * x));
+    float flutter = sin(uTime * 2.6 + 9.0 * gust + 3.0 * x);
+    float off = blown * (0.30 * push(uWind) * (gust - 0.1) + 0.03 * flutter)
+      + 0.025 * flutter * uSway * smoothstep(1.0, 6.0, length(uBreeze));
     from.x -= sign(cell.z) * off * at.y * at.y / hub.y;
   }
   vec2 t = cell.xy + clamp(from, 0.0, 1.0) * cell.zw;

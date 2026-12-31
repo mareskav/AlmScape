@@ -348,7 +348,9 @@ function draw(now) {
   // Clouds and gusts add up their way, so that a change of the wind does not move them at once.
   const since = Math.min(Math.max(now - drawnAt, 0), 100) / 1000;
   // A new report changes the wind by and by, or every tree and drop of rain would jump.
-  const reported = [crosswind(weather, camera.heading), crosswind(weather, camera.heading - 90), weather.gust - weather.wind];
+  const reported = [crosswind(weather, camera.heading), crosswind(weather, camera.heading - 90), weather.gust - weather.wind,
+    // What the birds feel: by and by too, or they would drop or vanish all at once.
+    weather.rain, weather.snow, weather.storm ?? 0, weather.cloud, weather.wind];
   blowing = paused || blowing === null ? reported : blowing.map((speed, i) => speed + (reported[i] - speed) * (1 - Math.exp(-since / 8)));
   const breeze = blowing.slice(0, 2);
   const [wind] = breeze;
@@ -357,7 +359,9 @@ function draw(now) {
     air[i] = (air[i] + (since * speed) / 3.6) % 36000;
   });
   puffed = (puffed + since * (Math.hypot(...breeze) / 3.6 + 0.9)) % 36000; // the speed of the smoke in smokeVertex
-  drift += since * ((0.006 * wind) / (Math.abs(wind) + 2) + wind * 0.001);
+  // Up there a wind along the view still moves the clouds, only less across the picture.
+  const carried = (wind < 0 ? -1 : 1) * Math.max(Math.abs(wind), 0.5 * Math.hypot(...breeze));
+  drift += since * ((0.006 * carried) / (Math.abs(carried) + 2) + carried * 0.001);
   fallen = (fallen + since * Math.hypot(0.08 * wind, 0.85)) % 3600; // the speed of the flakes in snowfall()
   // Sails weigh tons and take a while to follow the wind.
   spin = spin === null ? sailSpeed(weather) : spin + (sailSpeed(weather) - spin) * (1 - Math.exp(-since / 15));
@@ -520,9 +524,9 @@ function birdsNow(values, now) {
   const [width, height] = values.uSize;
   const ratio = width / height;
   const horizon = camera.horizon * Math.max(ratio / 1.6, 1);
+  const [rain, snow, storm, cloud, wind] = blowing.slice(3);
   return birdsAt((performance.timeOrigin + now) / 1000, scene.view, {
-    ...sky.season, sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm,
-    cloud: weather.cloud, wind: weather.wind, across: blowing[0], fog: values.uFog,
+    ...sky.season, sunAltitude: sky.sun.altitude, rain, snow, storm, cloud, wind, across: blowing[0], fog: values.uFog,
   }, ratio, horizon, flock);
 }
 

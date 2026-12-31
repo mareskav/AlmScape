@@ -136,3 +136,23 @@ test('every bird holds together in any pose and fits into the shader', () => {
     }
   }
 });
+
+test('a change of the wind does not throw a bird across the picture', () => {
+  for (let slot = 0; slot < 60; slot++) {
+    for (const name of ['buzzard', 'goose']) {
+      const at = (t, across) => birdsAt(0, 'kinderdijk', { ...fair, across }, 1.6, 0.4, { name, t, slot: 100000 + slot });
+      for (const bird of at(20, 2)) {
+        const later = at(20.1, -20).find(({ i }) => i === bird.i);
+        if (later) assert.ok(Math.abs(later.x - bird.x) < 0.05, `${name} ${slot}: ${bird.x} to ${later.x}`);
+      }
+    }
+  }
+});
+
+test('slow birds leave a wide screen before the next pass', () => {
+  const seen = [];
+  for (let t = 0; t < 600; t += 0.5) seen.push(birdsAt(0, 'kinderdijk', fair, 3.6, 0.4, { name: 'heron', t, slot: 200000 })[0]);
+  for (let k = 1; k < seen.length; k++) {
+    if (seen[k - 1] && !seen[k]) assert.ok(seen[k - 1].x < 0.1 || seen[k - 1].x > 3.5, `gone at ${seen[k - 1].x}`);
+  }
+});
