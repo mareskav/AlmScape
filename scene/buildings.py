@@ -650,6 +650,54 @@ def block(long, tall, deep, role, fine):
 FUJI_EYE, PAGODA = (35.50190, 138.80138), (35.50118, 138.80135)
 
 
+# Roofs and walls of a Japanese town: glazed grey-blue tiles, painted sheet metal, and pale or brown walls.
+ROOFS = ("kawara", "kawara", "kawara", "slate", "dark", "tin_blue", "tin_green", "tin_brown", "tile")
+WALLS = ("plaster", "plaster", "light", "cream", "chalk", "wood", "dark")
+
+
+def japanese(random, long, deep):
+    """A house as they stand in Japan, without a chimney: under a gable or a hipped roof, or a flat modern one, of two
+    floors often with a strip of roof between them. Far enough that a window is a plain dark box."""
+    wall, cover = random.choice(WALLS), random.choice(ROOFS)
+    floors = random.choice((1, 2, 2))
+    walls, x, y = 2.9 * floors + 0.3, long / 2, deep / 2
+    shape = random.choice(("gable", "gable", "hip", "hip", "flat"))
+    if shape == "gable":
+        parts = house(long, deep, walls, random.uniform(0.22, 0.36) * deep, random.choice((2, 3, 4)), wall, cover, chimneys=0, fine=False)
+    else:
+        parts = [box(wall, -x, x, -y, y, -4.0, walls)]
+        parts += [box("window", at - 0.6, at + 0.6, -y - 0.08, -y, z, z + 1.3) for z in (1.0 + 2.9 * floor for floor in range(floors))
+                  for at in (-x + (i + 0.5) * long / 3 for i in range(3))]
+        if shape == "flat":
+            parts += [box(wall, -x, x, -y, y, walls, walls + 0.5), box("gravel", -x + 0.25, x - 0.25, -y + 0.25, y - 0.25, walls, walls + 0.55)]
+        else:
+            a, c, ridge, top = x + 0.7, y + 0.7, max(x - y, 0.25 * x), walls + random.uniform(0.25, 0.38) * deep
+            corners = [(-a, -c, walls), (a, -c, walls), (a, c, walls), (-a, c, walls), (-ridge, 0.0, top), (ridge, 0.0, top)]
+            parts.append((cover, corners, [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4), (0, 3, 2, 1)]))
+    if floors == 2 and shape != "flat" and random.random() < 0.6:
+        parts.append(box(cover, -x - 0.5, x + 0.5, -y - 1.1, -y, 2.9, 3.2))
+    return parts
+
+
+def japanese_town(bearing, away, count, spread, seed):
+    """Houses of all kinds along a few streets, a long shed here and there."""
+    random = Random(seed)
+    east, north = away * math.sin(math.radians(bearing)), away * math.cos(math.radians(bearing))
+    streets = [random.uniform(-60, 60) for _ in range(3)]
+    found = []
+    for _ in range(count):
+        a, b = east + random.gauss(0, spread), north + random.gauss(0, spread * 0.6)
+        if random.random() < 0.04:
+            long, deep = random.uniform(20, 34), random.uniform(9, 13)
+            parts = house(long, deep, 4.5, 0.18 * deep, 5, random.choice(("light", "cream", "wood")), random.choice(("tin_blue", "tin_brown", "light", "slate")), chimneys=0, fine=False)
+        else:
+            long, deep = random.uniform(7, 15), random.uniform(6, 10)
+            parts = japanese(random, long, deep)
+        parts = lift(parts, 0.8) + garden(random, long, deep, 3, 2.0, 7.0)
+        found.append((math.degrees(math.atan2(a, b)), math.hypot(a, b), random.choice(streets) + random.choice((0, 0, 90)) + random.gauss(0, 6), parts))
+    return found
+
+
 def fuji():
     """The pagoda, and Fujiyoshida in the valley below."""
     def toward(lat, lon):
@@ -662,12 +710,12 @@ def fuji():
             (200, 650, 60, 110.0), (183, 800, 50, 120.0), (215, 900, 60, 140.0), (196, 1150, 80, 180.0),
             (180, 1400, 60, 200.0), (212, 1600, 80, 230.0), (195, 2100, 90, 300.0), (188, 2900, 80, 350.0),
             (208, 3000, 80, 350.0), (200, 4200, 70, 450.0))):
-        found += village(bearing, away, 2 * count, spread, 300 + seed, ("slate", "slate", "slate", "dark", "tile"), ("plaster", "light"))
+        found += japanese_town(bearing, away, 2 * count, spread, 300 + seed)
         # Flat blocks among the gabled roofs.
         random = Random(400 + seed)
         for _ in range(count // 4):
             found.append((bearing + math.degrees(random.gauss(0, spread) / away), away + random.gauss(0, spread * 0.6), random.uniform(-60, 60),
-                          block(random.uniform(14, 34), random.choice((6.8, 6.8, 10.0, 13.2)), random.uniform(9, 13), random.choice(("light", "plaster")), away < 1200)))
+                          block(random.uniform(14, 34), random.choice((6.8, 6.8, 10.0, 13.2)), random.uniform(9, 13), random.choice(("light", "plaster", "light", "cream", "chalk", "brick")), away < 1200)))
     return found
 
 
