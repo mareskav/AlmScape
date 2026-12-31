@@ -78,28 +78,28 @@
   "fuji": [
     {
       "file": "fuji-data.webp",
-      "size": 955008,
-      "sha256": "ebd6bad4df9d73479c7954ba0f1a42eb08d44211e1b2be4c679912ed02364352"
+      "size": 950416,
+      "sha256": "b60549111a96bbb1158508b3154007728189789d57e41b10b5bea61923d2a7c0"
     },
     {
       "file": "fuji-normal.webp",
-      "size": 442418,
-      "sha256": "7314aaa655e604c9d6676ffb97e9fd478e86495bf1584bbac1e27530080e3eb9"
+      "size": 441328,
+      "sha256": "813cd4183afbc52351fd8954fb0dd758e41736f1c60b939614ae82a785bbd1f0"
     },
     {
       "file": "fuji-paint.webp",
-      "size": 246884,
-      "sha256": "72b99fc4060cb5b3fd256d04670540230b8707787fb4f721757eddaed95cf277"
+      "size": 210192,
+      "sha256": "fccf1d2e4520214b68a6aa803578aa60d6d835fd056807b4c11f8309c69a13e0"
     },
     {
       "file": "fuji-relief.webp",
-      "size": 481820,
-      "sha256": "a945f1c86642d06e06d1c67f6a31b61754559923e1c8570d5c8002809dac4742"
+      "size": 474588,
+      "sha256": "3c458fd6e4e3591c39f4fbc46a9dbe9d2dd65172f8f886ae63f991054a81f50d"
     },
     {
       "file": "fuji-shadow.webp",
-      "size": 446528,
-      "sha256": "cf8df0400b1d14164e694f82e9c41e52bfc7de14cd99c56efc25bb98ab6b4259"
+      "size": 435372,
+      "sha256": "a9d34f5ef0987b565674c002fe3b421dc526d7f77740070eb4901af6ed069bc9"
     }
   ],
   "hallstatt": [
