@@ -53,7 +53,8 @@
     #card .sensors b { font-size: 1.45em; font-weight: 300; line-height: 1.15; margin: .05em 0 .1em; white-space: nowrap; }
     #card .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .95em; }
     #card .values { font-size: .92em; color: var(--dim); }
-    #card .sensors .values span { display: block; }
+    #card .values { display: grid; grid-template-columns: max-content 1fr; column-gap: .7em; white-space: nowrap; }
+    #card .since { grid-column: 1 / -1; white-space: normal; }
     #card .silent > * { color: var(--dim); }
     /* Top right, level with the place, whose line the icon keeps short of it. */
     #card .source { position: absolute; top: .65em; right: 1.87em; font-size: .75em; color: var(--dim); line-height: 1; }

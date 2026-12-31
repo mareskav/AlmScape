@@ -124,9 +124,9 @@ export function sensorsOf(readings, now, language, shows = {}) {
       name: String(reading.nadpis || reading.umisteni || translate('Sensor', language)),
       temperature: shows.temperature === false ? '' : temperature === null ? '–' : `${temperature} ${reading.teplota_jednotka || '°C'}`,
       values: [
-        shows.humidity !== false && humidity > 0 && `${translate('Humidity', language)} ${humidity} ${reading.vlhkost_jednotka || '%'}`,
+        shows.humidity !== false && humidity > 0 && [translate('Humidity', language), `${humidity} ${reading.vlhkost_jednotka || '%'}`],
         // TMEP has no field of its own for CO2; it comes as a pressure in ppm.
-        shows[unit === 'ppm' ? 'co2' : 'pressure'] !== false && pressure > 0 && (unit === 'ppm' ? `CO₂ ${pressure} ppm` : `${translate('Pressure', language)} ${pressure} ${unit}`),
+        shows[unit === 'ppm' ? 'co2' : 'pressure'] !== false && pressure > 0 && [unit === 'ppm' ? 'CO₂' : translate('Pressure', language), `${pressure} ${unit}`],
       ].filter(Boolean),
       // An hour of some earlier day would look like one of today.
       silentSince: !(age > SILENT) ? '' : age < DAY ? time.slice(11, 16)
@@ -148,8 +148,9 @@ const buildSensors = (sensors, language) => element('div', 'sensors', ...sensors
     ...(sensor.temperature ? [element('b', '', sensor.temperature)] : []),
     // What a silent sensor measured besides the temperature gives way to since when it is silent.
     element('span', 'values', ...(sensor.silentSince
-      ? [`${translate('silent since', language)} ${sensor.silentSince}`]
-      : sensor.values.map(value => element('span', '', value)))))));
+      ? [element('span', 'since', `${translate('silent since', language)} ${sensor.silentSince}`)]
+      // Names in one column and numbers in the next, so both line up.
+      : sensor.values.flat().map(text => element('span', '', text)))))));
 
 /** A column to each hour or day: its name, temperatures, picture and chance of rain. */
 function buildColumns(entries) {
