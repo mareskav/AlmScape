@@ -138,14 +138,18 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
     const wing = i % 2 ? 1 : -1, row = Math.ceil(i / 2);
     const [back, up] = bird.vee_ ? [row * gap * 0.85, row * wing * gap * 0.38]
       : bird.line ? [i * gap * 1.25, 0.12 * gap * Math.sin(i * 2.1 + 0.6 * t)]
-        // Loose company: each above or below the first, and rising and sinking in its own time.
-        : [gap * (i * 0.9 + 0.5 * own(3)), i ? gap * (wing * row * (0.6 + 0.9 * own(4)) + 0.4 * Math.sin((0.4 + 0.3 * own(5)) * t + 6 * own(21))) : 0];
-    const along = bird.speed * (t - pass * every) - back - 1.2 * bird.size;
+        // Loose company: strung out behind the first, each gaining, falling back, rising and sinking in its own time.
+        : i ? [gap * (1.9 * i + 0.7 * own(3) + 0.35 * Math.sin((0.25 + 0.2 * own(22)) * t + 6 * own(23))),
+          gap * (wing * row * (0.2 + 0.7 * own(4)) + 0.4 * Math.sin((0.4 + 0.3 * own(5)) * t + 6 * own(21)))] : [0, 0];
+    // Nobody flies along a ruler: each pass has its own slow curves, and even in formation each bird gives a little.
+    const tall = top - bottom, bend = salt => 6.3 * chance(slot * 17 + pass, salt);
+    const stray = 0.22 * bird.size * Math.sin((0.5 + 0.4 * own(27)) * t + 6.3 * own(28));
+    const along = bird.speed * (t - pass * every) - back - 1.2 * bird.size + 0.02 * Math.sin(0.3 * t + bend(29));
     if (along > aspect + 1.2 * bird.size) return null;
-    const rise = 0.05 * (top - bottom) * Math.sin(0.35 * t + 5 * pick(5));
+    const rise = tall * (0.12 * Math.sin(0.23 * t + bend(30)) + 0.05 * Math.sin(0.71 * t + bend(31))) + stray;
     // No two passes at one height, and most of them climbing or sinking a little.
-    const level = bottom + (top - bottom) * (chance(slot, 100 + pass) + 0.4 * (chance(slot, 140 + pass) - 0.5) * (along / aspect - 0.5));
-    return [way > 0 ? along : aspect - along, level + up + rise + (bird.bounds ?? 0) * Math.sin(3.2 * t), 0.25 * (pick(6) - 0.5) + 0.02 * way * Math.sin(0.2 * t)];
+    const level = bottom + tall * (chance(slot, 100 + pass) + 0.4 * (chance(slot, 140 + pass) - 0.5) * (along / aspect - 0.5));
+    return [way > 0 ? along : aspect - along, level + up + rise + (bird.bounds ?? 0) * Math.sin(3.2 * t), 0.25 * (pick(6) - 0.5) + 0.06 * way * Math.sin(0.2 * t + bend(32))];
   }
   const p = t / SLOT, way = pick(2) < 0.5 ? 1 : -1;
   const edge = 0.40;
@@ -158,16 +162,19 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
     const x = drift + 0.24 * (own(10) - 0.5) + round * Math.cos(turn);
     return [way > 0 ? x : aspect - x, base + tall * (0.45 * (own(11) - 0.5) + 0.12 * Math.sin(0.09 * t + 6 * own(12))) + 0.12 * round * Math.sin(turn), 0.15 + 2.2 * round * Math.sin(turn)];
   }
-  // They wheel about a place that moves on, swiftly or lazily.
-  const fast = bird.fast ?? 1, late = i ? 1.1 * i + 2 * own(13) : 0, at = (t - 0.6 * late) * fast;
+  // They wheel about a place that moves on, swiftly or lazily. Each follower keeps its own time and its own place in
+  // the loop: on the leader's path a moment later, two of them move as one.
+  const fast = bird.fast ?? 1, late = i ? 1.1 * i + 2 * own(13) : 0;
+  const at = (t - 0.6 * late) * fast * (i ? 0.82 + 0.36 * own(24) : 1);
+  const [across, updown] = i ? [2.8 * (own(25) - 0.5), 2.8 * (own(26) - 0.5)] : [0, 0];
   // The loop stays wider than the drift and its second wave small: a bird that all but stands still in the air
   // would face the other way from one frame to the next.
   const reach = 0.55 + 0.45 * Math.sin(Math.PI * clamp(p));
-  const x = drift + reach * (0.26 * Math.sin(0.31 * at + 6 * pick(14)) + 0.035 * Math.sin(0.73 * at + late)) + 0.18 * (own(15) - 0.5);
+  const x = drift + reach * (0.26 * Math.sin(0.31 * at + 6 * pick(14) + across) + 0.035 * Math.sin(0.73 * at + late)) + 0.18 * (own(15) - 0.5);
   return [
     way > 0 ? x : aspect - x,
-    base + tall * (0.16 * Math.sin(0.37 * at + 6 * pick(16)) + 0.07 * Math.sin(0.83 * at + late) + 0.32 * (own(17) - 0.5)),
-    0.10 + 0.30 * Math.cos(0.31 * at + 6 * pick(14)) + 0.04 * Math.cos(0.73 * at + late),
+    base + tall * (0.16 * Math.sin(0.37 * at + 6 * pick(16) + updown) + 0.07 * Math.sin(0.83 * at + late) + 0.32 * (own(17) - 0.5)),
+    0.10 + 0.30 * Math.cos(0.31 * at + 6 * pick(14) + across) + 0.04 * Math.cos(0.73 * at + late),
   ];
 }
 
@@ -308,14 +315,14 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
         // Strokes come in rows, with gliding between them.
         const effort = bird.glide ? smooth(bird.glide - 0.12, bird.glide + 0.12, 0.5 + 0.5 * Math.sin(0.55 * (bird.fast ?? 1) * t + 2 * phase)) : 1;
         found.push({
-          name, x, y, size, shown,
+          name, i, x, y, size, shown,
           metres: band[2] ?? Math.max(bird.away ?? 0, bird.span * 1.6 / (4 * size / fit)),
           pieces: poseBird(bird, {
             heading,
             bank: clamp(-veer * 2, -0.75, 0.75),
             climb: clamp(Math.atan((after[1] - before[1]) / flat), -0.5, 0.5) * 0.7,
             lift: 0.42 * smooth(-0.10, 0.12, y - horizon) - 0.22 * (1 - smooth(-0.10, 0.12, y - horizon)),
-            stroke: seenBeat(bird.beat) * t * (1 + 0.06 * (chance(slot * 31 + i, 20) - 0.5)) + phase,
+            stroke: seenBeat(bird.beat) * t * (1 + 0.14 * (chance(slot * 31 + i, 20) - 0.5)) + phase,
             effort,
           }),
         });
