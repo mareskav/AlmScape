@@ -13,18 +13,18 @@ const NIGHT = { clear: 'night', partly: 'night-partly' };
 
 // What the card says in other languages than English, whose text is the key: in the order of SAYS.
 const SAYS = ['Clear', 'Partly cloudy', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Snow showers', 'Thunderstorm',
-  'Feels like', 'Wind', 'Humidity', 'humidity', 'Sensor', 'silent since'];
+  'Feels like', 'Wind', 'Humidity', 'Pressure', 'Sensor', 'silent since'];
 export const WORDS = {
   cs: ['Jasno', 'Polojasno', 'Zataženo', 'Mlha', 'Mrholení', 'Déšť', 'Sněžení', 'Přeháňky', 'Sněhové přeháňky', 'Bouřka',
-    'Pocitově', 'Vítr', 'Vlhkost', 'vlhkost', 'Čidlo', 'neozývá se od'],
+    'Pocitově', 'Vítr', 'Vlhkost', 'Tlak', 'Čidlo', 'neozývá se od'],
   de: ['Klar', 'Wolkig', 'Bedeckt', 'Nebel', 'Nieselregen', 'Regen', 'Schneefall', 'Schauer', 'Schneeschauer', 'Gewitter',
-    'Gefühlt', 'Wind', 'Luftfeuchte', 'Luftfeuchte', 'Sensor', 'still seit'],
+    'Gefühlt', 'Wind', 'Luftfeuchte', 'Luftdruck', 'Sensor', 'still seit'],
   es: ['Despejado', 'Parcialmente nublado', 'Cubierto', 'Niebla', 'Llovizna', 'Lluvia', 'Nieve', 'Chubascos', 'Chubascos de nieve', 'Tormenta',
-    'Sensación', 'Viento', 'Humedad', 'humedad', 'Sensor', 'sin datos desde'],
+    'Sensación', 'Viento', 'Humedad', 'Presión', 'Sensor', 'sin datos desde'],
   fr: ['Dégagé', 'Partiellement nuageux', 'Couvert', 'Brouillard', 'Bruine', 'Pluie', 'Neige', 'Averses', 'Averses de neige', 'Orage',
-    'Ressenti', 'Vent', 'Humidité', 'humidité', 'Capteur', 'muet depuis'],
+    'Ressenti', 'Vent', 'Humidité', 'Pression', 'Capteur', 'muet depuis'],
   pl: ['Bezchmurnie', 'Częściowe zachmurzenie', 'Pochmurno', 'Mgła', 'Mżawka', 'Deszcz', 'Śnieg', 'Przelotne opady', 'Przelotny śnieg', 'Burza',
-    'Odczuwalna', 'Wiatr', 'Wilgotność', 'wilgotność', 'Czujnik', 'milczy od'],
+    'Odczuwalna', 'Wiatr', 'Wilgotność', 'Ciśnienie', 'Czujnik', 'milczy od'],
 };
 const translate = (english, language) => WORDS[language]?.[SAYS.indexOf(english)] ?? english;
 
@@ -124,9 +124,9 @@ export function sensorsOf(readings, now, language, shows = {}) {
       name: String(reading.nadpis || reading.umisteni || translate('Sensor', language)),
       temperature: shows.temperature === false ? '' : temperature === null ? '–' : `${temperature} ${reading.teplota_jednotka || '°C'}`,
       values: [
-        shows.humidity !== false && humidity > 0 && `${translate('humidity', language)} ${humidity} ${reading.vlhkost_jednotka || '%'}`,
+        shows.humidity !== false && humidity > 0 && `${translate('Humidity', language)} ${humidity} ${reading.vlhkost_jednotka || '%'}`,
         // TMEP has no field of its own for CO2; it comes as a pressure in ppm.
-        shows[unit === 'ppm' ? 'co2' : 'pressure'] !== false && pressure > 0 && (unit === 'ppm' ? `CO₂ ${pressure} ppm` : `${pressure} ${unit}`),
+        shows[unit === 'ppm' ? 'co2' : 'pressure'] !== false && pressure > 0 && (unit === 'ppm' ? `CO₂ ${pressure} ppm` : `${translate('Pressure', language)} ${pressure} ${unit}`),
       ].filter(Boolean),
       // An hour of some earlier day would look like one of today.
       silentSince: !(age > SILENT) ? '' : age < DAY ? time.slice(11, 16)
