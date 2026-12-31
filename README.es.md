@@ -60,7 +60,30 @@ En **Programa** activas el inicio con Windows, la búsqueda de actualizaciones y
 
 ## Privacidad y licencia
 
-Para el tiempo solo se envía la ubicación redondeada a 0,1° (unos 10 km). La búsqueda de lugares envía el nombre escrito, la aplicación consulta el nombre de tu ubicación y pregunta a GitHub una vez al día si hay una versión nueva. Un fondo que eliges por primera vez se descarga de GitHub. Sin cuenta ni telemetría. El código tiene licencia MIT.
+Para el tiempo solo se envía la ubicación redondeada a 0,1° (unos 10 km). La búsqueda de lugares envía el nombre escrito, la aplicación consulta el nombre de tu ubicación y pregunta a GitHub una vez al día si hay una versión nueva. Un fondo que eliges por primera vez se descarga de GitHub. Sin cuenta. El código tiene licencia MIT.
+
+<a id="reports"></a>
+
+### Informes de uso y errores
+
+AlmScape pregunta una vez si puede enviar informes. Sin tu sí no se recoge ni se envía nada para ellos, y en la pestaña
+**Programa** puedes desactivarlos cuando quieras.
+
+- Una vez al día, tras diez minutos dibujando: la versión de AlmScape, el tipo de procesador, la compilación de Windows
+  y el idioma; la tarjeta gráfica, el número de monitores y la clase de pantalla; el fondo, la calidad, si funciona con
+  batería, los fotogramas por segundo (previstos y logrados), el uso del procesador, la memoria y el tiempo por fotograma; y si es el primer
+  informe del día, de la semana, del mes o el primero de todos.
+- Tras un fallo: la versión, el tipo de procesador y la compilación de Windows, la clase de error y su código, un texto
+  breve sin rutas, direcciones ni nombres, y los nombres de métodos propios de AlmScape.
+
+No hay nombre, ubicación ni identificador del equipo, así que un informe no se puede volver a encontrar, mostrar ni
+borrar a petición. **Mostrar el último informe**, en la pestaña **Programa**, enseña exactamente lo que se envió.
+
+Los datos sirven para corregir fallos y ver qué versiones, tarjetas gráficas y fondos necesitan trabajo. El responsable
+es el autor de AlmScape: [almscape@mareska.xyz](mailto:almscape@mareska.xyz). Los trata Cloudflare (un Worker y una
+base de datos, el código está en [server/reports](server/reports)), se guardan 90 días y después solo como sumas
+mensuales. Las estadísticas de tráfico de Cloudflare registran la dirección de la que llega una petición, y sus copias
+de la base de datos pueden recuperar filas borradas durante unos días más.
 
 ## Avanzado y desarrolladores
 

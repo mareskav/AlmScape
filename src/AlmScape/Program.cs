@@ -20,7 +20,19 @@ internal static class Program
         }
 
         // Nobody watches a wallpaper: note the error and go on, instead of asking whether to quit.
-        Application.ThreadException += (_, e) => Log.Write($"error: {e.Exception}");
+        Application.ThreadException += (_, e) =>
+        {
+            Log.Write($"error: {e.Exception}");
+            Reports.Current?.Crash(e.Exception);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is not Exception error) return;
+            Log.Write($"fatal: {error}");
+            Reports.Current?.Crash(error);
+            // Noted as what it is, so the next start must not call it an unclean exit too.
+            Reports.Current?.Ended();
+        };
         Log.Write($"start {AppInfo.Version}");
         WebAssets.Extract();
         Autostart.Refresh();

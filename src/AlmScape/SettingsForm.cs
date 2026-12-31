@@ -18,6 +18,7 @@ internal sealed partial class SettingsForm : Form
     private readonly TrayMenu _menu;
     private readonly UpdateService _updates;
     private readonly ViewFiles _files;
+    private readonly Reports _reports;
     private readonly WebView2 _view = new()
     {
         Dock = DockStyle.Fill, DefaultBackgroundColor = SystemColors.Control, AllowExternalDrop = false,
@@ -28,8 +29,9 @@ internal sealed partial class SettingsForm : Form
     /// <summary>A setting or Paused has been changed in the window.</summary>
     public event Action? Changed;
 
-    public SettingsForm(Settings settings, TrayMenu menu, UpdateService updates, ViewFiles files)
+    public SettingsForm(Settings settings, TrayMenu menu, UpdateService updates, ViewFiles files, Reports reports)
     {
+        _reports = reports;
         (_settings, _menu, _updates, _files) = (settings, menu, updates, files);
         Text = T("AlmScape settings");
         Icon = AppInfo.Icon(SystemInformation.IconSize);
@@ -137,6 +139,9 @@ internal sealed partial class SettingsForm : Form
             checkForUpdates = _settings.CheckForUpdates,
             autoUpdate = _settings.AutoUpdate,
             canInstall = UpdateService.CanInstall,
+            canReport = _reports.Available,
+            reports = _reports.Allowed,
+            hasReport = _reports.LastReport is not null,
             // What a group of buttons or a list offers, under the name of the setting it changes.
             lists = new
             {
@@ -325,6 +330,8 @@ internal sealed partial class SettingsForm : Form
                 return Within(25, 100, value, percent => _settings.RenderScale = percent / 100.0);
             case "pauseWhenCovered":
                 return Within(5, 100, value, percent => _settings.PauseWhenCovered = percent / 100.0);
+            case "reports":
+                return Switch(value, on => (_settings.Reports, _settings.ReportsTerms) = (on, Reports.Terms));
             case "lowerOnBattery":
                 return Switch(value, on => _settings.LowerOnBattery = on);
             case "sunAndMoon":
@@ -413,8 +420,27 @@ internal sealed partial class SettingsForm : Form
             case "settingsFile": TrayMenu.EditSettings(_settings); break;
             case "log": TrayMenu.Open(Log.FilePath); break;
             case "licences": TrayMenu.OpenLicences(); break;
+            case "privacy": TrayMenu.Browse(Texts.Privacy); break;
+            case "lastReport": ShowLastReport(); break;
             case "guide": TrayMenu.Browse(Texts.Readme); break;
             case "download" when _updates.Newer is not null: TrayMenu.Browse(_updates.Page); break;
         }
+    }
+
+    private void ShowLastReport()
+    {
+        if (_reports.LastReport is not { } report) return;
+        var path = Path.Combine(Settings.Folder, "last-report.json");
+        try
+        {
+            using var parsed = JsonDocument.Parse(report);
+            File.WriteAllText(path, JsonSerializer.Serialize(parsed, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Log.Write($"reports: {error.GetType().Name}");
+            return;
+        }
+        TrayMenu.Open(path);
     }
 }

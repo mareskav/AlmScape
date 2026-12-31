@@ -1,4 +1,5 @@
 using AlmScape;
+using AlmScape.Tests;
 
 // Never loads or saves, so the settings of whoever runs it stay as they are.
 // The list of views lies where the app unpacks it, which a clean machine has not done yet.
@@ -47,5 +48,7 @@ Check("round and round", starred.View == all[2]);
 var single = Hourly(all[2], all[2]);
 single.Rotate(noon);
 Check("a single starred one stays", single.Rotate(noon.AddHours(1)) && single.View == all[2]);
+
+ReportChecks.Run(Check);
 
 return failed;

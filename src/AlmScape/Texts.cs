@@ -30,6 +30,9 @@ internal static class Texts
     public static string Readme => "https://github.com/mareskav/AlmScape/blob/main/README" +
         (Language != "en" && Languages.Any(language => language.Id == Language) ? $".{Language}" : "") + ".md";
 
+    /// <summary>The part of the README about what reports carry.</summary>
+    public static string Privacy => Readme + "#reports";
+
     public static string T(string english) => Of(Language).GetValueOrDefault(english, english);
 
     public static string T(string english, params object[] values) => string.Format(CultureInfo.CurrentCulture, T(english), values);

@@ -24,6 +24,9 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly WeatherService _weather;
     private readonly UpdateService _updates;
     private readonly ViewFiles _files = new();
+    private readonly Reports _reports;
+    private bool _asking;
+    private bool _exiting;
     // What each monitor shows: the view before stays while the one chosen is being downloaded.
     private readonly Dictionary<string, string> _shown = [];
     // Shared by the wallpaper and the settings window.
@@ -54,6 +57,10 @@ internal sealed class WallpaperContext : ApplicationContext
         _tmep = new TmepService(_settings);
         _viewWeather = new ViewWeatherService(_settings);
         _updates = new UpdateService(_settings);
+        _reports = Reports.Current = new Reports(_settings, Settings.Folder, Reports.BuiltInUrl);
+        _reports.Started();
+        // Windows shutting down or signing out is an ordinary end.
+        SystemEvents.SessionEnding += OnSessionEnding;
         _updates.Found += () =>
         {
             // One that installs itself needs no word, unless it has already failed to.
@@ -160,7 +167,7 @@ internal sealed class WallpaperContext : ApplicationContext
             open.Activate();
             return;
         }
-        var form = _settingsForm = new SettingsForm(_settings, _menu, _updates, _files);
+        var form = _settingsForm = new SettingsForm(_settings, _menu, _updates, _files, _reports);
         form.FormClosed += (_, _) => _settingsForm = null;
         form.Changed += SaveChange;
         form.ShowTab(tab);
@@ -247,7 +254,7 @@ internal sealed class WallpaperContext : ApplicationContext
         }
         if (!_locked) _updates.Tick();
         // Not while somebody is in the settings window.
-        if (!_locked && !_settings.Broken && _settingsForm is null && _updates.Due && _updates.Claim())
+        if (!_locked && !_settings.Broken && !_asking && _settingsForm is null && _updates.Due && _updates.Claim())
         {
             InstallUpdate = true;
             ExitThread();
@@ -277,6 +284,56 @@ internal sealed class WallpaperContext : ApplicationContext
             _viewWeather.Tick();
         }
         Update();
+        Report();
+        AskAboutReports();
+    }
+
+    /// <summary>Tells the reports what is being drawn.</summary>
+    private void Report()
+    {
+        var drawing = _windows.Where(w => !w.Form.Paused).Select(w => _shown.GetValueOrDefault(w.Form.Monitor.DeviceName, ViewFiles.BuiltIn)).ToArray();
+        var view = drawing.Distinct().ToArray() switch { [] => null, [var one] => one, _ => "mixed" };
+        // The settings window shares WebView2's processes, so their load then says nothing of the wallpaper.
+        var measurable = _settingsForm is null && _environment is { IsCompletedSuccessfully: true };
+        _reports.Tick(view, Quality.Chosen(_settings).Fps, Quality.OnBattery, measurable ? Processes : null);
+    }
+
+    /// <summary>The program's own process and those of WebView2.</summary>
+    private IEnumerable<int> Processes() =>
+        _environment!.Result.GetProcessInfos().Select(process => process.ProcessId).Append(Environment.ProcessId);
+
+    /// <summary>Asks once whether reports may be sent: after the wallpaper has run a minute, or has given up, and
+    /// only when somebody can see the question.</summary>
+    private void AskAboutReports()
+    {
+        if (!_reports.Unanswered || _asking || _locked || _power.DisplayOff || _settingsForm is not null) return;
+        // Saving the answer would write over a file with a mistake in it.
+        if (_settings.Broken) return;
+        var ran = _windows.Count > 0 && !_windows.All(w => w.Form.Paused) && DateTime.UtcNow - _startedAt > TimeSpan.FromMinutes(1);
+        if (!ran && !(_windows.Count == 0 && !_rebuildWanted)) return;
+        _asking = true;
+
+        var send = new TaskDialogButton(T("Send"));
+        var keep = new TaskDialogButton(T("Don't send"));
+        var chosen = TaskDialog.ShowDialog(new TaskDialogPage
+        {
+            Caption = "AlmScape",
+            Heading = T("Help improve AlmScape?"),
+            Text = T("Once a day AlmScape would send its version, your Windows, graphics card and screen, the background and how well it runs, and a short note when it fails. No name, no location, no identifier.")
+                + "\n\n" + $"<a href=\"privacy\">{T("What is sent")}</a>"
+                + "\n\n" + T("You can change this in Settings, under Program."),
+            EnableLinks = true,
+            Buttons = { send, keep },
+            DefaultButton = keep,
+            AllowCancel = true,
+        }.OnLink(() => TrayMenu.Browse(Texts.Privacy)));
+
+        _asking = false;
+        // The program was told to end with the question open, which is no answer to it.
+        if (_exiting) return;
+        _settings.Reports = chosen == send;
+        _settings.ReportsTerms = Reports.Terms;
+        SaveChange();
     }
 
     /// <summary>Tells each window what to show; those that already do are left alone.</summary>
@@ -373,6 +430,8 @@ internal sealed class WallpaperContext : ApplicationContext
             foreach (var screen in Screen.AllScreens)
             {
                 var form = new WallpaperForm(screen);
+                form.Said += _reports.Renderer;
+                form.Died += (kind, code, reason) => _reports.Crash("renderer", kind, code, reason);
                 var handle = form.Handle;
                 _windows.Add((form, handle));
                 // Never show a window that could cover the icons.
@@ -422,18 +481,33 @@ internal sealed class WallpaperContext : ApplicationContext
 
     private void OnDisplayChanged(object? sender, EventArgs e) => Rebuild();
 
+    private void OnSessionEnding(object sender, SessionEndingEventArgs e) => _reports.Ended();
+
     protected override void ExitThreadCore()
     {
+        _exiting = true;
         _timer.Stop();
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        SystemEvents.SessionEnding -= OnSessionEnding;
         _settingsForm?.Close();
         CloseWindows();
         _power.Dispose();
         _tray.Visible = false;
         _tray.Dispose();
         _menu.Dispose();
+        _reports.Ended();
         Log.Write("exit");
         base.ExitThreadCore();
+    }
+}
+
+internal static class TaskDialogPages
+{
+    /// <summary>One action for the links of a page.</summary>
+    public static TaskDialogPage OnLink(this TaskDialogPage page, Action clicked)
+    {
+        page.LinkClicked += (_, _) => clicked();
+        return page;
     }
 }

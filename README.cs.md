@@ -60,7 +60,29 @@ Na kartě **Program** zapneš spouštění s Windows, kontrolu aktualizací a zv
 
 ## Soukromí a licence
 
-Na počasí se posílá jen poloha zaokrouhlená na 0,1° (asi 10 km). Hledání místa odešle napsaný název, aplikace si dohledá jméno tvé polohy a jednou denně se zeptá GitHubu na novou verzi. Pozadí, které si vybereš poprvé, se stáhne z GitHubu. Žádný účet, žádná telemetrie. Kód je pod licencí MIT.
+Na počasí se posílá jen poloha zaokrouhlená na 0,1° (asi 10 km). Hledání místa odešle napsaný název, aplikace si dohledá jméno tvé polohy a jednou denně se zeptá GitHubu na novou verzi. Pozadí, které si vybereš poprvé, se stáhne z GitHubu. Žádný účet. Kód je pod licencí MIT.
+
+<a id="reports"></a>
+
+### Hlášení o provozu a chybách
+
+AlmScape se jednou zeptá, jestli smí posílat hlášení. Dokud neřekneš ano, nic se pro ně nesbírá ani neposílá, a na
+kartě **Program** je můžeš kdykoli vypnout.
+
+- Jednou denně, po deseti minutách kreslení: verze AlmScape, typ procesoru, sestavení Windows a jazyk; grafická karta,
+  počet monitorů a třída obrazovky; pozadí, kvalita, provoz na baterii, snímky za sekundu (cílové a skutečné), podíl procesoru, paměť a čas
+  na snímek; a jestli je to první hlášení dne, týdne, měsíce nebo vůbec.
+- Po selhání: verze, typ procesoru a sestavení Windows, druh chyby a její kód, krátký text bez cest, adres a jmen a
+  názvy vlastních metod AlmScape.
+
+Hlášení neobsahuje jméno, polohu ani identifikátor počítače, takže ho nejde zpětně dohledat, ukázat ani na žádost
+smazat. **Zobrazit poslední hlášení** na kartě **Program** ukáže přesně to, co se odeslalo.
+
+Data slouží k opravám chyb a ke zjištění, které verze, grafické karty a pozadí potřebují práci. Odpovídá za ně autor
+AlmScape: [almscape@mareska.xyz](mailto:almscape@mareska.xyz). Zpracovává je Cloudflare (Worker a databáze, kód je v
+[server/reports](server/reports)), uchovávají se 90 dní a potom jen jako měsíční součty. Cloudflare si ve svých
+statistikách provozu zaznamenává adresu, odkud požadavek přišel, a ze záloh databáze lze smazané záznamy ještě několik
+dní obnovit.
 
 ## Pro pokročilé a vývojáře
 

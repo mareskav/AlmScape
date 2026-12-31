@@ -60,7 +60,29 @@ Na karcie **Program** włączysz uruchamianie z systemem, sprawdzanie aktualizac
 
 ## Prywatność i licencja
 
-Do pogody wysyłane jest tylko położenie zaokrąglone do 0,1° (około 10 km). Wyszukiwanie miejsca wysyła wpisaną nazwę, aplikacja sprawdza nazwę twojego położenia i raz dziennie pyta GitHub o nową wersję. Tło wybrane po raz pierwszy jest pobierane z GitHuba. Bez konta i telemetrii. Kod jest na licencji MIT.
+Do pogody wysyłane jest tylko położenie zaokrąglone do 0,1° (około 10 km). Wyszukiwanie miejsca wysyła wpisaną nazwę, aplikacja sprawdza nazwę twojego położenia i raz dziennie pyta GitHub o nową wersję. Tło wybrane po raz pierwszy jest pobierane z GitHuba. Bez konta. Kod jest na licencji MIT.
+
+<a id="reports"></a>
+
+### Raporty o działaniu i błędach
+
+AlmScape raz pyta, czy może wysyłać raporty. Bez twojej zgody nic się do nich nie zbiera ani nie wysyła, a na karcie
+**Program** możesz je w każdej chwili wyłączyć.
+
+- Raz dziennie, po dziesięciu minutach rysowania: wersja AlmScape, typ procesora, kompilacja Windows i język; karta
+  graficzna, liczba monitorów i klasa ekranu; tło, jakość, praca na baterii, klatki na sekundę (docelowe i osiągane), udział procesora, pamięć
+  i czas na klatkę; oraz czy to pierwszy raport dnia, tygodnia, miesiąca lub w ogóle.
+- Po awarii: wersja, typ procesora i kompilacja Windows, rodzaj błędu i jego kod, krótki tekst bez ścieżek, adresów i
+  nazw oraz nazwy własnych metod AlmScape.
+
+Nie ma nazwiska, lokalizacji ani identyfikatora komputera, więc raportu nie da się później odnaleźć, pokazać ani
+usunąć na żądanie. **Pokaż ostatni raport** na karcie **Program** pokazuje dokładnie to, co wysłano.
+
+Dane służą do naprawiania błędów i sprawdzania, które wersje, karty graficzne i tła wymagają pracy. Odpowiada za nie
+autor AlmScape: [almscape@mareska.xyz](mailto:almscape@mareska.xyz). Przetwarza je Cloudflare (Worker i baza danych,
+kod jest w [server/reports](server/reports)), są przechowywane 90 dni, a potem tylko jako sumy miesięczne. Statystyki
+ruchu Cloudflare zapisują adres, z którego przyszło żądanie, a z kopii bazy można przez kilka dni odtworzyć usunięte
+wiersze.
 
 ## Dla zaawansowanych i programistów
 

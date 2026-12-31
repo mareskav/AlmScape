@@ -60,7 +60,31 @@ Auf der Seite **Programm** stellst du den Start mit Windows, die Suche nach Upda
 
 ## Datenschutz und Lizenz
 
-Für das Wetter wird nur der auf 0,1° (etwa 10 km) gerundete Standort gesendet. Die Ortssuche sendet den eingegebenen Namen, die App schlägt den Namen deines Standorts nach und fragt GitHub einmal täglich nach einer neuen Version. Ein zum ersten Mal gewählter Hintergrund wird von GitHub heruntergeladen. Kein Konto, keine Telemetrie. Der Code steht unter der MIT-Lizenz.
+Für das Wetter wird nur der auf 0,1° (etwa 10 km) gerundete Standort gesendet. Die Ortssuche sendet den eingegebenen Namen, die App schlägt den Namen deines Standorts nach und fragt GitHub einmal täglich nach einer neuen Version. Ein zum ersten Mal gewählter Hintergrund wird von GitHub heruntergeladen. Kein Konto. Der Code steht unter der MIT-Lizenz.
+
+<a id="reports"></a>
+
+### Nutzungs- und Fehlerberichte
+
+AlmScape fragt einmal, ob es Berichte senden darf. Ohne dein Ja wird dafür nichts erfasst oder gesendet, und auf der
+Registerkarte **Programm** kannst du sie jederzeit wieder abschalten.
+
+- Einmal am Tag, nach zehn Minuten Darstellung: Version von AlmScape, Prozessortyp, Windows-Build und Sprache;
+  Grafikkarte, Anzahl der Monitore und Bildschirmklasse; Hintergrund, Qualität, Akkubetrieb, Bilder pro Sekunde (Ziel und erreicht),
+  Prozessoranteil, Speicher und Zeit pro Bild; und ob es der erste Bericht des Tages, der Woche, des Monats oder
+  überhaupt ist.
+- Nach einem Fehler: Version, Prozessortyp und Windows-Build, Art und Code des Fehlers, ein kurzer Text ohne Pfade,
+  Adressen und Namen sowie die Namen eigener Methoden von AlmScape.
+
+Es gibt weder Namen noch Standort noch eine Kennung des Computers, deshalb lässt sich ein Bericht nicht wiederfinden,
+anzeigen oder auf Wunsch löschen. **Letzten Bericht anzeigen** auf der Registerkarte **Programm** zeigt genau, was
+gesendet wurde.
+
+Die Daten dienen der Fehlerbehebung und zeigen, welche Versionen, Grafikkarten und Hintergründe Arbeit brauchen.
+Verantwortlich ist der Autor von AlmScape: [almscape@mareska.xyz](mailto:almscape@mareska.xyz). Verarbeitet werden sie
+von Cloudflare (ein Worker und eine Datenbank, der Code liegt in [server/reports](server/reports)), 90 Tage aufbewahrt
+und danach nur als Monatssummen. Die Verkehrsstatistik von Cloudflare erfasst die Adresse, von der eine Anfrage kam,
+und aus Datenbanksicherungen lassen sich gelöschte Zeilen noch einige Tage wiederherstellen.
 
 ## Für Fortgeschrittene und Entwickler
 

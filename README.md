@@ -80,7 +80,30 @@ switches the background, time of day, weather and quality, and pauses the wallpa
 
 For the weather, only your location rounded to 0.1° (about 10 km) is sent to the weather source. A place
 search sends the typed name, and the app looks up the name of your location and checks GitHub for a new
-version once a day. A background you choose for the first time is downloaded from GitHub. No account, no telemetry. Every request is described under [Advanced](#requests).
+version once a day. A background you choose for the first time is downloaded from GitHub. No account. Every request is described under [Advanced](#requests).
+
+<a id="reports"></a>
+
+### Usage and error reports
+
+AlmScape asks once whether it may send reports. Nothing is collected for them or sent unless you say yes, and the
+**Program** tab switches them off again at any time.
+
+- Once a day, after ten minutes of drawing: the version of AlmScape, the processor type, the Windows build and the
+  language; the graphics card, the number of monitors and the class of the screen; the background, the quality, whether
+  on battery, the frames per second (aimed at and reached), the share of the processor, the memory and the time a frame takes; and whether
+  this is the first report of this day, week, month or ever.
+- After a failure: the version, the processor type and the Windows build, the kind of error and its code, a short text
+  with paths, addresses and names taken out, and the names of AlmScape's own methods.
+
+There is no name, location or identifier of the computer, so a report cannot be found again, shown to you or deleted on
+request. **Show the last report** on the **Program** tab shows exactly what was sent.
+
+The data is used to fix failures and to see which versions, graphics cards and backgrounds need work. The author of
+AlmScape is responsible for it: [almscape@mareska.xyz](mailto:almscape@mareska.xyz). It is processed by Cloudflare
+(a Worker and a database, the code is in [server/reports](server/reports)), kept for 90 days and then only as monthly
+sums. Cloudflare's own traffic statistics record the address a request came from, and its database backups can
+restore deleted rows for some days more.
 
 ## Advanced
 
@@ -186,7 +209,7 @@ A search on the **Location** tab sends the typed name to `geocoding-api.open-met
 [GeoNames](https://www.geonames.org/), CC BY 4.0). With `Weather` set to `live` or the forecast card on, the app asks the chosen weather source every 30 minutes for the weather (`api.open-meteo.com` unless you choose another),
 sending the location rounded to 0.1° (about 10 km) and nothing else beyond what any web request carries. With the card on, the app also asks each address entered for a TMEP sensor
 every 2 minutes; the addresses, which may hold a key, are kept in the settings file and are not logged. With
-any other choice, and without a search, it makes no network requests of its own, with two exceptions: the
+any other choice, and without a search, it makes no network requests of its own, apart from reports you have agreed to and two exceptions: the
 update check described below, and the tray
 menu and tooltip name the location, and for coordinates that come without a name the app asks
 `nominatim.openstreetmap.org` once, with coordinates rounded to about a kilometre
@@ -199,6 +222,11 @@ non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 With live weather and a switch for the weather at the background's place (the ice on lakes, or fog and clouds),
 AlmScape also asks `api.open-meteo.com` every 30 minutes for the weather at the places of all the backgrounds,
 which says nothing about you.
+
+If you agreed to [usage and error reports](#reports), AlmScape posts them to the project's report server on
+Cloudflare: the daily one after ten minutes of drawing, one after a failure shortly after the next start, and again in
+an hour if the server does not answer. No cookies are kept and redirects are not followed. A build made without
+`ReportsUrl`, such as your own, has no server to send to and asks nothing.
 
 Once a day AlmScape asks `api.github.com` for the latest release, and tells you about a newer one in the tray
 menu. A copy put there by the installer also downloads that

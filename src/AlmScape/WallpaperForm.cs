@@ -16,6 +16,14 @@ internal sealed class WallpaperForm : Form
     /// <summary>The renderer has died or cannot draw; the window is of no more use.</summary>
     public bool Failed { get; private set; }
 
+    public bool Paused => _state.GetValueOrDefault("paused") == "true";
+
+    /// <summary>What the renderer says.</summary>
+    public event Action<string>? Said;
+
+    /// <summary>A process of WebView2 has failed: which kind, its exit code and why.</summary>
+    public event Action<string, int, string>? Died;
+
     public WallpaperForm(Screen monitor)
     {
         Monitor = monitor;
@@ -41,12 +49,15 @@ internal sealed class WallpaperForm : Form
         core.WebMessageReceived += (_, e) =>
         {
             var message = e.TryGetWebMessageAsString();
-            Log.Write($"renderer {Monitor.DeviceName}: {message}");
+            // What is measured for the reports stays out of the log.
+            if (!message.StartsWith("gpu", StringComparison.Ordinal)) Log.Write($"renderer {Monitor.DeviceName}: {message}");
             if (message.StartsWith("renderer error", StringComparison.Ordinal)) Failed = true;
+            Said?.Invoke(message);
         };
         core.ProcessFailed += (_, e) =>
         {
             Log.Write($"renderer process failed: {e.ProcessFailedKind}");
+            Died?.Invoke(e.ProcessFailedKind.ToString(), e.ExitCode, e.Reason.ToString());
             // The other processes are restarted by WebView2.
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
                 or CoreWebView2ProcessFailedKind.RenderProcessExited) Failed = true;

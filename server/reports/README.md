@@ -1,7 +1,7 @@
 # Report server
 
-The receiving end of AlmScape's opt-in reports: one Cloudflare Worker and a D1 database. The app does not send
-anything yet.
+The receiving end of AlmScape's opt-in reports: one Cloudflare Worker and a D1 database. The app sends only with
+consent, and only a release build made with `ReportsUrl` (the repository variable `REPORTS_URL`) knows where.
 
 `POST /v1/report` takes one JSON object, at most 8 KB, with exactly the fields listed in `worker.js`. It answers 204,
 or an error the app ignores. No install ID, address or time of day is stored; a report carries the day it arrived.
@@ -23,6 +23,8 @@ By hand, with a custom domain on the account:
 2. `wrangler d1 execute almscape-reports --remote --file schema.sql`
 3. `wrangler deploy --domain <host>`
 4. In the zone's WAF, add a rate limiting rule for that host and `/v1/report`, blocking an address that exceeds it.
+
+5. Set the repository variable `REPORTS_URL` to `https://<host>/v1/report`; the next release sends there.
 
 ## Reading
 

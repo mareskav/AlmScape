@@ -175,6 +175,11 @@
         <label class="row"><span data-t="Language"></span><select data-list="language" data-set="language"></select></label>
         <label class="row"><span><span data-t="Check for updates"></span><small data-t="Once a day on GitHub."></small></span><input class="switch" type="checkbox" role="switch" data-set="checkForUpdates"></label>
         <label class="row" data-has="canInstall"><span><span data-t="Install updates automatically"></span><small data-t="Downloads the new version and restarts the wallpaper."></small></span><input class="switch" type="checkbox" role="switch" data-set="autoUpdate"></label>
+        <label class="row" data-has="canReport"><span><span data-t="Send usage and error reports"></span><small data-t="Once a day, without your name, location or any identifier."></small></span><input class="switch" type="checkbox" role="switch" data-set="reports"></label>
+      </div>
+      <div class="chips" data-has="canReport">
+        <button class="button" data-open="privacy" data-t="What is sent"></button>
+        <button class="button" data-open="lastReport" data-has="hasReport" data-t="Show the last report"></button>
       </div>
       <p id="update" hidden><button class="button main" data-open="download"></button></p>
       <h2 data-t="Files"></h2>
