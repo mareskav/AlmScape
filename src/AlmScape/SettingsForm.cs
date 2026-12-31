@@ -413,6 +413,7 @@ internal sealed partial class SettingsForm : Form
             case "settingsFile": TrayMenu.EditSettings(_settings); break;
             case "log": TrayMenu.Open(Log.FilePath); break;
             case "licences": TrayMenu.OpenLicences(); break;
+            case "guide": TrayMenu.Browse(Texts.Readme); break;
             case "download" when _updates.Newer is not null: TrayMenu.Browse(_updates.Page); break;
         }
     }

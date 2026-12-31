@@ -31,3 +31,9 @@ test('the settings window keeps messages of the page out of the log', () => {
   // Nothing joined on outside the text either.
   for (const write of writes) assert.match(write, /^\$?"[^"]*"$/);
 });
+
+test('every language of the program has the README its link leads to', () => {
+  const languages = all(read('Texts.cs'), /\("(\w\w)", "/g);
+  assert.ok(languages.length >= 6);
+  for (const language of languages) read(language === 'en' ? '../../README.md' : `../../README.${language}.md`);
+});
