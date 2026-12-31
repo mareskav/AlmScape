@@ -285,7 +285,8 @@ const PLAIN = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];   // nothing on it is grey
 // How much the wind moves them.
 const STIFF = { boulder: 0, boulders: 0, ground: 0, shrub: 0.3, 'dwarf-pine': 0.4, scrub: 0.4 };
 // How high in their sprites the hearts of the crowns of palms are, from which the leaves stream with the wind.
-const HUBS = { palm: 0.61, 'palm-young': 0.36 };
+// Less than none says grass, which waves blade by blade instead of leaning as one.
+const HUBS = { palm: 0.61, 'palm-young': 0.36, ground: -1 };
 
 const PICTURE = 1.6;   // as in shader.js
 

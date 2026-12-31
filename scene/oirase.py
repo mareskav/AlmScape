@@ -32,11 +32,11 @@ def waves(x, y, seed):
 
 def lips(u):
     """The drops of the steps as (ahead, height, length). They run crooked across the stream, and each breaks into two,
-    of which now the one and now the other is the higher."""
+    of which now the one and now the other is the higher. The length is how far the water flies while it falls."""
     for number, (away, high) in enumerate(STEPS):
         lip = away + 1.5 * waves(u, 0.0, number) + 0.7 * waves(u * 2.1, 3.0, number + 40)
-        share = np.clip(0.6 + 0.9 * waves(u * 0.8, 1.0, number + 20), 0.12, 1)
-        long = 0.55 + 0.35 * waves(u * 1.4, 2.0, number + 30)
+        share = np.clip(0.7 + 0.9 * waves(u * 0.8, 1.0, number + 20), 0.2, 1)
+        long = 0.32 + 0.14 * waves(u * 1.4, 2.0, number + 30)
         yield lip, high * share, long
         yield lip - 1.5 - 0.9 * waves(u * 1.1, 4.0, number + 50), high * (1 - share), 1.3 * long
 
@@ -47,7 +47,8 @@ def level(y, aside=0.0):
     found = 0.006 * y
     for lip, high, long in lips(aside):
         over = np.clip((y - lip) / long + 0.5, 0, 1)
-        found = found + high * over * over * (3 - 2 * over)
+        # Round over the lip and ever steeper from there, down to a foot that it hits hard.
+        found = found + high * (1 - (1 - over) ** 2)
     return found
 
 
@@ -111,12 +112,16 @@ def currents(rocks):
     height, step = level(y, u), ALONG[1] - ALONG[0]
     line, white, pace = u.copy(), np.zeros_like(u), np.empty_like(u)
     energy, foam = np.full(len(ACROSS), CALM ** 2), np.zeros(len(ACROSS))
-    tail = 1.5 + 0.9 * waves(ACROSS * 1.7, 0.0, 9)
+    tail, air = 1.1 + 0.6 * waves(ACROSS * 1.7, 0.0, 9), np.zeros(len(ACROSS))
     for row in range(len(ALONG) - 1, -1, -1):
         # What falls gains speed and takes in air, and loses both again on the way to the next step.
         fallen = height[min(row + 1, len(ALONG) - 1)] - height[row]
         energy = energy + 11 * fallen - (energy - CALM ** 2) * step / 1.6
-        foam = foam + 4.8 * fallen * (1 - foam) - foam * step / tail
+        # Over the lip it is still like glass; what it falls it pays for at the foot, where it boils up white.
+        air = air + 7.0 * fallen
+        beaten = air * np.where(fallen > 0.35 * step, 0.03, 0.4)
+        air = air - beaten
+        foam = foam + beaten * (1 - foam) - foam * step / tail
         # Neighbours drag each other along.
         energy, foam = (0.8 * now + 0.1 * (np.roll(now, 1) + np.roll(now, -1)) for now in (energy, foam))
         pace[row], white[row] = np.sqrt(energy), foam
@@ -127,7 +132,7 @@ def currents(rocks):
         line -= du / far ** 2 * np.exp(1.1 * (1 - far))
         behind = -dy - 0.6 * half
         wide = half * 0.95 + 0.12 * np.maximum(behind, 0)
-        wake = np.where(behind > 0, 0.38 * np.exp(-(du / wide) ** 2 - behind / (2.2 * half)), 0)
+        wake = np.where(behind > 0, 0.55 * np.exp(-(du / wide) ** 2 - behind / (2.2 * half)), 0)
         white = np.maximum(white, wake)
     seconds = np.cumsum(step / pace, axis=0)
     # The whole stream arrives nearly together, or the foam would be sheared into swirls.
@@ -171,7 +176,7 @@ def flow_picture(rocks, eye, fov, horizon, wide=320, high=200):
 
 def surface(u, y, white):
     """The height of the water with its heave over what lies on the bed, the most where it foams."""
-    return level(y, u) + 0.05 * waves(u * 1.9, y * 1.3, 4) + (0.03 + 0.05 * white) * waves(u * 4.7, y * 2.6, 5)
+    return level(y, u) + 0.05 * waves(u * 1.9, y * 1.3, 4) + (0.03 + 0.05 * white) * waves(u * 4.7, y * 2.6, 5) + 0.07 * white ** 2
 
 
 def ridges(rocks, white, pace):
@@ -230,16 +235,43 @@ def washed(rocks, stones, streams):
         number, far = np.array([tree.find((x, y, 0))[1:] for x, y in p[:, :2]]).T
         shore = shores[number.astype(int)]
         off = p[:, :2] - shore[:, :2]
-        far = np.where((off * shore[:, 2:]).sum(axis=1) < 0, -far, far)      # within the rock
+        # Within the rock, if nearer to its middle than its edge is. The angle alone would take in water metres away at a lip.
+        far = np.where(2 * (off * shore[:, 2:]).sum(axis=1) < -(off ** 2).sum(axis=1), -far, far)
         u, y = p[:, 3], p[:, 4]
         beat = swing(u, y, off[:, 1] / np.maximum(np.abs(far), 0.05))
         vertices[:] = np.column_stack([p, -far, beat, looked_up(slope, u, y)]).tolist()
 
 
+def splashes(eye, most=48):
+    """Where the water leaps, for the shader to throw drops from: metres to the right of the eye, ahead of it and up,
+    how high in metres, and how wide the place is. At the feet of the steps and on the sides of the rocks that face the stream."""
+    white, pace = currents(placed)[2:]
+    u = np.arange(-7.2, 7.3, 0.9)
+    found = []
+    for lip, high, long in lips(u):
+        for aside, foot, drop in zip(u, lip - 0.5 * long - 0.1, high):
+            if drop > 0.1:
+                found.append((aside, foot, 0.5 * drop, 0.9))
+    for aside, away, half in placed:
+        fast = float(looked_up(pace, np.array(aside), np.array(min(away + half, 149.0)))) - 0.5
+        found += [(aside + side * half, away + back * half, 0.13 * fast ** 2 + 0.06, 0.5 * half)
+                  for side, back in ((-0.95, 0.35), (0.95, 0.35), (0.0, 1.05))]
+    out = []
+    for aside, away, leap, wide in found:
+        x = float(middle(away) + aside)
+        hidden = any(math.hypot(aside - a, away - b) < 0.8 * h for a, b, h in placed)
+        if 6 < away < 60 and abs(aside) < half_width(away) - 0.2 and abs(x) < 0.54 * away and not hidden:
+            z = float(surface(np.array(aside), np.array(away), looked_up(white, np.array(aside), np.array(away))))
+            out.append([round(float(v), 2) for v in (x, away, z - eye, min(leap, 0.3), wide)])
+    # The ones that look the largest, from the farthest to the nearest.
+    out.sort(key=lambda at: -at[3] * at[4] ** 0.5 / at[1])
+    return sorted(out[:most], key=lambda at: -at[1])
+
+
 def water(rocks):
     """The surface, as a net whose points also say how far they are from the middle and how white the water is there,
     and the bed that shows through it, whose points say how deep they lie."""
-    ahead = np.concatenate([np.arange(2.0, 45.0, 0.1), np.arange(45.0, 150.5, 0.4)])[:, None]
+    ahead = np.concatenate([np.arange(2.0, 60.0, 0.06), np.arange(60.0, 150.5, 0.2)])[:, None]
     u = (half_width(ahead) + 2.5) * np.linspace(-1, 1, 161)
     # The rows follow the lips, or the steps would show the squares of the net.
     aside = np.stack([lip - away for (lip, _, _), (away, _) in zip(list(lips(u))[::2], STEPS)])

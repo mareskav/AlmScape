@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { crosswind, deck, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed, swell } from '../src/AlmScape/web/weather.js';
+import { crosswind, deck, FAIR, fromMessage, fromOpenMeteo, frozen, heating, PRESETS, rags, sailSpeed, swell } from '../src/AlmScape/web/weather.js';
 
 test('a thunderstorm brings rain, lightning and a closed sky', () => {
   const storm = fromOpenMeteo({ weather_code: 95, cloud_cover: 40, wind_speed_10m: 30, wind_direction_10m: 180 });
@@ -102,4 +102,12 @@ test('the base of the low cloud comes from how far the air is from its dew point
   assert.deepEqual(deck(report, 1000), [1750, 1]);
   assert.deepEqual(deck(fromOpenMeteo({ weather_code: 3, cloud_cover: 100 }), 1000), [0, 0]);
   assert.equal(deck({ ...report, low: 0.1 }, 1000)[1], 0);
+});
+
+test('people heat when it is cold, and in a chosen winter', () => {
+  assert.equal(heating({ temperature: 13 }, 1), 0);
+  assert.equal(heating({ temperature: -5 }, 0), 1);
+  assert.ok(heating({ temperature: 9 }, 0) > 0 && heating({ temperature: 9 }, 0) < heating({ temperature: 2 }, 0));
+  assert.ok(heating({}, 1) > 0.5);
+  assert.equal(heating({}, 0), 0);
 });
