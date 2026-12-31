@@ -6,11 +6,11 @@ import { deerAt, packDeer } from './deer.js';
 import { due } from './pace.js';
 import { EVERGREEN, seasonAt } from './seasons.js';
 import {
-  ACROSS, birdFragment, birdVertex, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, sailFragment, sailVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
+  ACROSS, birdFragment, birdVertex, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, DROPS, sailFragment, sailVertex, SMOKE_VERTICES, smokeFragment, smokeVertex, splashFragment, splashVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
-import { crosswind, deck, FAIR, fromMessage, fromOpenMeteo, frozen, PRESETS, rags, sailSpeed, swell } from './weather.js';
+import { crosswind, deck, FAIR, fromMessage, fromOpenMeteo, frozen, heating, PRESETS, rags, sailSpeed, swell } from './weather.js';
 
 const query = new URLSearchParams(location.search);
 const number = (name, fallback) => {
@@ -55,6 +55,9 @@ let weather = query.has('sky') ? fromOpenMeteo(JSON.parse(query.get('sky'))) : P
 let drift = 0;
 let fallen = 0;
 const gusts = [0, 0];
+const air = [0, 0];       // metres it has moved, to the right and away from the camera
+let puffed = 0;           // and the smoke
+let blowing = null;       // [right, away, gusts above that], in km/h
 
 const host = window.chrome?.webview;
 const report = message => host?.postMessage(message);
@@ -74,6 +77,8 @@ let woods;                // the program that draws the trees
 let herd;                 // and the deer
 let flight;               // and the birds
 let wheels;               // and the sails of windmills
+let fires;                // and the smoke from its chimneys
+let spray;                // and the drops over its stream
 let beacon;               // and the lamp of a lighthouse
 let swelling = null;      // the swell of the sea, see swell
 const sheets = new Map(); // their sprites by sheet: {layout, textures}, null until they are there
@@ -89,7 +94,7 @@ let last = 0;
 let sky = null;
 let skyAt = 0;
 let drawnAt = 0;
-let spin = 0;             // of the sails of windmills, in radians a second,
+let spin = null;          // of the sails of windmills, in radians a second,
 let turned = 0;           // and how far they have come
 
 function compile(type, source) {
@@ -130,7 +135,7 @@ function use({ program, uniforms }, values) {
 function setUp() {
   scenery = build(vertex, fragment);
   lakes = build(lakeVertex, lakeFragment);
-  starlight = woods = herd = flight = wheels = beacon = null;
+  starlight = woods = herd = flight = wheels = fires = spray = beacon = null;
   textures = [];
   sheets.clear();
   standing = leaving = null;
@@ -340,15 +345,22 @@ function draw(now) {
     };
     skyAt = now;
   }
-  const wind = crosswind(weather, camera.heading);
-  const breeze = [wind, crosswind(weather, camera.heading - 90)];
   // Clouds and gusts add up their way, so that a change of the wind does not move them at once.
   const since = Math.min(Math.max(now - drawnAt, 0), 100) / 1000;
-  breeze.forEach((speed, i) => { gusts[i] += (since * speed) / (weather.wind + 0.01); });
-  drift += since * (wind < 0 ? -1 : 1) * (0.006 + Math.abs(wind) * 0.001);
+  // A new report changes the wind by and by, or every tree and drop of rain would jump.
+  const reported = [crosswind(weather, camera.heading), crosswind(weather, camera.heading - 90), weather.gust - weather.wind];
+  blowing = paused || blowing === null ? reported : blowing.map((speed, i) => speed + (reported[i] - speed) * (1 - Math.exp(-since / 8)));
+  const breeze = blowing.slice(0, 2);
+  const [wind] = breeze;
+  breeze.forEach((speed, i) => {
+    gusts[i] += (since * speed) / (Math.hypot(...breeze) + 0.01);
+    air[i] = (air[i] + (since * speed) / 3.6) % 36000;
+  });
+  puffed = (puffed + since * (Math.hypot(...breeze) / 3.6 + 0.9)) % 36000; // the speed of the smoke in smokeVertex
+  drift += since * ((0.006 * wind) / (Math.abs(wind) + 2) + wind * 0.001);
   fallen = (fallen + since * Math.hypot(0.08 * wind, 0.85)) % 3600; // the speed of the flakes in snowfall()
-  // Heavy sails take a while to follow the wind.
-  spin += (sailSpeed(weather) - spin) * (1 - Math.exp(-since / 4));
+  // Sails weigh tons and take a while to follow the wind.
+  spin = spin === null ? sailSpeed(weather) : spin + (sailSpeed(weather) - spin) * (1 - Math.exp(-since / 15));
   turned += since * spin;
   // The sea takes minutes to rise and longer to calm down.
   swelling = paused || swelling === null ? swell(weather) : swelling + (swell(weather) - swelling) * (1 - Math.exp(-since / 90));
@@ -402,9 +414,10 @@ function draw(now) {
     uStream: camera.flow ? 1 : 0,
     uReeds: camera.reeds ?? 0,
     uWind: wind,
-    uSquall: weather.gust - weather.wind,
+    uSquall: blowing[2],
     uBreeze: breeze,
     uGusts: gusts,
+    uAir: air,
     uDrift: drift,
     uFallen: fallen,
     uReflections: effects.reflections,
@@ -435,11 +448,13 @@ function draw(now) {
     gl.bindVertexArray(null);
   }
   drawLamp(values);
+  drawSplashes(values);
   // A bird beyond a mill goes under its sails, as it goes behind its tower.
   const birds = birdsNow(values, now);
   const nearestMill = Math.min(...(camera.sails ?? []).map(([, away]) => away));
   const beyond = bird => bird.metres / values.uTanHalf > nearestMill;
   drawBirds(values, birds.filter(beyond));
+  drawSmoke(values, now);     // the houses, too, stand behind the nearest mill
   drawSails(values);
   drawBirds(values, birds.filter(bird => !beyond(bird)));
   drawTrees(values, now);
@@ -470,6 +485,35 @@ function drawSails(values) {
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, camera.water && effects.reflections ? 2 * mills : mills);
 }
 
+/** The drops that leap over the steps and at the rocks of a stream. */
+function drawSplashes(values) {
+  const places = camera.splashes;
+  if (!places) return;
+  spray ??= build(splashVertex, splashFragment);
+  use(spray, values);
+  gl.uniform3fv(spray.uniforms['uPlaces[0]'], places.flatMap(at => at.slice(0, 3)));
+  gl.uniform2fv(spray.uniforms['uLeaps[0]'], places.flatMap(at => at.slice(3)));
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, DROPS * places.length);
+}
+
+/** Smoke from the chimneys of the view while people heat: the colder it is, the more of them smoke, and the more each. */
+function drawSmoke(values, now) {
+  if (!camera.chimneys) return;
+  const heat = heating(iceWeather(), sky.season.winter);
+  const stacks = camera.chimneys.map(([x, y, z], i, all) => {
+    // Every stove is lit at its own cold, that of the only house at the first; and none burns evenly.
+    const lit = Math.min(Math.max(heat * 1.6 - (all.length > 1 ? (i * 0.618) % 1 : 0), 0) * 4, 1);
+    return [x, y, z, lit * (0.45 + 0.55 * heat) * (0.85 + 0.15 * Math.sin(now / 41000 + i * 2.4))];
+  }).filter(([, , , much]) => much > 0.02);
+  if (!stacks.length) return;
+  fires ??= build(smokeVertex, smokeFragment);
+  use(fires, { ...values, uPuffed: puffed });
+  gl.uniform4fv(fires.uniforms['uStacks[0]'], stacks.flat());
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, SMOKE_VERTICES, stacks.length);
+}
+
 /** The birds of the view at this moment. */
 function birdsNow(values, now) {
   if (!effects.birds) return [];
@@ -477,7 +521,8 @@ function birdsNow(values, now) {
   const ratio = width / height;
   const horizon = camera.horizon * Math.max(ratio / 1.6, 1);
   return birdsAt((performance.timeOrigin + now) / 1000, scene.view, {
-    ...sky.season, sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm, wind: weather.wind, fog: values.uFog,
+    ...sky.season, sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm,
+    cloud: weather.cloud, wind: weather.wind, across: blowing[0], fog: values.uFog,
   }, ratio, horizon, flock);
 }
 

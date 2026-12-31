@@ -73,6 +73,7 @@ uniform vec3 uWater;      // how much of the light deep water sends back
 uniform float uLake;      // metres above sea level
 uniform vec2 uBreeze;     // the wind in km/h, to the right and away from the camera
 uniform vec2 uGusts;      // the way its gusts have come over the lakes
+uniform vec2 uAir;        // metres the air has moved, to the right and away: what it carries is found that far back
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
 uniform float uCloudBase; // where the clouds reach the land: the horizon, or lower where the far land ends under it
 uniform vec4 uRooms;      // the grid of a building's windows, see LIGHTS in scene/buildings.py
@@ -93,6 +94,12 @@ const float PICTURE = 1.6;    // width / height of the pictures
 const float FAR = 25000.0;
 
 // Integer hash: no visible repetition at large coordinates. Arguments are whole numbers or lattice corners.
+// How hard a wind in km/h pushes a plant, -1..1: hardly in a light air, with the square of its speed in a breeze, and ever
+// less after that, for in a gale the leaves fold and the stalks lie down.
+float push(float wind) {
+  return wind * abs(wind) / (wind * wind + 500.0);
+}
+
 float hash(vec2 p) {
   uvec2 q = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
   uint n = (q.x ^ q.y) * 2654435761u;
@@ -260,7 +267,7 @@ float rainfall(vec2 p, int depths) {
   float sum = 0.0;
   for (int i = 0; i < depths; i++) {
     float s = 1.0 + float(i) * 0.9;
-    vec2 g = vec2((p.x - p.y * (uWind * 0.008 + 0.012 * float(i))) * 95.0 * s, p.y * 5.0 * s);
+    vec2 g = vec2((p.x - p.y * (uWind * 0.014 + 0.012 * float(i))) * 95.0 * s, p.y * 5.0 * s);
     float column = hash(vec2(floor(g.x), float(i) + 50.0));
     g.y = g.y * (0.7 + 0.6 * column) + uTime * (11.0 + 5.0 * column) + column * 70.0;
     vec2 f = fract(g);
@@ -402,7 +409,7 @@ vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
   float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
   float mist = uMist * smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);
   if (mist > 0.0) {
-    mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uTime * 0.006, t.y * 26.0)));
+    mist *= smoothstep(0.35, 0.75, fbm(vec2(t.x * 7.0 - uDrift * 0.6, t.y * 26.0)));
     lit = mix(lit, haze * 1.05, mist * (0.12 + 0.68 * morning));
   }
   // Weather fog, thinner around the summits and thick on a plain by the sea, where nothing is far away.
@@ -612,6 +619,51 @@ vec2 swayed(vec2 t) {
   return here > 0.0 ? bent(t, here) : t;
 }
 
+float building(vec2 t);
+
+// In the open country the grass at one's feet and the trees behind it give way to the wind, as the palms do in swayed():
+// the point of the picture that has come to t, if it is so far away. Gusts of all sizes are carried over them by the air,
+// and between them the stalks spring back.
+vec2 leaned(vec2 t, float away) {
+  vec2 cell = vec2(t.x * 2.0 * uTanHalf * away, away * 0.25 + t.y * 6.0);
+  float gust = 0.6 * noise((cell - 0.5 * uAir) / vec2(5.0, 4.0)) + 0.4 * noise((cell - uAir) / vec2(23.0, 40.0) + 9.0);
+  float blown = push(length(uBreeze) + uSquall * gust * gust);
+  // Metres: at one's feet it is grass that nods, farther on trees.
+  float off = blown * min(0.007 * away, 0.6) * (1.4 * push(uWind) * (gust - 0.15) + 0.12 * sin(uTime * 2.6 + 11.0 * gust + 0.9 * cell.x));
+  return t - vec2(off * uSway * smoothstep(0.0, 0.03, t.x) * smoothstep(1.0, 0.97, t.x) / (2.0 * uTanHalf * max(away, 12.0)), 0.0);
+}
+
+// How far away a plant is; 0 where there is none, and on buildings and their fences.
+float plant(vec2 t) {
+  vec3 data = textureLod(uData, t, 0.0).rgb;
+  if (data.b < 0.5 || t.y < uShore || data.g <= 0.5 * data.b) return 0.0;
+  float away = metres(data.r / data.b);
+  return away > 400.0 || building(t) > 0.01 ? 0.0 : away;
+}
+
+// Like swayed(), with fewer distances to look at, for these move less. A fence stays before the grass behind it.
+vec2 waved(vec2 t) {
+  vec3 data = textureLod(uData, t, 0.0).rgb;
+  vec2 around = textureLod(uData, t, 4.0).rb;
+  if (around.y < 0.004) return t;
+  float own = data.b > 0.5 ? metres(data.r / data.b) : 1e6, mean = metres(around.x / around.y);
+  if (own > 400.0 && mean > 600.0) return t;
+  bool built = data.b > 0.5 && data.g > 0.5 * data.b && building(t) > 0.01;
+  // Amid a meadow there is nothing nearer that could come before it: most of the picture needs no search.
+  if (!built && own < 400.0 && abs(mean / own - 1.0) < 0.2) {
+    vec2 from = leaned(t, own);
+    return plant(from) > 0.0 ? from : t;
+  }
+  float house = built ? 0.95 * own : 1e6;
+  for (float away = 14.0; away < 400.0; away *= 2.9) {
+    float there = plant(leaned(t, away));
+    if (there == 0.0 || there > min(2.0 * away, house)) continue;
+    vec2 from = leaned(t, there);
+    if (plant(from) > 0.0) return from;
+  }
+  return t;
+}
+
 // How much of a point belongs to a building, whose material is 1. Filtered, an edge between a house and the grass
 // would have the material of a tree, so the four nearest pixels are asked one by one.
 float building(vec2 t) {
@@ -670,6 +722,7 @@ vec4 upended(vec2 t, vec2 ripple) {
 // The lit land at a point of the pictures; coverage goes to alpha.
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uTropic > 0.0) t = swayed(t);
+  else if (uSway * length(uBreeze) > 4.0 && (uFields > 0.0 || uReeds > 0.0)) t = waved(t);
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
   if (data.b < 0.004) return vec4(0.0);
   float cover = data.b, edge = 0.0;
@@ -769,10 +822,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float blade = 0.5;
   if (sward > 0.0) {
     // Gusts run through the grass the way the wind blows.
-    float toward = uWind < 0.0 ? -1.0 : 1.0;
-    float force = uSway * (0.2 + min(abs(uWind) + 0.6 * uSquall, 60.0) / 25.0);
-    float gust = noise(vec2(ground.x * 0.012 - uTime * toward * 0.7, ground.y * 0.03));
-    float nod = force * (toward * gust + 0.5 * sin(uTime * 2.1 - toward * ground.x * 0.06 + 6.0 * noise(ground * 0.08)));
+    float gust = noise(vec2(ground.x * 0.012 - uAir.x * 0.03, ground.y * 0.03 - uAir.y * 0.03));
+    float blown = uSway * push(length(uBreeze) + uSquall * gust);
+    float nod = blown * (4.0 * push(uWind) * gust + 1.2 * sin(uTime * 2.1 + 6.0 * noise(ground * 0.08)));
     vec2 q = ground + vec2(nod, 0.0);
     blade = smoothstep(0.2, 0.8, 0.5 * noise(vec2(q.x * 0.85 + q.y * 0.14, q.y * 0.15)) + 0.5 * noise(vec2(q.x * 0.6 - q.y * 0.17, q.y * 0.21) + 37.0));
     float plot = smoothstep(0.3, 0.75, noise(ground * vec2(0.03, 0.075) + 1.6 * noise(ground * 0.05) + 61.0));
@@ -875,6 +927,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       film = built * meets * (1.0 - wet) * smoothstep(0.05 + 0.4 * beat, 0.0, shore - 1.2 * beat);
       snow *= (1.0 - film) * (1.0 - wet);
       // On a rock under water there is the light of the water.
+      float plunge = smoothstep(0.90, 0.65, n.z) * smoothstep(0.6, 1.0, relief.b);     // the face of a step, that the water falls down
       n = normalize(mix(n, vec3(0.0, 0.0, 1.0), wet * (1.0 - relief.b)));
       open = mix(open, max(open, around.r), wet);
       // And where the water leaves its place, the rock goes on down. The water throws some light on the foot of a rock.
@@ -901,10 +954,22 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       albedo *= 1.0 + wet * (0.9 * smoothstep(0.55, 0.95, net) - 0.15);
       // Foam is a veil of threads and froth, dense at the foot of a drop and soon torn; between them the water stays clear.
       float froth = strand(at * vec2(5.0, 5.0) + 90.0, to * 5.0) + 0.7 * strand(at * vec2(12.0, 7.5) + 17.0, to * 12.0) + 0.5 * strand(at * vec2(29.0, 9.0), to * 29.0);
-      float veil = max(white * (1.0 + 1.3 * patchy) - 0.06, 0.0) * max(0.80 + 2.0 * threads + 1.3 * froth, 0.0) + 0.22 * max(threads + 0.5 * froth - 0.16, 0.0);
+      // At the foot it boils: lumps that swell up and burst where they are, one through the other, with no grain along the stream.
+      // Their place is that on a level 2.9 m under the eye, as the distances in the picture come in steps.
+      float churn = smoothstep(0.30, 0.65, white * (1.0 + 0.8 * patchy)) * (1.0 - plunge), lumps = 0.5, hollow = 0.0;
+      if (churn > 0.0) {
+        vec2 spot = 2.9 / max(-ray(t).z, 0.03) * vec2(ray(t).x, 1.0) + 0.12 * vec2(froth, threads);
+        lumps = 0.55 * noise(vec2(spot.x * 4.1, spot.y * 2.6 + uTime * 1.7)) + 0.45 * noise(vec2(spot.x * 8.7 + 31.0, spot.y * 5.2 - uTime * 2.3));
+        // The side of a lump that is turned to the eye gets less of the sky.
+        hollow = noise(vec2(spot.x * 8.7 + 31.0, spot.y * 5.2 + 0.5 - uTime * 2.3)) - noise(vec2(spot.x * 8.7 + 31.0, spot.y * 5.2 - 0.3 - uTime * 2.3));
+      }
+      // A falling sheet is clear at the lip and tears into ropes on the way down.
+      float ropes = plunge * smoothstep(0.02, 0.35, white + 0.10) * max(0.30 + 3.4 * threads + 0.8 * patchy, 0.0);
+      float veil = ropes + 1.1 * churn * smoothstep(0.34, 0.70, lumps + 0.35 * froth)
+        + (1.0 - plunge) * (1.0 - 0.5 * churn) * max(white * (1.0 + 1.3 * patchy) - 0.06, 0.0) * max(0.80 + 2.0 * threads * (1.0 - churn) + 1.3 * froth, 0.0) + 0.22 * max(threads + 0.5 * froth - 0.16, 0.0);
       // The slap of the water leaves froth along a rock, which the next one takes along.
-      float collar = meets * smoothstep(0.05 + 2.2 * beat, 0.0, deep) * smoothstep(0.42, 0.72, slap + 0.25 * patchy);
-      veil += collar * (0.25 + 5.0 * beat) * max(0.35 + 2.4 * froth + 2.0 * threads, 0.0);
+      float collar = meets * smoothstep(0.08 + 3.0 * beat, 0.0, deep) * smoothstep(0.32, 0.62, slap + 0.25 * patchy);
+      veil += collar * (0.9 + 9.0 * beat) * max(0.45 + 2.4 * froth + 2.0 * threads, 0.0);
       float foam = 1.0 - exp(-2.0 * max(veil, 0.0));
       // Rings run out from there.
       swell += vec2(0.4, 1.0) * 6.0 * beat * sin(26.0 * deep - 5.0 * uTime + 9.0 * slap) * exp(-3.5 * max(deep, 0.0)) * smoothstep(1.0, 0.8, abs(deep));
@@ -912,7 +977,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       ridge = (2.0 * textureLod(uWash, t + swell * vec2(0.008, 0.012), 3.0).b - 1.0) * (0.75 + 0.9 * patchy + 0.7 * slap);
       ridge /= 1.0 + 4.0 * abs(ridge);     // or the steep ones would mirror the whole wood in a few pixels
       if (meets < 0.5) deep = max(deep, 0.35);
-      albedo = mix(albedo, mix(vec3(0.36, 0.44, 0.40), vec3(0.66, 0.71, 0.70), smoothstep(0.20, 0.95, foam + 0.25 * froth)), foam * wet);
+      albedo = mix(albedo, mix(vec3(0.36, 0.44, 0.40), vec3(0.66, 0.71, 0.70), smoothstep(0.20, 0.95, foam + 0.25 * froth)) * mix(1.0, clamp(0.62 - 0.75 * hollow + 0.35 * froth, 0.30, 1.05), churn), foam * wet);
       still = wet * (1.0 - foam);
     } else if (uFalls > 0.0) {
       wet = built * smoothstep(0.10, 0.50, relief.b);
@@ -944,7 +1009,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       albedo = mix(albedo, pool, still);
       // Mist drifts about there, the more the higher the fall is.
       vec3 poured = textureLod(uPaint, t + 2.0 * up, 5.0).rgb;
-      float puffs = noise(vec2(t.x * 34.0 - uTime * (0.10 + 0.01 * uWind), t.y * 60.0 - uTime * 0.16)) * 0.6 + noise(vec2(t.x * 90.0 - uTime * 0.2, t.y * 130.0 - uTime * 0.4)) * 0.4;
+      float puffs = noise(vec2(t.x * 34.0 - uAir.x * 0.036, t.y * 60.0 - uTime * 0.16)) * 0.6 + noise(vec2(t.x * 90.0 - uTime * 0.2, t.y * 130.0 - uTime * 0.4)) * 0.4;
       float mist = 0.75 * built * foot * smoothstep(0.38, 0.62, min(poured.r, poured.g)) * smoothstep(0.15, 0.75, puffs);
       albedo = mix(albedo, vec3(0.62, 0.66, 0.67), mist);
       // Light goes through drops, so they shade each other less than rock does.
@@ -1418,16 +1483,19 @@ void main() {
   bends = uBends[gl_InstanceID];
   hub = vec2(uHubs[gl_InstanceID], place.z * uSize.x / (place.w * uSize.y));
   colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
-  // Squalls run over them from the side the wind comes from and bend them further for a moment.
-  float squall = smoothstep(0.1, 0.9, sin(uTime * 0.53 - place.x * 4.0 * sign(uWind)));
-  swaying = bends * uSway * (0.35 + min(abs(uWind) + uSquall * squall, 50.0) / 22.0);
-  // Also along the view the wind moves palms; in a calm they hang all but still.
-  if (hub.x > 0.0) swaying = bends * uSway * (0.08 + min(length(uBreeze) + uSquall * squall, 75.0) / 24.0);
+  // Gusts are carried over them by the air; the wind bends them, the more the harder a gust blows, and they swing around
+  // that in their own time, tall ones more slowly. In a calm nothing moves.
+  float gust = noise(vec2(place.x * 3.0 - 0.05 * uAir.x, 0.05 * uAir.y + phase));
+  float blown = push(length(uBreeze) + uSquall * gust);
+  swaying = 2.4 * bends * uSway * blown;
   vec2 p = place.xy + at * place.zw;
-  // The wind leans on them, and they swing around that; gusts run over them, so they swing now more, now less.
-  float gust = 1.0 + 0.5 * sin(uTime * 0.37 - place.x * 5.0);
-  float bend = 0.45 * sign(uWind) + gust * (0.6 * sin(uTime * 1.1 + phase) + 0.25 * sin(uTime * 2.4 + phase * 1.7));
-  if (hub.x > 0.0) bend = 0.9 * uWind / (length(uBreeze) + 8.0) + 0.45 * bend;   // slender, they give way
+  float pace = mix(1.9, 0.9, clamp(place.w, 0.0, 1.0));
+  float bend = push(uWind) * (0.35 + 1.0 * gust) + (0.15 + 0.35 * gust) * (sin(uTime * pace + phase) + 0.35 * sin(uTime * pace * 2.3 + phase * 1.7));
+  if (hub.x > 0.0) {
+    // Palms are slender and give way to any breeze.
+    swaying = bends * uSway * min(length(uBreeze) + uSquall * gust, 75.0) / 24.0;
+    bend = 0.9 * uWind / (length(uBreeze) + 8.0) + 0.45 * bend;
+  }
   p.x += swaying * bend * 0.035 * at.y * at.y * place.w * uSize.y / uSize.x;
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
@@ -1471,6 +1539,14 @@ void main() {
   float nod = 0.7 * sin(uTime * 2.3 + beat) + 0.3 * sin(uTime * 3.9 + beat * 1.3);
   vec2 from = at + vec2(0.25, 1.0) * min(swaying, 1.6) * reach * 0.012 * nod;   // more would tear the picture
   if (hub.x > 0.0) from = streaming(at);
+  if (hub.x < 0.0) {
+    // The grass along the bottom gives way, its tips the most; gusts run along it.
+    float x = at.x * hub.y;   // in heights of the sprite, which is about a metre
+    float gust = 0.6 * noise(vec2(x * 1.3 - 0.5 * uAir.x, 3.0 + 0.5 * uAir.y)) + 0.4 * noise(vec2((x - uAir.x) * 0.15, 9.0));
+    float blown = uSway * push(length(uBreeze) + uSquall * gust) * (1.0 - 0.7 * uTreeSnow);   // snow weighs it down
+    float off = blown * (0.30 * push(uWind) * (gust - 0.1) + 0.03 * sin(uTime * 2.6 + 9.0 * gust + 3.0 * x));
+    from.x -= sign(cell.z) * off * at.y * at.y / hub.y;
+  }
   vec2 t = cell.xy + clamp(from, 0.0, 1.0) * cell.zw;
   // Beyond the sprite there is nothing; its edge would be drawn out into stripes.
   if (hub.x > 0.0 && from != clamp(from, 0.0, 1.0)) discard;
@@ -1875,6 +1951,167 @@ void main() {
   vec3 lit = veil(albedo * illumination(normal, facing, 0.95, 0.0, day, dusk), t, away, uCameraZ + spot.z, day, dusk);
   vec3 seen = finish(precipitation(lit * strength, 3, 6, day, vec3(0.0)), 1.0, day);
   color = vec4(seen, 1.0) * parts.z * shown;
+}`;
+
+// Smoke from the chimneys, a strip along the way it takes from each. The warm air carries it up ever more slowly, the wind
+// along, and it takes in the air around it, so it grows wide and thin.
+export const MOST_SMOKE = 24;
+const SMOKE_STEPS = 22;
+export const SMOKE_VERTICES = 2 * SMOKE_STEPS + 2;
+
+export const smokeVertex = `${common}
+uniform vec4 uStacks[${MOST_SMOKE}];   // metres to the right, ahead and up from the camera, and how much comes out
+uniform float uPuffed;    // metres the smoke has gone by now
+out float side;           // across the strip, -1..1
+out float gone;           // metres from the chimney along its way
+out float wide;           // half the width of the strip there, in metres
+out float thick;          // how much of the light it takes in the middle
+out float up;             // metres from the camera
+flat out float away;
+flat out float each;
+
+// Where the smoke is that left so many seconds ago, to the right and up.
+vec2 way(float age, float speed) {
+  float rise = 1.5 * pow(age, 0.75) / (1.0 + 0.16 * speed);
+  // The eddies that carry it are carried along themselves.
+  float at = (uPuffed - gone) / 7.0 + each * 50.0;
+  vec2 stray = vec2(noise(vec2(at, 1.0)), noise(vec2(at, 5.0))) - 0.5;
+  return vec2(uWind / 3.6 * age, rise) + stray * min(0.10 * gone, 3.5) * vec2(0.8, 0.6);
+}
+
+void main() {
+  vec4 stack = uStacks[gl_InstanceID];
+  float speed = length(uBreeze) / 3.6, pace = speed + 0.9;
+  away = stack.y;
+  each = hash(vec2(stack.x, stack.y));
+  float share = float(gl_VertexID / 2) / float(${SMOKE_STEPS}), last = min(15.0, 75.0 / pace);
+  float age = last * share * share;     // it turns the most just above the chimney
+  side = float(gl_VertexID & 1) * 2.0 - 1.0;
+  gone = age * pace;
+  vec2 here = way(age, speed);
+  float older = age + 0.05 + 0.02 * age;
+  gone = older * pace;
+  vec2 course = way(older, speed) - here;
+  gone = age * pace;
+  wide = 0.16 + 0.32 * here.y + 0.05 * gone;
+  thick = 1.0 - exp(-stack.w * 1.1 / (wide * (1.0 + 0.30 * speed)));
+  thick *= 1.0 - smoothstep(0.35, 1.0, share);
+  course = normalize(course + vec2(0.0, 1e-3));
+  vec3 p = stack.xyz + vec3(here.x, 0.0, here.y) + side * wide * vec3(-course.y, 0.0, course.x);
+  up = p.z;
+  vec2 t = vec2(0.5 + p.x / (2.0 * uTanHalf * p.y), uHorizon + p.z * PICTURE / (2.0 * uTanHalf * p.y));
+  vec2 scale = pictureScale();
+  gl_Position = vec4((t.x - 0.5) / scale.x * 2.0, t.y / scale.y * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const smokeFragment = `${common}${lighting}${air}
+uniform float uPuffed;
+in float side;
+in float gone;
+in float wide;
+in float thick;
+in float up;
+flat in float away;
+flat in float each;
+out vec4 color;
+
+void main() {
+  vec2 scale = pictureScale();
+  vec2 t = vec2(0.5 + (gl_FragCoord.x / uSize.x - 0.5) * scale.x, gl_FragCoord.y / uSize.y * scale.y);
+  // Its billows stay with the smoke that carries them: small ones by the chimney, larger ones farther on.
+  float at = uPuffed - gone;
+  float small = noise(vec2(at * 1.9 + each * 90.0, side * 1.6 + 0.10 * gone)), large = noise(vec2(at * 0.55 + each * 40.0, side * 1.3 + 0.05 * gone + 7.0));
+  float billow = mix(small, large, smoothstep(1.0, 9.0, gone));
+  billow = mix(billow, noise(vec2(at * 1.1 + 31.0, side * 2.6 * max(wide, 0.6) + 0.2 * gone)), 0.35);
+  float body = smoothstep(0.0, 0.75, 1.0 - side * side - 1.5 * (1.0 - billow) * abs(side));
+  float alpha = thick * body * mix(0.45, 1.25, billow);
+  // Hidden by what is nearer. The house below it is as far away as the smoke.
+  vec3 data = textureLod(uData, t, 0.0).rgb;
+  alpha *= 1.0 - (t.y < uShore ? 1.0 : data.b) * smoothstep(0.95, 0.90, metres(data.r / (t.y < uShore ? 1.0 : max(data.b, 0.004))) / away);
+  if (alpha < 0.004) discard;
+  float day = smoothstep(-8.0, 8.0, uSunAlt), dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
+  // Fine drops and soot, lit from all around, and through it where the Sun is behind; the upper side is the lighter.
+  vec3 ahead = direction(0.0, uHeading);
+  vec3 normal = normalize(vec3(0.0, 0.0, 0.7) - 0.5 * ahead + vec3(ahead.y, -ahead.x, 0.0) * 0.5 * side * sign(uWind + 0.01));
+  vec3 lit = vec3(0.55, 0.57, 0.60) * mix(0.85, 1.12, billow) * illumination(normal, 0.35 + 0.5 * sunFacing(normal, 0.6), 1.0, 0.0, day, dusk);
+  lit = veil(lit, t, away, uCameraZ + up, day, dusk);
+  color = vec4(finish(precipitation(lit, 3, 4, day, vec3(0.0)), 1.0, day), 1.0) * min(alpha, 0.9);
+}`;
+
+// Drops that leap where a stream falls down a step or runs against a rock: thrown up in bursts, no two alike, and back
+// in the water as soon as gravity will have them. A few are lobes of water that are
+// torn as they rise, and one is a puff of the finest spray.
+export const MOST_SPLASHES = 48, DROPS = 48;
+
+export const splashVertex = `${common}
+uniform vec3 uPlaces[${MOST_SPLASHES}];    // metres to the right, ahead and up from the camera
+uniform vec2 uLeaps[${MOST_SPLASHES}];     // how high they leap, and half the width of the place, in metres
+out vec2 inside;
+out float alpha;
+flat out float away, torn;
+
+vec2 seen(vec3 p) {
+  return vec2(p.x, p.z) / p.y;
+}
+
+void main() {
+  int place = gl_InstanceID / ${DROPS}, drop = gl_InstanceID % ${DROPS};
+  vec3 foot = uPlaces[place];
+  vec2 leap = uLeaps[place];
+  bool puff = drop == 0, lobe = drop > 0 && drop < 10;
+  // Three bursts at a time, each in its own time.
+  float group = float(drop % 3), lasts = puff ? 1.4 : 0.55 + 0.25 * hash(foot.xy + group), turn = uTime / lasts + 9.0 * hash(foot.yx + group);
+  vec2 now = vec2(floor(turn), float(place) * 3.0 + group), own = now * 1.37 + float(drop) * vec2(0.73, 2.11);
+  float force = hash(now), age = fract(turn) * lasts - 0.12 * hash(own + 3.0);
+  // A good many small ones, few that leap.
+  float up = sqrt(19.6 * leap.x * (0.3 + 1.9 * force * force) * (0.15 + 0.85 * hash(own + 5.0))) * (lobe ? 0.7 : 1.0);
+  vec3 speed = vec3((hash(own + 7.0) - 0.5) * 0.9 * up, -0.45 * up * hash(own + 11.0), up);
+  // A burst comes from one spot, not from all along the place.
+  float spot = (hash(now + 29.0) * 2.0 - 1.0) * leap.y;
+  vec3 p = foot + vec3(mix(spot, (hash(own + 13.0) * 2.0 - 1.0) * leap.y, 0.35), 0.2 * (hash(own + 17.0) - 0.5), 0.0);
+  float radius = lobe ? mix(0.025, 0.060, hash(own + 19.0)) * (0.6 + 1.2 * age) : mix(0.006, 0.020, pow(hash(own + 19.0), 3.0));
+  alpha = lobe ? 0.75 * smoothstep(lasts, 0.4 * lasts, age) : 0.9;
+  torn = lobe ? 40.0 * hash(own + 23.0) + 1.0 : 0.0;
+  if (puff) {
+    p += vec3(0.25 * uWind / 3.6 * age, 0.0, 0.10 + 0.25 * age);
+    speed = vec3(0.0, 0.0, 0.01);
+    radius = 0.12 + 0.25 * age;
+    alpha = 0.9 * min(leap.x, 0.25) * sin(3.14 * clamp(age / 1.3, 0.0, 1.0));
+  } else {
+    p += speed * age - vec3(0.0, 0.0, 4.9 * age * age);
+    speed.z -= 9.8 * age;
+  }
+  away = length(p);
+  // Drawn out by its way while the shutter of the eye is open.
+  float pixel = 2.0 * uTanHalf * pictureScale().x / uSize.x * p.y;
+  vec2 mid = seen(p), course = seen(p + speed * 0.036) - mid;
+  float reach = length(course) * p.y;
+  course = reach > 1e-5 ? course * p.y / reach : vec2(0.0, 1.0);
+  float shown = max(radius, 0.75 * pixel);
+  alpha *= radius / shown * (puff ? 1.0 : (radius + shown) / (radius + shown + 0.5 * reach));
+  if (age < 0.0 || p.z < foot.z - 0.02) alpha = 0.0;
+  inside = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vec2 at = mid + (course * inside.y * (shown + 0.5 * reach) + vec2(course.y, -course.x) * inside.x * shown) / p.y;
+  vec2 t = vec2(0.5 + at.x / (2.0 * uTanHalf), uHorizon + at.y * PICTURE / (2.0 * uTanHalf)), scale = pictureScale();
+  gl_Position = alpha > 0.0 ? vec4((t.x - 0.5) / scale.x * 2.0, t.y / scale.y * 2.0 - 1.0, 0.0, 1.0) : vec4(2.0, 2.0, 0.0, 1.0);
+}`;
+
+export const splashFragment = `${common}${lighting}${air}
+in vec2 inside;
+in float alpha;
+flat in float away, torn;
+out vec4 color;
+
+void main() {
+  vec2 t = vec2(0.5 + (gl_FragCoord.x / uSize.x - 0.5) * pictureScale().x, gl_FragCoord.y / uSize.y * pictureScale().y);
+  vec3 data = textureLod(uData, t, 0.0).rgb;
+  // Behind the rock that threw it up nothing is seen of it. So close by the distances are up to half a metre coarse.
+  float much = alpha * smoothstep(1.0, 0.1, dot(inside, inside)) * (1.0 - data.b * smoothstep(0.2, 0.55, away - metres(data.r / max(data.b, 0.004))));
+  if (torn > 0.0) much *= smoothstep(0.34, 0.74, noise(inside * vec2(2.6, 1.7) + torn * 7.0));
+  if (much < 0.004) discard;
+  float day = smoothstep(-8.0, 8.0, uSunAlt), dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
+  vec3 lit = vec3(0.72, 0.76, 0.76) * illumination(vec3(0.0, 0.0, 1.0), 0.35 * sunFacing(vec3(0.0, 0.0, 1.0), 0.6), 0.75, 0.0, day, dusk);
+  color = vec4(finish(precipitation(lit, 3, 4, day, vec3(0.0)), 1.0, day), 1.0) * much;
 }`;
 
 // The lamp of a lighthouse: two beams that go round once in eight seconds, seen where the air has something to show

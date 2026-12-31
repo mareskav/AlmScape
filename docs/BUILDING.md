@@ -37,6 +37,7 @@ blender --background --factory-startup --python scene/build.py -- --preview eibs
 
 `--preview` writes a small lit picture to `scene/out/`; without it the real layers go to
 `src/AlmScape/web/`. Without a view name all of them are rendered.
+`--chimneys` renders nothing: it only finds the chimneys of the view again and writes them to its `<view>.json`.
 
 ## The pictures of the views
 

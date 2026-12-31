@@ -3,7 +3,7 @@
 A building is a list of parts (role, vertices, faces) in metres around its own foot: x to the right and y away as
 the camera sees it, z up. The role says what it is made of, see PAINTS in build.py; "window" is glass that is lit at night.
 Some are no bodies: "sails" the hub of a wheel and the tip of an arm of it, which the wallpaper draws turning, "lamp" the light
-of a lighthouse, a single point, and "shrub" the places of bushes, with their height in the place of z, and maybe that of their foot after it.
+of a lighthouse, a single point, "chimney" the top of one, which smokes in the cold, and "shrub" the places of bushes, with their height in the place of z, and maybe that of their foot after it.
 """
 import math
 from random import Random
@@ -215,7 +215,8 @@ def stack(at, away, foot, top, role="brick", wide=0.8):
     """A chimney with its cap and pot."""
     h = wide / 2
     return [box(role, at - h, at + h, away - h * 0.8, away + h * 0.8, foot, top), box("stone", at - h - 0.09, at + h + 0.09, away - h * 0.8 - 0.09, away + h * 0.8 + 0.09, top - 0.05, top + 0.12),
-            box("dark", at - h * 0.5, at + h * 0.5, away - h * 0.4, away + h * 0.4, top + 0.12, top + 0.4)]
+            box("dark", at - h * 0.5, at + h * 0.5, away - h * 0.4, away + h * 0.4, top + 0.12, top + 0.4),
+            ("chimney", [(at, away, top + 0.4)], [])]
 
 
 def house(long, deep, walls, roof, windows=2, wall="plaster", cover="tile", storey=2.9, size=(1.0, 1.4), panes=(2, 2), door=None,

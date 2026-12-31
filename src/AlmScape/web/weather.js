@@ -90,6 +90,9 @@ export const frozen = ({ temperature }, winter, level) => (Number.isFinite(tempe
   ? clamp((1 - temperature) / 9)
   : winter * smoothstep(600, 1350, level));
 
+/** How much people heat, 0..1: a little from 13 °C down, all of them in a hard frost; without a temperature in winter only. */
+export const heating = ({ temperature }, winter) => (Number.isFinite(temperature) ? clamp((13 - temperature) / 16) : 0.75 * winter);
+
 /** How fast the sails of a windmill turn, in radians a second: they stand in a calm and turn 20 times a minute in a strong wind. */
 export const sailSpeed = ({ wind }) => 2.1 * clamp((wind - 5) / 45) ** 0.75;
 

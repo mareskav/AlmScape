@@ -46,6 +46,32 @@ test('rain grounds most birds, a storm all of them', () => {
   for (const bird of Object.values(SPECIES)) assert.equal(flying(bird, { ...fair, storm: 1 }), 0);
 });
 
+test('each takes the weather in its own way', () => {
+  const { stork, buzzard, swallow, gull, raven } = SPECIES;
+  // Nothing rises in the early morning or under a grey sky, unless a wind blows up the slopes.
+  assert.ok(flying(buzzard, { sunAltitude: 2 }) < 0.2 && flying(stork, { ...fair, cloud: 1 }) < 0.4);
+  assert.ok(flying(buzzard, { ...fair, cloud: 1, wind: 28 }) > 0.6);
+  assert.equal(flying(swallow, { ...fair, wind: 60 }), 0);
+  assert.ok(flying(gull, { ...fair, wind: 60 }) > 0.9);
+  assert.ok(flying(raven, { ...fair, fog: 1 }) < 0.1);
+  const height = conditions => {
+    const heights = [];
+    for (let t = 0; t < 36000; t += 20) for (const { y } of birdsAt(t, 'portlandhead', { winter: 1, ...fair, ...conditions }, 1.6, 0.4)) heights.push(y);
+    return heights.reduce((sum, y) => sum + y, 0) / heights.length;
+  };
+  assert.ok(height({ rain: 0.3 }) < height({}) - 0.05);
+});
+
+test('one or two at a time, unless it is a flock', () => {
+  let several = 0, seen = 0;
+  for (let t = 0; t < 360000; t += 60) {
+    const birds = birdsAt(t, 'vratno', { winter: 1, ...fair }).filter(({ name }) => name !== 'goose');
+    if (birds.length) seen++;
+    if (birds.length > 2) several++;
+  }
+  assert.ok(several < 0.05 * seen, `${several} of ${seen}`);
+});
+
 test('birds are about most of the time, a few at once, and none pops up inside the picture', () => {
   for (const view of views) {
     let seen = 0, count = 0;

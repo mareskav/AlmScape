@@ -5,7 +5,7 @@
 
 const SLOT = 120;    // s, one visit in each
 const CHANNELS = 2;  // visits at a time, half a slot apart
-const OFTEN = 0.6;  // share of the slots with a visit; the rest are pauses, or the sky is never still
+const OFTEN = [0.6, 0.2];  // share of the slots with a visit, in either channel; the rest are pauses, or the sky is never still
 export const MOST_PIECES = 32;
 // They keep their distance: smaller than their size says, and so also slower across the screen and paler in the haze.
 const SIZE_FAR = 0.6, SPEED_FAR = 0.7;
@@ -28,33 +28,33 @@ const SUMMER = { spring: 1, summer: 1 }, WINTER = { autumn: 1, winter: 1 };
 export const SPECIES = {
   goldenEagle: { span: 2.1, size: 0.085, style: 'soar', beat: 2.2, glide: 0.85, vee: 0.16, wing: [0.36, 0.38, 0.26, 0.10, 0.02], fingers: 5, body: [0.50, 0.085], neck: 0.10, bill: 0.05, tail: [0.34, 0.15, 0], upper: DARK, under: DARK, body_: DARK, head: [0.24, 0.15, 0.07], beak: YELLOW },
   beardedVulture: { span: 2.7, size: 0.095, style: 'soar', beat: 1.8, glide: 0.92, vee: 0, wing: [0.25, 0.27, 0.10, 0.12, 0.14], fingers: 3, body: [0.46, 0.070], neck: 0.10, bill: 0.05, tail: [0.42, 0.10, -0.16], upper: SLATE, under: SLATE, body_: [0.50, 0.30, 0.13], head: [0.60, 0.45, 0.27], beak: BLACK },
-  griffon: { span: 2.6, size: 0.090, style: 'soar', flock: [2, 5], beat: 1.7, glide: 0.95, vee: 0.14, wing: [0.34, 0.37, 0.28, 0.08, 0.00], fingers: 6, body: [0.44, 0.085], neck: 0.05, bill: 0.04, tail: [0.17, 0.10, 0], upper: BUFF, under: BUFF, flight: DARK, tip: DARK, body_: BUFF, head: WHITE, beak: HORN },
+  griffon: { span: 2.6, size: 0.090, style: 'soar', flock: [1, 3], beat: 1.7, glide: 0.95, vee: 0.14, wing: [0.34, 0.37, 0.28, 0.08, 0.00], fingers: 6, body: [0.44, 0.085], neck: 0.05, bill: 0.04, tail: [0.17, 0.10, 0], upper: BUFF, under: BUFF, flight: DARK, tip: DARK, body_: BUFF, head: WHITE, beak: HORN },
   seaEagle: { span: 2.0, size: 0.085, style: 'soar', beat: 2.2, glide: 0.8, vee: 0.26, wing: [0.38, 0.36, 0.20, 0.10, 0.06], fingers: 4, body: [0.48, 0.080], neck: 0.10, bill: 0.05, tail: [0.22, 0.13, -0.10], upper: SLATE, under: WHITE, flight: SLATE, tip: SLATE, body_: WHITE, head: WHITE, beak: HORN },
   buzzard: { span: 1.25, size: 0.060, style: 'soar', flock: [1, 2], beat: 3.0, glide: 0.8, vee: 0.15, wing: [0.40, 0.39, 0.26, 0.08, 0.02], fingers: 4, body: [0.46, 0.095], neck: 0.05, bill: 0.03, tail: [0.33, 0.20, 0], upper: BROWN, under: [0.36, 0.28, 0.20], flight: BROWN, tip: DARK, body_: BROWN, head: BROWN, beak: YELLOW },
   redKite: { span: 1.7, size: 0.075, style: 'soar', beat: 2.4, glide: 0.8, vee: 0.06, wing: [0.28, 0.32, 0.17, 0.14, 0.12], fingers: 4, body: [0.44, 0.065], neck: 0.06, bill: 0.04, tail: [0.48, 0.17, 0.20], upper: [0.20, 0.10, 0.05], under: [0.24, 0.12, 0.06], tip: BLACK, body_: RUSTY, head: [0.45, 0.42, 0.38], beak: YELLOW, tail_: [0.38, 0.17, 0.07] },
-  blackKite: { span: 1.5, size: 0.068, style: 'soar', flock: [1, 3], beat: 2.6, glide: 0.75, vee: 0.0, wing: [0.31, 0.34, 0.20, 0.13, 0.10], fingers: 5, body: [0.46, 0.070], neck: 0.06, bill: 0.04, tail: [0.38, 0.17, 0.08], upper: DARK, under: BROWN, tip: BLACK, body_: BROWN, head: [0.20, 0.17, 0.14], beak: HORN },
+  blackKite: { span: 1.5, size: 0.068, style: 'soar', flock: [1, 2], beat: 2.6, glide: 0.75, vee: 0.0, wing: [0.31, 0.34, 0.20, 0.13, 0.10], fingers: 5, body: [0.46, 0.070], neck: 0.06, bill: 0.04, tail: [0.38, 0.17, 0.08], upper: DARK, under: BROWN, tip: BLACK, body_: BROWN, head: [0.20, 0.17, 0.14], beak: HORN },
   osprey: { span: 1.6, size: 0.070, style: 'soar', beat: 2.8, glide: 0.6, vee: 0.02, bow: 0.25, wing: [0.24, 0.29, 0.17, 0.16, 0.12], fingers: 4, body: [0.44, 0.065], neck: 0.08, bill: 0.03, tail: [0.27, 0.12, 0], upper: DARK, under: WHITE, flight: BROWN, tip: DARK, body_: DARK, belly: WHITE, head: WHITE, beak: BLACK, low: 0.25 },
   harrier: { span: 1.25, size: 0.056, style: 'wander', beat: 2.6, glide: 0.65, vee: 0.30, wing: [0.30, 0.31, 0.18, 0.08, 0.05], fingers: 4, body: [0.44, 0.065], neck: 0.05, bill: 0.03, tail: [0.44, 0.11, 0], upper: BROWN, under: [0.27, 0.20, 0.14], tip: DARK, body_: BROWN, head: BUFF, beak: HORN, low: 0.12 },
   kestrel: { span: 0.75, size: 0.040, style: 'wander', beat: 5.0, glide: 0.35, vee: 0.0, wing: [0.28, 0.27, 0.06, 0.12, 0.14], body: [0.48, 0.080], neck: 0.04, bill: 0.03, tail: [0.48, 0.11, 0], upper: RUSTY, under: BUFF, tip: DARK, body_: RUSTY, belly: BUFF, head: GREY, beak: HORN, tail_: GREY },
-  frigatebird: { span: 2.2, size: 0.095, style: 'soar', flock: [1, 3], beat: 1.6, glide: 0.93, vee: -0.04, bow: 0.22, wing: [0.20, 0.20, 0.03, 0.20, 0.30], body: [0.40, 0.050], neck: 0.08, bill: 0.11, tail: [0.48, 0.09, 0.30], upper: BLACK, under: BLACK, body_: BLACK, belly: [0.40, 0.03, 0.02], head: BLACK, beak: HORN },
-  tropicbird: { span: 0.92, size: 0.050, style: 'wander', flock: [1, 3], beat: 4.0, glide: 0.25, vee: 0.05, wing: [0.25, 0.22, 0.04, 0.10, 0.16], body: [0.50, 0.080], neck: 0.06, bill: 0.10, tail: [0.18, 0.05, -0.05], streamers: 0.95, upper: WHITE, under: WHITE, tip: BLACK, body_: WHITE, head: WHITE, beak: YELLOW },
-  whiteTern: { span: 0.75, size: 0.040, style: 'wander', flock: [2, 4], beat: 3.6, glide: 0.1, vee: 0.05, wing: [0.28, 0.23, 0.04, 0.10, 0.16], body: [0.46, 0.075], neck: 0.05, bill: 0.10, tail: [0.24, 0.11, 0.09], upper: WHITE, under: WHITE, body_: WHITE, head: WHITE, beak: BLACK },
-  arcticTern: { span: 0.80, size: 0.040, style: 'wander', flock: [2, 5], beat: 3.4, glide: 0.1, vee: 0.05, wing: [0.23, 0.20, 0.03, 0.12, 0.20], body: [0.46, 0.065], neck: 0.05, bill: 0.09, tail: [0.42, 0.11, 0.30], upper: [0.50, 0.53, 0.56], under: WHITE, body_: WHITE, head: WHITE, cap: BLACK, beak: RED, low: 0.3 },
-  gull: { span: 1.4, size: 0.062, style: 'wander', flock: [2, 5], beat: 2.6, glide: 0.55, vee: 0.05, bow: 0.18, wing: [0.25, 0.24, 0.06, 0.13, 0.13], body: [0.48, 0.080], neck: 0.07, bill: 0.07, tail: [0.22, 0.12, 0], upper: [0.36, 0.39, 0.42], under: WHITE, tip: BLACK, body_: WHITE, head: WHITE, beak: YELLOW, hardy: true },
+  frigatebird: { span: 2.2, size: 0.095, style: 'soar', flock: [1, 2], beat: 1.6, glide: 0.93, vee: -0.04, bow: 0.22, wing: [0.20, 0.20, 0.03, 0.20, 0.30], body: [0.40, 0.050], neck: 0.08, bill: 0.11, tail: [0.48, 0.09, 0.30], upper: BLACK, under: BLACK, body_: BLACK, belly: [0.40, 0.03, 0.02], head: BLACK, beak: HORN },
+  tropicbird: { span: 0.92, size: 0.050, style: 'wander', flock: [1, 2], beat: 4.0, glide: 0.25, vee: 0.05, wing: [0.25, 0.22, 0.04, 0.10, 0.16], body: [0.50, 0.080], neck: 0.06, bill: 0.10, tail: [0.18, 0.05, -0.05], streamers: 0.95, upper: WHITE, under: WHITE, tip: BLACK, body_: WHITE, head: WHITE, beak: YELLOW },
+  whiteTern: { span: 0.75, size: 0.040, style: 'wander', flock: [1, 2], beat: 3.6, glide: 0.1, vee: 0.05, wing: [0.28, 0.23, 0.04, 0.10, 0.16], body: [0.46, 0.075], neck: 0.05, bill: 0.10, tail: [0.24, 0.11, 0.09], upper: WHITE, under: WHITE, body_: WHITE, head: WHITE, beak: BLACK },
+  arcticTern: { span: 0.80, size: 0.040, style: 'wander', flock: [2, 4], beat: 3.4, glide: 0.1, vee: 0.05, wing: [0.23, 0.20, 0.03, 0.12, 0.20], body: [0.46, 0.065], neck: 0.05, bill: 0.09, tail: [0.42, 0.11, 0.30], upper: [0.50, 0.53, 0.56], under: WHITE, body_: WHITE, head: WHITE, cap: BLACK, beak: RED, low: 0.3 },
+  gull: { span: 1.4, size: 0.062, style: 'wander', flock: [1, 3], beat: 2.6, glide: 0.55, vee: 0.05, bow: 0.18, wing: [0.25, 0.24, 0.06, 0.13, 0.13], body: [0.48, 0.080], neck: 0.07, bill: 0.07, tail: [0.22, 0.12, 0], upper: [0.36, 0.39, 0.42], under: WHITE, tip: BLACK, body_: WHITE, head: WHITE, beak: YELLOW, hardy: true },
   blackHeadedGull: { span: 1.05, size: 0.050, style: 'wander', flock: [3, 6], beat: 3.0, glide: 0.4, vee: 0.05, bow: 0.15, wing: [0.24, 0.22, 0.05, 0.12, 0.15], body: [0.44, 0.070], neck: 0.06, bill: 0.07, tail: [0.22, 0.12, 0], upper: [0.44, 0.47, 0.50], under: [0.55, 0.56, 0.57], tip: WHITE, body_: WHITE, head: [0.075, 0.045, 0.030], beak: RED, hardy: true },
   oystercatcher: { span: 0.83, size: 0.042, style: 'cross', flock: [2, 5], beat: 4.5, glide: 0, wing: [0.28, 0.24, 0.06, 0.10, 0.12], body: [0.50, 0.095], neck: 0.07, bill: 0.21, tail: [0.18, 0.10, 0], upper: BLACK, under: WHITE, flight: WHITE, tip: BLACK, body_: BLACK, belly: WHITE, head: BLACK, beak: [0.75, 0.16, 0.02], speed: 0.13, low: 0.10, hardy: true },
   cormorant: { span: 1.3, size: 0.062, style: 'cross', flock: [2, 6], line: true, beat: 3.6, glide: 0.08, wing: [0.30, 0.28, 0.14, 0.08, 0.06], body: [0.62, 0.090], neck: 0.36, bill: 0.09, tail: [0.28, 0.08, -0.05], upper: BLACK, under: DARK, body_: BLACK, head: BLACK, beak: YELLOW, speed: 0.10, low: 0.05, away: 300, hardy: true },
   eider: { span: 1.0, size: 0.050, style: 'cross', flock: [4, 8], line: true, beat: 4.8, glide: 0, wing: [0.27, 0.22, 0.06, 0.08, 0.10], body: [0.68, 0.150], neck: 0.18, bill: 0.10, tail: [0.13, 0.08, 0], upper: WHITE, under: WHITE, flight: BLACK, tip: BLACK, body_: WHITE, belly: BLACK, head: WHITE, cap: BLACK, beak: HORN, speed: 0.12, low: 0.03, away: 300, hardy: true },
-  mallard: { span: 0.90, size: 0.046, style: 'cross', flock: [2, 5], beat: 5.0, glide: 0, wing: [0.28, 0.23, 0.05, 0.08, 0.12], body: [0.66, 0.130], neck: 0.24, bill: 0.11, tail: [0.18, 0.08, 0], upper: [0.20, 0.17, 0.14], under: [0.50, 0.49, 0.46], body_: [0.32, 0.30, 0.27], belly: [0.42, 0.40, 0.36], head: [0.020, 0.090, 0.050], beak: YELLOW, speed: 0.12, low: 0.22, hardy: true },
+  mallard: { span: 0.90, size: 0.046, style: 'cross', flock: [2, 3], beat: 5.0, glide: 0, wing: [0.28, 0.23, 0.05, 0.08, 0.12], body: [0.66, 0.130], neck: 0.24, bill: 0.11, tail: [0.18, 0.08, 0], upper: [0.20, 0.17, 0.14], under: [0.50, 0.49, 0.46], body_: [0.32, 0.30, 0.27], belly: [0.42, 0.40, 0.36], head: [0.020, 0.090, 0.050], beak: YELLOW, speed: 0.12, low: 0.22, hardy: true },
   mandarin: { span: 0.72, size: 0.050, style: 'cross', flock: [2, 4], beat: 5.0, glide: 0, wing: [0.30, 0.24, 0.05, 0.08, 0.12], body: [0.66, 0.140], neck: 0.16, bill: 0.08, tail: [0.22, 0.09, 0], upper: DARK, under: BROWN, body_: [0.34, 0.15, 0.05], belly: WHITE, head: [0.50, 0.26, 0.09], cap: [0.10, 0.14, 0.08], beak: RED, speed: 0.16, low: 0.10, hardy: true },
   muteSwan: { span: 2.2, size: 0.095, style: 'cross', flock: [2, 3], line: true, beat: 2.4, glide: 0, wing: [0.29, 0.28, 0.13, 0.08, 0.06], fingers: 3, body: [0.62, 0.120], neck: 0.62, bill: 0.10, tail: [0.18, 0.09, -0.05], upper: WHITE, under: WHITE, body_: WHITE, head: WHITE, beak: [0.60, 0.20, 0.04], speed: 0.09, low: 0.10, hardy: true },
   goose: { span: 1.4, size: 0.056, style: 'cross', flock: [7, 11], vee_: true, beat: 3.4, glide: 0, wing: [0.28, 0.25, 0.09, 0.08, 0.08], body: [0.56, 0.115], neck: 0.32, bill: 0.07, tail: [0.18, 0.09, 0], upper: SLATE, under: GREY, tip: BLACK, body_: GREY, belly: WHITE, head: WHITE, neck_: BLACK, beak: BLACK, speed: 0.08, hardy: true },
   heron: { span: 1.85, size: 0.082, style: 'cross', beat: 1.9, glide: 0.1, bow: 0.35, wing: [0.32, 0.36, 0.22, 0.06, 0.02], fingers: 4, body: [0.44, 0.075], neck: 0.16, bill: 0.17, tail: [0.13, 0.08, 0], legs: 0.42, upper: GREY, under: GREY, flight: SLATE, tip: SLATE, body_: GREY, head: WHITE, beak: YELLOW, feet: [0.25, 0.18, 0.08], speed: 0.06, low: 0.35, hardy: true },
-  stork: { span: 2.1, size: 0.090, style: 'soar', flock: [1, 4], beat: 2.0, glide: 0.85, vee: 0.04, wing: [0.30, 0.31, 0.22, 0.06, 0.02], fingers: 6, body: [0.44, 0.080], neck: 0.34, bill: 0.19, tail: [0.16, 0.09, 0], legs: 0.40, upper: WHITE, under: WHITE, flight: BLACK, tip: BLACK, body_: WHITE, head: WHITE, beak: RED, feet: RED },
+  stork: { span: 2.1, size: 0.090, style: 'soar', flock: [1, 2], beat: 2.0, glide: 0.85, vee: 0.04, wing: [0.30, 0.31, 0.22, 0.06, 0.02], fingers: 6, body: [0.44, 0.080], neck: 0.34, bill: 0.19, tail: [0.16, 0.09, 0], legs: 0.40, upper: WHITE, under: WHITE, flight: BLACK, tip: BLACK, body_: WHITE, head: WHITE, beak: RED, feet: RED },
   swift: { span: 0.45, size: 0.034, style: 'wander', flock: [5, 9], fast: 2.0, beat: 6.0, glide: 0.4, vee: -0.05, wing: [0.17, 0.17, 0.02, 0.04, 0.34], body: [0.42, 0.070], neck: 0.02, bill: 0.01, tail: [0.22, 0.05, 0.09], upper: DARK, under: DARK, body_: DARK, head: DARK, beak: BLACK },
   swallow: { span: 0.33, size: 0.034, style: 'wander', flock: [3, 7], fast: 1.7, beat: 5.5, glide: 0.35, vee: 0.0, wing: [0.28, 0.22, 0.03, 0.08, 0.24], body: [0.52, 0.090], neck: 0.03, bill: 0.02, tail: [0.60, 0.13, 0.42], upper: [0.025, 0.035, 0.080], under: [0.50, 0.44, 0.36], flight: SLATE, tip: SLATE, body_: [0.025, 0.035, 0.080], belly: [0.68, 0.60, 0.50], neck_: [0.30, 0.07, 0.03], head: [0.025, 0.035, 0.080], beak: BLACK, low: 0.35 },
   raven: { span: 1.25, size: 0.060, style: 'wander', flock: [1, 2], beat: 2.8, glide: 0.5, vee: 0.04, wing: [0.33, 0.33, 0.18, 0.12, 0.08], fingers: 5, body: [0.50, 0.085], neck: 0.13, bill: 0.10, tail: [0.38, 0.15, -0.13], upper: BLACK, under: BLACK, body_: BLACK, head: BLACK, beak: BLACK, hardy: true },
-  crow: { span: 1.05, size: 0.052, style: 'cross', flock: [2, 4], beat: 3.2, glide: 0.1, wing: [0.36, 0.34, 0.20, 0.09, 0.04], fingers: 5, body: [0.52, 0.090], neck: 0.10, bill: 0.12, tail: [0.32, 0.14, 0], upper: BLACK, under: BLACK, body_: BLACK, head: BLACK, beak: BLACK, speed: 0.07, hardy: true },
+  crow: { span: 1.05, size: 0.052, style: 'cross', flock: [1, 3], beat: 3.2, glide: 0.1, wing: [0.36, 0.34, 0.20, 0.09, 0.04], fingers: 5, body: [0.52, 0.090], neck: 0.10, bill: 0.12, tail: [0.32, 0.14, 0], upper: BLACK, under: BLACK, body_: BLACK, head: BLACK, beak: BLACK, speed: 0.07, hardy: true },
   jackdaw: { span: 0.70, size: 0.036, style: 'wander', flock: [6, 10], beat: 4.6, glide: 0.2, vee: 0.05, wing: [0.34, 0.31, 0.15, 0.09, 0.08], fingers: 4, body: [0.52, 0.100], neck: 0.07, bill: 0.05, tail: [0.33, 0.13, 0], upper: BLACK, under: SLATE, body_: BLACK, head: GREY, cap: BLACK, beak: BLACK, hardy: true },
   chough: { span: 0.80, size: 0.040, style: 'wander', flock: [4, 9], beat: 3.4, glide: 0.65, vee: 0.05, wing: [0.33, 0.33, 0.19, 0.09, 0.05], fingers: 5, body: [0.50, 0.085], neck: 0.07, bill: 0.08, tail: [0.42, 0.13, 0], upper: BLACK, under: BLACK, body_: BLACK, head: BLACK, beak: YELLOW, hardy: true },
   dipper: { span: 0.28, size: 0.040, style: 'cross', beat: 7.0, glide: 0, wing: [0.40, 0.33, 0.12, 0.05, 0.06], body: [0.80, 0.190], neck: 0.04, bill: 0.10, tail: [0.26, 0.12, 0], upper: DARK, under: DARK, body_: DARK, belly: [0.10, 0.05, 0.03], head: DARK, beak: BLACK, speed: 0.22, every: 24, low: 0.05, hardy: true },
@@ -115,19 +115,23 @@ export function birdsOf(view, { spring = 0, autumn = 0, winter = 0 }, night = fa
     && (when === true || Object.keys(when).reduce((sum, season) => sum + shares[season], 0) > 0.5)).map(([name]) => name);
 }
 
-/** How many of them the light and the weather let fly, 0..1. */
-export function flying({ night, hardy }, { sunAltitude, rain = 0, snow = 0, storm = 0, fog = 0, wind = 0 }) {
+/** How many of them the light and the weather let fly, 0..1. wind: km/h. */
+export function flying({ night, hardy, style, span }, { sunAltitude, rain = 0, snow = 0, storm = 0, fog = 0, wind = 0, cloud = 0 }) {
   const light = night ? 1 - smooth(-9, -4, sunAltitude) : smooth(-5, 0, sunAltitude);
-  const wet = Math.max(rain, snow), calm = 1 - smooth(50, 75, wind);
-  const dry = hardy ? (1 - smooth(0.45, 0.7, wet)) * (1 - smooth(0.2, 0.4, storm)) : (1 - smooth(0.02, 0.2, Math.max(wet, storm))) * calm;
-  return light * dry * (1 - 0.8 * fog);
+  const wet = Math.max(rain, snow);
+  const dry = hardy ? (1 - smooth(0.45, 0.7, wet)) * (1 - smooth(0.2, 0.4, storm)) : 1 - smooth(0.02, 0.2, Math.max(wet, storm));
+  // The smaller, the sooner a wind keeps them down: a swallow at some 40 km/h, a gull only in a gale.
+  const most = 30 + 20 * Math.min(span, 1.5) + (hardy ? 15 : 0);
+  // What soars waits for the sun to warm the ground, or for a wind that slopes turn upwards.
+  const lift = style === 'soar' ? Math.max(smooth(2, 16, sunAltitude) * (1 - 0.8 * smooth(0.6, 0.95, cloud)), 0.7 * smooth(12, 28, wind)) : 1;
+  return light * dry * (1 - smooth(most, most + 22, wind)) * (0.1 + 0.9 * lift) * (1 - 0.95 * smooth(0.1, 0.7, fog));
 }
 
 /**
  * Where the i-th bird of a visit is after t seconds, in screen heights: x from the left, y from the bottom and z away.
- * Null between two passes of birds that cross.
+ * Null between two passes of birds that cross. across: the wind to the right, km/h.
  */
-function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
+function placeAt(bird, slot, i, t, aspect, [bottom, top], across) {
   const pick = salt => chance(slot, salt);
   const own = salt => chance(slot * 31 + i, salt);
   const base = bottom + (top - bottom) * (0.2 + 0.6 * pick(1));
@@ -146,14 +150,16 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
     // Nobody flies along a ruler: each pass has its own slow curves, and even in formation each bird gives a little.
     const tall = top - bottom, bend = salt => 6.3 * chance(slot * 17 + pass, salt);
     const stray = 0.22 * bird.size * Math.sin((0.5 + 0.4 * own(27)) * t + 6.3 * own(28));
-    const along = bird.speed * (t - pass * every) - back - 1.2 * bird.size + 0.02 * Math.sin(0.3 * t + bend(29));
+    // With the wind they get on, against it they labour.
+    const along = bird.speed * clamp(1 + way * across / 90, 0.75, 1.4) * (t - pass * every) - back - 1.2 * bird.size + 0.02 * Math.sin(0.3 * t + bend(29));
     if (along > aspect + 1.2 * bird.size) return null;
     const rise = tall * (0.12 * Math.sin(0.23 * t + bend(30)) + 0.05 * Math.sin(0.71 * t + bend(31))) + stray;
     // No two passes at one height, and most of them climbing or sinking a little.
     const level = bottom + tall * (chance(slot, 100 + pass) + 0.4 * (chance(slot, 140 + pass) - 0.5) * (along / aspect - 0.5));
     return [way > 0 ? along : aspect - along, level + up + rise + (bird.bounds ?? 0) * Math.sin(3.2 * t), 0.25 * (pick(6) - 0.5) + 0.06 * way * Math.sin(0.2 * t + bend(32))];
   }
-  const p = t / SLOT, way = pick(2) < 0.5 ? 1 : -1;
+  // A thermal goes where the wind goes, and the circles with it.
+  const p = t / SLOT, way = pick(2) < 0.5 + (bird.style === 'soar' ? across / 30 : 0) ? 1 : -1;
   const edge = 0.40;
   const drift = -edge + (aspect + 2 * edge) * p;
   const tall = Math.min(top - bottom, 0.4);
@@ -168,15 +174,15 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
   // the loop: on the leader's path a moment later, two of them move as one.
   const fast = bird.fast ?? 1, late = i ? 1.1 * i + 2 * own(13) : 0;
   const at = (t - 0.6 * late) * fast * (i ? 0.82 + 0.36 * own(24) : 1);
-  const [across, updown] = i ? [2.8 * (own(25) - 0.5), 2.8 * (own(26) - 0.5)] : [0, 0];
+  const [aside, updown] = i ? [2.8 * (own(25) - 0.5), 2.8 * (own(26) - 0.5)] : [0, 0];
   // The loop stays wider than the drift and its second wave small: a bird that all but stands still in the air
   // would face the other way from one frame to the next.
   const reach = 0.55 + 0.45 * Math.sin(Math.PI * clamp(p));
-  const x = drift + reach * (0.26 * Math.sin(0.31 * at + 6 * pick(14) + across) + 0.035 * Math.sin(0.73 * at + late)) + 0.18 * (own(15) - 0.5);
+  const x = drift + reach * (0.26 * Math.sin(0.31 * at + 6 * pick(14) + aside) + 0.035 * Math.sin(0.73 * at + late)) + 0.18 * (own(15) - 0.5);
   return [
     way > 0 ? x : aspect - x,
     base + tall * (0.16 * Math.sin(0.37 * at + 6 * pick(16) + updown) + 0.07 * Math.sin(0.83 * at + late) + 0.32 * (own(17) - 0.5)),
-    0.10 + 0.30 * Math.cos(0.31 * at + 6 * pick(14) + across) + 0.04 * Math.cos(0.73 * at + late),
+    0.10 + 0.30 * Math.cos(0.31 * at + 6 * pick(14) + aside) + 0.04 * Math.cos(0.73 * at + late),
   ];
 }
 
@@ -289,20 +295,28 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
     const clock = seconds + channel * SLOT / CHANNELS;
     const slot = forced ? forced.slot : Math.floor(clock / SLOT) * CHANNELS + channel;
     for (const names of forced ? channel ? [] : [[forced.name]] : lists) {
-      if (!names.length || (!forced && chance(slot, 40) > OFTEN)) continue;
+      if (!names.length || (!forced && chance(slot, 40) > OFTEN[channel])) continue;
       const name = names[Math.floor(chance(slot, 41) * names.length)];
       const near = SPECIES[name];
       const bird = { ...near, size: near.size * SIZE_FAR, speed: (near.speed ?? 0) * SPEED_FAR, bounds: (near.bounds ?? 0) * SIZE_FAR };
       const t = forced ? forced.t : clock - Math.floor(clock / SLOT) * SLOT;
-      const shown = forced ? 1 : flying(bird, conditions);
+      // In poor weather fewer visits, not paler birds: each has its own patience.
+      const patience = 0.9 * chance(slot, 43);
+      const shown = forced ? 1 : smooth(patience, patience + 0.1, flying(bird, conditions));
       if (shown < 0.02) continue;
       const band = BANDS[view] ?? (bird.low ? [horizon - 0.03, horizon - 0.02 + bird.low * Math.max(0.97 - horizon, 0.3)]
         : [horizon + 0.30 * (0.94 - horizon), 0.94]);
+      // Rain and a strong wind press them down to the ground, where it blows less.
+      const { rain = 0, snow = 0, wind = 0, across = 0 } = conditions;
+      const pressed = BANDS[view] || bird.style === 'soar' ? 0 : 0.6 * Math.max(smooth(0.05, 0.4, Math.max(rain, snow)), smooth(25, 55, wind));
+      const heights = band.slice(0, 2).map(height => height + (Math.min(height, horizon + 0.05) - height) * pressed);
+      // Those that can glide let the wind carry them, and flap the less for it.
+      const glide = bird.glide >= 0.35 ? Math.min(bird.glide + 0.2 * smooth(10, 45, wind), 0.97) : bird.glide;
       const [least, most] = bird.flock ?? [1, 1];
       const count = least + Math.floor(chance(slot, 42) * (most - least + 1));
       const fit = Math.min(aspect / 1.6, 1);
       for (let i = 0; i < count; i++) {
-        const place = when => placeAt(bird, slot, i, when, aspect, band);
+        const place = when => placeAt(bird, slot, i, when, aspect, heights, across);
         const here = place(t);
         if (!here) continue;
         const [x, y, z] = here;
@@ -317,7 +331,7 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
         const flat = Math.hypot(after[0] - before[0], (after[2] - before[2]) * 0.6) + 1e-6;
         const phase = 6.3 * chance(slot * 31 + i, 19);
         // Strokes come in rows, with gliding between them.
-        const effort = bird.glide ? smooth(bird.glide - 0.12, bird.glide + 0.12, 0.5 + 0.5 * Math.sin(0.55 * (bird.fast ?? 1) * t + 2 * phase)) : 1;
+        const effort = glide ? smooth(glide - 0.12, glide + 0.12, 0.5 + 0.5 * Math.sin(0.55 * (bird.fast ?? 1) * t + 2 * phase)) : 1;
         found.push({
           name, i, x, y, size, shown,
           metres: band[2] ?? Math.max(bird.away ?? 0, bird.span * 1.6 / (4 * size / fit)),

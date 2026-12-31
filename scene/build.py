@@ -16,11 +16,13 @@ The output is not a picture but what the wallpaper needs to light one itself:
     <scene>-relief.webp  R how much of the sky it sees, G tone of rock, grass or tree and depth of water, B how well
                          snow stays
 
+With --chimneys only the places of the chimneys are found again and written to the <scene>.json that is there.
 With --preview the same images go to scene/out/ at quarter size, together with a lit preview.
 """
 import json
 import math
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -1693,6 +1695,35 @@ def lamp(found, eye):
                 return [round(v, 2) for v in (x * c - y * s, x * s + y * c, foot + points[0][2] - 1.0 - eye.z)]
 
 
+SMOKING, SMOKE_REACH = 24, 3500.0      # so many chimneys at most, and no farther away than this
+
+
+def chimneys(name, found, eye):
+    """The tops of the chimneys in sight, whose smoke is drawn live: metres to the right, ahead and up from the camera.
+    Of a town only some, from its near end to its far one, as each costs a little."""
+    c, s = math.cos(math.radians(HEADING)), math.sin(math.radians(HEADING))
+    out = []
+    for (east, north, foot), turn, parts in found:
+        for role, points, _ in parts:
+            if role == "chimney" and name != "fuji":      # a Japanese house has none
+                px, py, pz = points[0]
+                x, y = east + px * math.cos(turn) - py * math.sin(turn), north + px * math.sin(turn) + py * math.cos(turn)
+                right, ahead = x * c - y * s, x * s + y * c
+                if 0 < ahead < SMOKE_REACH and abs(right) < 1.02 * ahead * math.tan(math.radians(FOV / 2)):
+                    out.append([round(v, 1) for v in (right, ahead, foot + pz - 1.0 - eye.z)])
+    out.sort(key=lambda top: -top[1])        # the nearest is drawn last
+    return out if len(out) <= SMOKING else [out[round(i * (len(out) - 1) / (SMOKING - 1))] for i in range(SMOKING)]
+
+
+def save_facts(name, facts):
+    """The <scene>.json, with its kinds on one line, and every chimney and splash on a line of its own."""
+    text = json.dumps(facts, indent=2)
+    text = re.sub(r'("kinds": )(\[.*?\])', lambda found: found[1] + json.dumps(json.loads(found[2])), text, flags=re.S)
+    text = re.sub(r'("(?:chimneys|splashes)": )(.*?\n  \])',
+                  lambda found: found[1] + re.sub(r"\[\s+([^\[\]]+?)\s+\]", lambda row: f"[{' '.join(row[1].split())}]", found[2]), text, flags=re.S)
+    (OUT / f"{name}.json").write_text(text + "\n", encoding="utf-8", newline="\n")
+
+
 def toward(sun):
     azimuth, altitude = map(math.radians, sun)
     return Vector((math.sin(azimuth) * math.cos(altitude), math.cos(azimuth) * math.cos(altitude), math.sin(altitude)))
@@ -1859,6 +1890,10 @@ def build(name):
     ground.data.materials.append(passes["data"][0])
     conifers, leafy, palmy, stones = passes["data"][1:]
     found = sites(name, x, y, z, water)
+    if "--chimneys" in ARGS:
+        facts = json.loads((OUT / f"{name}.json").read_text(encoding="utf-8"))
+        facts.pop("chimneys", None)
+        return save_facts(name, facts | ({"chimneys": tops} if (tops := chimneys(name, found, camera.location)) else {}))
     if name not in KARST:       # the water would clear the whole canyon of trees
         forest_share = clear_ground(forest_share, x, y, found)
     if found:
@@ -1908,7 +1943,7 @@ def build(name):
         preview(name, paths)
     if RAVINE:
         save_exactly(oirase.flow_picture(oirase.placed, camera.location.z - oirase.BASE, FOV, HORIZON), OUT / f"{name}-flow.webp")
-    (OUT / f"{name}.json").write_text(json.dumps({
+    save_facts(name, {
         "name": SCENES[name][0], "country": COUNTRIES[name], "kinds": KINDS[name],
         "latitude": CAMERA_LAT, "longitude": CAMERA_LON, "heading": HEADING, "fov": FOV,
         "horizon": HORIZON, "height": round(camera.location.z),
@@ -1920,7 +1955,7 @@ def build(name):
         **({"fields": True} if name in LOWLANDS else {}),
         **({"falls": True} if name in KARST else {}),
         # Its water drifts along the lines of a picture of their own.
-        **({"flow": True} if RAVINE else {}),
+        **({"flow": True, "splashes": oirase.splashes(camera.location.z - oirase.BASE)} if RAVINE else {}),
         # Up to this many metres above the water the leaves are reed and tall grass.
         **({"reeds": 3.5} if POLDER else {"reeds": 99} if COAST else {}),
         **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
@@ -1929,7 +1964,8 @@ def build(name):
         **({"sails": turning} if (turning := wheels(found, camera.location)) else {}),
         **({"lamp": light} if (light := lamp(found, camera.location)) else {}),
         **({"snowRise": buildings.SNOW_RISE[name]} if name in buildings.SNOW_RISE else {}),
-    }, indent=2) + "\n", encoding="utf-8", newline="\n")
+        **({"chimneys": tops} if (tops := chimneys(name, found, camera.location)) else {}),
+    })
 
 
 def main():
