@@ -641,8 +641,9 @@ vec2 leaned(vec2 t, float away) {
 // How far away a plant is; 0 where there is none, and on buildings and their fences.
 float plant(vec2 t) {
   vec3 data = textureLod(uData, t, 0.0).rgb;
-  if (data.b < 0.5 || t.y < uShore || data.g <= 0.5 * data.b) return 0.0;
-  float away = metres(data.r / data.b);
+  if (data.b < 0.5 || data.g <= 0.5 * data.b) return 0.0;
+  // Under the shore the distance is not weighted by the share of land.
+  float away = metres(data.r / (t.y < uShore ? 1.0 : data.b));
   return away > 400.0 || building(t) > 0.01 ? 0.0 : away;
 }
 
