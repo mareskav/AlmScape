@@ -13,7 +13,7 @@ internal sealed class WeatherService(Settings settings)
     /// <summary>Tray menu choices. Without the forecast card, only the live one makes network requests.</summary>
     public static readonly (string Id, string Name)[] Modes =
     [
-        ("live", "Live"), ("clear", "Clear"), ("cloudy", "Cloudy"), ("overcast", "Overcast"),
+        ("live", "Automatic"), ("clear", "Clear"), ("cloudy", "Cloudy"), ("overcast", "Overcast"),
         ("fog", "Fog"), ("rain", "Rain"), ("snow", "Snow"), ("storm", "Thunderstorm"),
     ];
 
