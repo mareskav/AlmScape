@@ -633,7 +633,8 @@ vec2 leaned(vec2 t, float away) {
   // Even a light air stirs the stalks and the tips of the twigs: each patch as it happens to, or a regular
   // beat would run over the meadow in waves. Far off the patches are wider, or the shift would change within a
   // crown and smear it.
-  off += smoothstep(1.0, 6.0, length(uBreeze)) * min(0.025 + 0.001 * away, 0.4) * 1.8 * (noise(vec2(cell.x * 135.0 / (150.0 + away), uTime * 0.6)) - 0.5);
+  // In a calm only what grows close by does: the trees farther off stand still.
+  off += max(smoothstep(1.0, 6.0, length(uBreeze)), 0.6 * (1.0 - smoothstep(30.0, 70.0, away))) * min(0.025 + 0.001 * away, 0.4) * 1.8 * (noise(vec2(cell.x * 135.0 / (150.0 + away), uTime * 0.6)) - 0.5);
   return t - vec2(off * uSway * smoothstep(0.0, 0.03, t.x) * smoothstep(1.0, 0.97, t.x) / (2.0 * uTanHalf * max(away, 12.0)), 0.0);
 }
 
@@ -762,7 +763,7 @@ vec3 windowGlow(vec2 t, float away) {
 // The lit land at a point of the pictures; coverage goes to alpha.
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uTropic > 0.0) t = swayed(t);
-  else if (uSway * length(uBreeze) > 1.0 && (uFields > 0.0 || uReeds > 0.0)) t = waved(t);
+  else if (uSway > 0.0 && (uFields > 0.0 || uReeds > 0.0)) t = waved(t);
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
   if (data.b < 0.004) return vec4(0.0);
   float cover = data.b, edge = 0.0;
