@@ -630,10 +630,10 @@ vec2 leaned(vec2 t, float away) {
   float blown = push(length(uBreeze) + uSquall * gust * gust);
   // Metres: at one's feet it is grass that nods, farther on trees.
   float off = blown * min(0.007 * away, 0.6) * (1.4 * push(uWind) * (gust - 0.15) + 0.12 * sin(uTime * 2.6 + 11.0 * gust + 0.9 * cell.x));
-  // Even a light air stirs the stalks and the tips of the twigs: each patch in its own time.
-  // Far off the patches are wider, or the shift would change within a crown and smear it.
-  off += smoothstep(1.0, 6.0, length(uBreeze)) * min(0.025 + 0.001 * away, 0.4)
-    * sin(uTime * 2.2 + (14.0 * gust + 1.7 * cell.x) * 150.0 / (150.0 + away));
+  // Even a light air stirs the stalks and the tips of the twigs: each patch as it happens to, or a regular
+  // beat would run over the meadow in waves. Far off the patches are wider, or the shift would change within a
+  // crown and smear it.
+  off += smoothstep(1.0, 6.0, length(uBreeze)) * min(0.025 + 0.001 * away, 0.4) * 1.8 * (noise(vec2(cell.x * 135.0 / (150.0 + away), uTime * 0.6)) - 0.5);
   return t - vec2(off * uSway * smoothstep(0.0, 0.03, t.x) * smoothstep(1.0, 0.97, t.x) / (2.0 * uTanHalf * max(away, 12.0)), 0.0);
 }
 
@@ -721,6 +721,42 @@ vec4 upended(vec2 t, vec2 ripple) {
   vec3 woods = mix(vec3(0.10, 0.13, 0.05), vec3(0.20, 0.13, 0.05), uSeason.y);
   woods = mix(woods, vec3(0.24, 0.24, 0.25), max(uSeason.z, uGround));
   return vec4(mix(woods, own * own, smoothstep(0.75, 0.95, data.g / max(data.b, 0.01))), at.y < 1.0 ? data.b : 0.0);
+}
+
+// The light of the room behind a pane at this point, black where no one is home.
+vec3 roomLight(vec2 t, float away) {
+  // Of a house close by all are lit, as the squares that choose would cut its windows up.
+  float on = away < 90.0 ? 1.0 : step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.75;
+  vec3 lamp = vec3(1.0, 0.70, 0.34);
+  if (uRooms.z > 0.0) {
+    // Each window of its own: on or off, how bright and how deep an orange.
+    vec2 p = vec2(t.x * 2560.0, (1.0 - t.y) * 1600.0) - uRooms.xy;
+    float row = floor((p.y + uLean.y * p.x) / uRooms.w + 0.5);
+    vec2 room = vec2(floor((p.x + uLean.x * row) / uRooms.z + 0.5), row);
+    float chance = hash(room + 3.0);
+    on = step(row >= 9.0 ? 0.12 : 0.5, chance);      // lobby and restaurant below
+    lamp = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.60, 0.16), hash(room + 41.0));
+    power = 0.45 + 0.6 * hash(room + 17.0);
+  }
+  return lamp * power * on;
+}
+
+// What of the lamps spills round their panes: the windows a few pixels of the picture away, the nearer the more.
+// The lamp is asked for once, of the nearest: all of it in the loop takes the driver too long to compile.
+vec3 windowGlow(vec2 t, float away) {
+  vec2 pixel = 1.0 / vec2(textureSize(uData, 0)), pane = t;
+  float sum = 0.0;
+  for (int i = 0; i < 16; i++) {
+    float turn = float(i) * 0.785398 + (i < 8 ? 0.0 : 0.392699), reach = i < 8 ? 1.5 : 3.5;
+    vec2 at = t + reach * pixel * vec2(cos(turn), sin(turn));
+    vec3 there = textureLod(uData, at, 0.0).rgb;
+    // Of a building, and as bright as glass is.
+    if (there.b < 0.9 || there.g < 0.8 * there.b) continue;
+    float glass = smoothstep(0.55, 0.9, textureLod(uRelief, at, 0.0).g / there.b);
+    if (glass > 0.0 && sum == 0.0) pane = at;
+    sum += glass * (i < 8 ? 1.0 : 0.5);
+  }
+  return sum > 0.0 ? roomLight(pane, away) * sum / 8.0 : vec3(0.0);
 }
 
 // The lit land at a point of the pictures; coverage goes to alpha.
@@ -1131,21 +1167,10 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     vec3 way = normalize(view), back = reflect(way, normalize(n + 0.06 * (vec3(noise(pane), noise(pane + 7.0), noise(pane + 13.0)) - 0.5)));
     vec3 mirrored = mix(vec3(0.10, 0.11, 0.09), mix(vec3(1.0), vec3(0.55, 0.72, 0.95), smoothstep(0.0, 0.7, back.z)), smoothstep(-0.05, 0.10, back.z + 0.05 * noise(pane + 3.0))) * horizonColor(day, dusk);
     lit += mirrored * window * flat_ * (0.10 + 0.90 * pow(1.0 - clamp(-dot(way, n), 0.0, 1.0), 5.0)) * (0.4 + 0.6 * open);
-    // Of a house close by all are lit, as the squares that choose would cut its windows up.
-    float on = away < 90.0 ? 1.0 : step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.75;
-    vec3 lamp = vec3(1.0, 0.70, 0.34);
-    if (uRooms.z > 0.0) {
-      // Each window of its own: on or off, how bright and how deep an orange.
-      vec2 p = vec2(t.x * 2560.0, (1.0 - t.y) * 1600.0) - uRooms.xy;
-      float row = floor((p.y + uLean.y * p.x) / uRooms.w + 0.5);
-      vec2 room = vec2(floor((p.x + uLean.x * row) / uRooms.z + 0.5), row);
-      float chance = hash(room + 3.0);
-      on = step(row >= 9.0 ? 0.12 : 0.5, chance);      // lobby and restaurant below
-      lamp = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.60, 0.16), hash(room + 41.0));
-      power = 0.45 + 0.6 * hash(room + 17.0);
-    }
-    lit += lamp * power * window * (1.0 - day) * on;
+    lit += roomLight(t, away) * window * (1.0 - day);
   }
+
+  if (built > 0.0 && day < 1.0) lit += 0.9 * windowGlow(t, away) * (1.0 - window) * (1.0 - day);
 
   return vec4(veil(lit, t, away, height, day, dusk), cover);
 }
@@ -1488,7 +1513,7 @@ void main() {
   hub = vec2(uHubs[gl_InstanceID], place.z * uSize.x / (place.w * uSize.y));
   colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
   // Gusts are carried over them by the air; the wind bends them, the more the harder a gust blows, and they swing around
-  // that in their own time, tall ones more slowly. In a calm nothing moves.
+  // that in their own time, tall ones more slowly. In a calm the trees stand still.
   float gust = noise(vec2(place.x * 3.0 - 0.05 * uAir.x, 0.05 * uAir.y + phase));
   float blown = push(length(uBreeze) + uSquall * gust);
   swaying = bends * uSway * (2.4 * blown + 0.35 * smoothstep(1.0, 6.0, length(uBreeze)));
@@ -1549,8 +1574,9 @@ void main() {
     float gust = 0.6 * noise(vec2(x * 1.3 - 0.5 * uAir.x, 3.0 + 0.5 * uAir.y)) + 0.4 * noise(vec2((x - uAir.x) * 0.15, 9.0));
     float blown = uSway * push(length(uBreeze) + uSquall * gust) * (1.0 - 0.7 * uTreeSnow);   // snow weighs it down
     float flutter = sin(uTime * 2.6 + 9.0 * gust + 3.0 * x);
+    // The air is never quite still: these blades stir in a calm too, only just.
     float off = blown * (0.30 * push(uWind) * (gust - 0.1) + 0.03 * flutter)
-      + 0.025 * flutter * uSway * smoothstep(1.0, 6.0, length(uBreeze));
+      + 0.045 * (noise(vec2(x, uTime * 0.6)) - 0.5) * uSway * (0.35 + 0.65 * smoothstep(1.0, 6.0, length(uBreeze)));
     from.x -= sign(cell.z) * off * at.y * at.y / hub.y;
   }
   vec2 t = cell.xy + clamp(from, 0.0, 1.0) * cell.zw;
