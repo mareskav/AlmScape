@@ -391,7 +391,7 @@ function draw(now) {
     uGround: tropic ? 0 : weather.ground,
     uCloud: above.cloud,
     uHigh: above.high,
-    uDeck: deck(above, camera.lake ?? camera.height - 100),
+    uDeck: deck(above, camera.lake ?? camera.height),   // the heights the view's weather is asked for, see Views.cs
     uFog: above.fog,
     // Where palms grow, what falls as snow at home is rain.
     uRain: tropic ? Math.max(weather.rain, weather.snow) : weather.rain,
