@@ -1,4 +1,8 @@
 {
+  "Install automatically": "Instalar automáticamente",
+  "Only tell me": "Solo avisar",
+  "Install new versions automatically?": "¿Instalar las versiones nuevas automáticamente?",
+  "AlmScape downloads a new version and restarts the wallpaper. Otherwise it only tells you that one is available.": "AlmScape descarga la versión nueva y reinicia el fondo. Si no, solo avisa de que hay una disponible.",
   "Change background": "Cambiar el fondo",
   "Every hour": "Cada hora",
   "Every day": "Cada día",

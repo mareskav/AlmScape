@@ -1,4 +1,8 @@
 {
+  "Install automatically": "Instalovat automaticky",
+  "Only tell me": "Jen upozornit",
+  "Install new versions automatically?": "Instalovat nové verze automaticky?",
+  "AlmScape downloads a new version and restarts the wallpaper. Otherwise it only tells you that one is available.": "AlmScape si novou verzi stáhne a tapetu restartuje. Jinak jen upozorní, že je k dispozici.",
   "Change background": "Střídat pozadí",
   "Every hour": "Každou hodinu",
   "Every day": "Každý den",

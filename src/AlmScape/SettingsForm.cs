@@ -371,7 +371,7 @@ internal sealed partial class SettingsForm : Form
             case "checkForUpdates":
                 return Switch(value, on => _settings.CheckForUpdates = on);
             case "autoUpdate":
-                return Switch(value, on => _settings.AutoUpdate = on);
+                return Switch(value, on => (_settings.AutoUpdate, _settings.AutoUpdateAsked) = (on, true));
             case "coordinates":
                 return SetCoordinates(value.GetString());
             case "followLocation":

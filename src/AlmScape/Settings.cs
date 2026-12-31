@@ -21,6 +21,7 @@ internal sealed partial class Settings
     public bool FollowLocation { get; set; }           // asks Windows where the computer is, every few minutes
     public bool CheckForUpdates { get; set; } = true; // asks GitHub for the latest release
     public bool AutoUpdate { get; set; } = true;      // downloads and installs it, if the installer put this copy here
+    public bool AutoUpdateAsked { get; set; }
     public bool? Reports { get; set; }                // usage and failure reports: null until the user has answered
     public int ReportsTerms { get; set; }             // what of them was agreed to, see Reports.Terms
     public string? UpdateTried { get; set; }          // the version last installed by itself
