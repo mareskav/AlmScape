@@ -63,6 +63,27 @@ const host = window.chrome?.webview;
 const report = message => host?.postMessage(message);
 const canvas = document.getElementById('scene');
 const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' });
+// For the reports, if the user has agreed to them: the card's name, and how long it takes to draw a frame.
+const cardName = gl?.getExtension('WEBGL_debug_renderer_info');
+if (cardName) report(`gpu=${gl.getParameter(cardName.UNMASKED_RENDERER_WEBGL)}`);
+let timer = gl?.getExtension('EXT_disjoint_timer_query_webgl2');
+let timing = null;        // the query waiting for its answer
+let timedAt = 0;
+
+/** Draws a frame, once a minute with the graphics card's clock running. */
+function drawTimed(now) {
+  if (timing && gl.getQueryParameter(timing, gl.QUERY_RESULT_AVAILABLE)) {
+    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) report(`gpuMs=${(gl.getQueryParameter(timing, gl.QUERY_RESULT) / 1e6).toFixed(2)}`);
+    gl.deleteQuery(timing);
+    timing = null;
+  }
+  if (!host || !timer || timing || now - timedAt < 60000) return draw(now);
+  timedAt = now;
+  timing = gl.createQuery();
+  gl.beginQuery(timer.TIME_ELAPSED_EXT, timing);
+  draw(now);
+  gl.endQuery(timer.TIME_ELAPSED_EXT);
+}
 
 let scenery;              // the program that draws all but the lakes and the trees
 let lakes;
@@ -634,7 +655,7 @@ function loop(now) {
   const next = due(now, last, frameInterval);
   if (next === null) return;
   last = next;
-  draw(now);
+  drawTimed(now);
   frames++;
   if (now - countedSince >= 60000) {
     report(`fps=${(frames * 1000 / (now - countedSince)).toFixed(1)}`);
@@ -680,6 +701,8 @@ canvas.addEventListener('webglcontextlost', event => {
   report('webgl context lost');
 });
 canvas.addEventListener('webglcontextrestored', () => {
+  timing = null;            // lost with the context
+  timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   if (!scene) return;
   setUp();
   showView();

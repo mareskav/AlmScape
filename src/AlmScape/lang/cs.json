@@ -195,5 +195,14 @@
   "Consuegra windmills": "Větrné mlýny v Consuegře",
   "Plitvice Lakes": "Plitvická jezera",
   "Oirase Stream": "Potok Oirase",
-  "Vrátno windmill": "Mlýn Vrátno"
+  "Vrátno windmill": "Mlýn Vrátno",
+  "Send": "Posílat",
+  "Don't send": "Neposílat",
+  "Help improve AlmScape?": "Pomůžeš AlmScape zlepšit?",
+  "Once a day AlmScape would send its version, your Windows, graphics card and screen, the background and how well it runs, and a short note when it fails. No name, no location, no identifier.": "AlmScape by jednou denně poslal svou verzi, tvoje Windows, grafickou kartu a obrazovku, pozadí a jak plynule běží, a krátkou zprávu, když selže. Žádné jméno, poloha ani identifikátor.",
+  "What is sent": "Co se posílá",
+  "You can change this in Settings, under Program.": "Změnit to můžeš v Nastavení v části Program.",
+  "Send usage and error reports": "Posílat hlášení o provozu a chybách",
+  "Once a day, without your name, location or any identifier.": "Jednou denně, bez jména, polohy a jakéhokoli identifikátoru.",
+  "Show the last report": "Zobrazit poslední hlášení"
 }

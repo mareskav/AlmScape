@@ -60,7 +60,32 @@ Dans **Programme**, réglez le lancement avec Windows, la recherche de mises à 
 
 ## Confidentialité et licence
 
-Pour la météo, seule la position arrondie à 0,1° (environ 10 km) est envoyée. La recherche d’un lieu envoie le nom saisi, l’application cherche le nom de votre position et interroge GitHub une fois par jour au sujet d’une nouvelle version. Un fond choisi pour la première fois est téléchargé depuis GitHub. Ni compte ni télémétrie. Le code est sous licence MIT.
+Pour la météo, seule la position arrondie à 0,1° (environ 10 km) est envoyée. La recherche d’un lieu envoie le nom saisi, l’application cherche le nom de votre position et interroge GitHub une fois par jour au sujet d’une nouvelle version. Un fond choisi pour la première fois est téléchargé depuis GitHub. Aucun compte. Le code est sous licence MIT.
+
+<a id="reports"></a>
+
+### Rapports d’utilisation et d’erreurs
+
+AlmScape demande une fois s’il peut envoyer des rapports. Sans votre accord, rien n’est recueilli ni envoyé pour eux,
+et l’onglet **Programme** permet de les désactiver à tout moment.
+
+- Une fois par jour, après dix minutes d’affichage : la version d’AlmScape, le type de processeur, la version de Windows
+  et la langue ; la carte graphique, le nombre d’écrans et leur catégorie ; le fond, la qualité, le fonctionnement sur
+  batterie, les images par seconde (visées et atteintes), la part du processeur, la mémoire et le temps par image ; et s’il s’agit du premier
+  rapport du jour, de la semaine, du mois ou du tout premier.
+- Après une panne : la version, le type de processeur et la version de Windows, la nature et le code de l’erreur, un
+  court texte sans chemins, adresses ni noms, et les noms des méthodes d’AlmScape.
+
+Il n’y a ni nom, ni position, ni identifiant de l’ordinateur : un rapport ne peut donc pas être retrouvé, montré ou
+supprimé sur demande. **Afficher le dernier rapport**, dans l’onglet **Programme**, montre exactement ce qui a été
+envoyé.
+
+Les données servent à corriger les pannes et à voir quelles versions, cartes graphiques et quels fonds demandent du
+travail. Le responsable en est l’auteur d’AlmScape : [almscape@mareska.xyz](mailto:almscape@mareska.xyz). Elles sont
+traitées par Cloudflare (un Worker et une base de données, le code est dans [server/reports](server/reports)),
+conservées 90 jours puis seulement sous forme de totaux mensuels. Les statistiques de trafic de Cloudflare enregistrent
+l’adresse d’où vient une requête, et les sauvegardes de la base permettent de restaurer des lignes supprimées quelques
+jours encore.
 
 ## Avancé et développeurs
 

@@ -17,6 +17,11 @@
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(ReportsUrl)' != ''">
+    <!-- Where opt-in reports go. Only the release build sets it, so other builds send nothing. -->
+    <AssemblyMetadata Include="ReportsUrl" Value="$(ReportsUrl)" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Inside the exe, so that one file is the whole program. The pictures of a view are downloaded when it is
          chosen (ViewFiles.cs), except those of the default one. -->

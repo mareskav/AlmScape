@@ -11,12 +11,15 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      # Where opt-in reports go; without it the built program offers none. See server/reports/README.md.
+      ReportsUrl: ${{ vars.REPORTS_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/deer.test.mjs tests/birds.test.mjs tests/stars.test.mjs tests/trees.test.mjs tests/skyline.test.mjs tests/card.test.mjs tests/providers.test.mjs tests/texts.test.mjs tests/previews.test.mjs tests/settings.test.mjs tests/pace.test.mjs
+      - run: node --test tests/astro.test.mjs tests/weather.test.mjs tests/seasons.test.mjs tests/daytime.test.mjs tests/deer.test.mjs tests/birds.test.mjs tests/stars.test.mjs tests/trees.test.mjs tests/skyline.test.mjs tests/card.test.mjs tests/providers.test.mjs tests/texts.test.mjs tests/previews.test.mjs tests/settings.test.mjs tests/pace.test.mjs tests/reports.test.mjs
       - run: dotnet run --project tests/rotation
       # Not on every runner image.
       - run: choco install innosetup --no-progress -y

@@ -195,5 +195,14 @@
   "Consuegra windmills": "Molinos de Consuegra",
   "Plitvice Lakes": "Lagos de Plitvice",
   "Oirase Stream": "Arroyo de Oirase",
-  "Vrátno windmill": "Molino de Vrátno"
+  "Vrátno windmill": "Molino de Vrátno",
+  "Send": "Enviar",
+  "Don't send": "No enviar",
+  "Help improve AlmScape?": "¿Ayudas a mejorar AlmScape?",
+  "Once a day AlmScape would send its version, your Windows, graphics card and screen, the background and how well it runs, and a short note when it fails. No name, no location, no identifier.": "Una vez al día, AlmScape enviaría su versión, tu Windows, la tarjeta gráfica y la pantalla, el fondo y cómo funciona, y una nota breve cuando falle. Sin nombre, ubicación ni identificador.",
+  "What is sent": "Qué se envía",
+  "You can change this in Settings, under Program.": "Puedes cambiarlo en Configuración, en Programa.",
+  "Send usage and error reports": "Enviar informes de uso y errores",
+  "Once a day, without your name, location or any identifier.": "Una vez al día, sin tu nombre, ubicación ni identificador.",
+  "Show the last report": "Mostrar el último informe"
 }

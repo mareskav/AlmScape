@@ -14,15 +14,19 @@ internal static class Quality
 
     public static bool OnBattery => SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline;
 
-    public static string Message(Settings settings)
-    {
-        var (fps, scale) = OnBattery && settings.LowerOnBattery ? (15, 0.5) : settings.Quality switch
+    /// <summary>The frames a second and the share of the resolution in force now.</summary>
+    public static (int Fps, double Scale) Chosen(Settings settings) =>
+        OnBattery && settings.LowerOnBattery ? (15, 0.5) : settings.Quality switch
         {
             "low" => (15, 0.5),
             "high" => (30, 1.0),
             "custom" => (settings.Fps, settings.RenderScale),
             _ => (24, 0.75),
         };
+
+    public static string Message(Settings settings)
+    {
+        var (fps, scale) = Chosen(settings);
         return JsonSerializer.Serialize(new
         {
             fps,
