@@ -68,6 +68,9 @@ test('torn clouds come with cloud, rain and mornings, and vanish in thick fog', 
   assert.ok(rags(PRESETS.clear, noon) < rags(PRESETS.cloudy, noon));
   assert.ok(rags(PRESETS.cloudy, noon) < rags(PRESETS.rain, noon));
   assert.ok(rags(PRESETS.fog, noon) < rags(PRESETS.overcast, noon));
+  assert.ok(rags(PRESETS.overcast, noon) < 0.3);   // a dry grey day has next to none
+  assert.ok(rags(PRESETS.overcast, { altitude: 17, azimuth: 178 }) < 0.3);   // nor at a low winter noon
+  assert.ok(rags({ ...PRESETS.overcast, lift: 800 }, noon) < rags({ ...PRESETS.overcast, lift: 150 }, noon));
 });
 
 test('the sails of windmills stand in a calm, turn faster in more wind and never race', () => {
