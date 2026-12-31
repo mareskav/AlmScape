@@ -435,8 +435,13 @@ function draw(now) {
     gl.bindVertexArray(null);
   }
   drawLamp(values);
+  // A bird beyond a mill goes under its sails, as it goes behind its tower.
+  const birds = birdsNow(values, now);
+  const nearestMill = Math.min(...(camera.sails ?? []).map(([, away]) => away));
+  const beyond = bird => bird.metres / values.uTanHalf > nearestMill;
+  drawBirds(values, birds.filter(beyond));
   drawSails(values);
-  drawBirds(values, now);
+  drawBirds(values, birds.filter(bird => !beyond(bird)));
   drawTrees(values, now);
   drawDeer(values, now);
   gl.disable(gl.BLEND);
@@ -465,16 +470,21 @@ function drawSails(values) {
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, camera.water && effects.reflections ? 2 * mills : mills);
 }
 
-/** The birds of the view, behind the near trees. */
-function drawBirds(values, now) {
-  if (!effects.birds) return;
+/** The birds of the view at this moment. */
+function birdsNow(values, now) {
+  if (!effects.birds) return [];
   const [width, height] = values.uSize;
   const ratio = width / height;
   const horizon = camera.horizon * Math.max(ratio / 1.6, 1);
-  const found = birdsAt((performance.timeOrigin + now) / 1000, scene.view, {
+  return birdsAt((performance.timeOrigin + now) / 1000, scene.view, {
     ...sky.season, sunAltitude: sky.sun.altitude, rain: weather.rain, snow: weather.snow, storm: weather.storm, wind: weather.wind, fog: values.uFog,
   }, ratio, horizon, flock);
+}
+
+/** Draws these birds, behind the near trees. */
+function drawBirds(values, found) {
   if (!found.length) return;
+  const ratio = values.uSize[0] / values.uSize[1];
   flight ??= build(birdVertex, birdFragment);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   for (const bird of found) {
