@@ -7,6 +7,8 @@ const SLOT = 120;    // s, one visit in each
 const CHANNELS = 2;  // visits at a time, half a slot apart
 const OFTEN = 0.6;  // share of the slots with a visit; the rest are pauses, or the sky is never still
 export const MOST_PIECES = 32;
+// They keep their distance: smaller than their size says, and so also slower across the screen and paler in the haze.
+const SIZE_FAR = 0.6, SPEED_FAR = 0.7;
 
 const WHITE = [0.74, 0.74, 0.72], BLACK = [0.022, 0.021, 0.022], DARK = [0.060, 0.045, 0.034], BROWN = [0.130, 0.090, 0.058];
 const RUSTY = [0.250, 0.110, 0.045], BUFF = [0.420, 0.310, 0.190], GREY = [0.300, 0.320, 0.340], SLATE = [0.130, 0.145, 0.160];
@@ -289,7 +291,9 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
     for (const names of forced ? channel ? [] : [[forced.name]] : lists) {
       if (!names.length || (!forced && chance(slot, 40) > OFTEN)) continue;
       const name = names[Math.floor(chance(slot, 41) * names.length)];
-      const bird = SPECIES[name], t = forced ? forced.t : clock - Math.floor(clock / SLOT) * SLOT;
+      const near = SPECIES[name];
+      const bird = { ...near, size: near.size * SIZE_FAR, speed: (near.speed ?? 0) * SPEED_FAR, bounds: (near.bounds ?? 0) * SIZE_FAR };
+      const t = forced ? forced.t : clock - Math.floor(clock / SLOT) * SLOT;
       const shown = forced ? 1 : flying(bird, conditions);
       if (shown < 0.02) continue;
       const band = BANDS[view] ?? (bird.low ? [horizon - 0.03, horizon - 0.02 + bird.low * Math.max(0.97 - horizon, 0.3)]
