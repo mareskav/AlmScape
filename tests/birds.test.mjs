@@ -84,6 +84,21 @@ test('two birds together do not move as one', () => {
   assert.ok(together < 0.4, `${together}`);
 });
 
+test('a bird that crosses the sky does not keep to a straight line', () => {
+  let bent = 0;
+  for (let slot = 0; slot < 20; slot++) {
+    const path = [];
+    for (let t = 8; t <= 24; t += 2) {
+      const [bird] = birdsAt(0, 'kinderdijk', fair, 1.6, 0.4, { name: 'heron', t, slot });
+      if (bird) path.push(bird.y);
+    }
+    // How far the middle of the path is from the line between its ends.
+    const off = path.map((y, i) => Math.abs(y - path[0] - (path.at(-1) - path[0]) * i / (path.length - 1)));
+    if (Math.max(...off) > 0.008) bent++;
+  }
+  assert.ok(bent > 12, `${bent}`);
+});
+
 test('every bird holds together in any pose and fits into the shader', () => {
   for (const [name, bird] of Object.entries(SPECIES)) {
     for (let k = 0; k < 40; k++) {

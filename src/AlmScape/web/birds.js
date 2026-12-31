@@ -141,12 +141,15 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top]) {
         // Loose company: strung out behind the first, each gaining, falling back, rising and sinking in its own time.
         : i ? [gap * (1.9 * i + 0.7 * own(3) + 0.35 * Math.sin((0.25 + 0.2 * own(22)) * t + 6 * own(23))),
           gap * (wing * row * (0.2 + 0.7 * own(4)) + 0.4 * Math.sin((0.4 + 0.3 * own(5)) * t + 6 * own(21)))] : [0, 0];
-    const along = bird.speed * (t - pass * every) - back - 1.2 * bird.size;
+    // Nobody flies along a ruler: each pass has its own slow curves, and even in formation each bird gives a little.
+    const tall = top - bottom, bend = salt => 6.3 * chance(slot * 17 + pass, salt);
+    const stray = 0.22 * bird.size * Math.sin((0.5 + 0.4 * own(27)) * t + 6.3 * own(28));
+    const along = bird.speed * (t - pass * every) - back - 1.2 * bird.size + 0.02 * Math.sin(0.3 * t + bend(29));
     if (along > aspect + 1.2 * bird.size) return null;
-    const rise = 0.05 * (top - bottom) * Math.sin(0.35 * t + 5 * pick(5));
+    const rise = tall * (0.12 * Math.sin(0.23 * t + bend(30)) + 0.05 * Math.sin(0.71 * t + bend(31))) + stray;
     // No two passes at one height, and most of them climbing or sinking a little.
-    const level = bottom + (top - bottom) * (chance(slot, 100 + pass) + 0.4 * (chance(slot, 140 + pass) - 0.5) * (along / aspect - 0.5));
-    return [way > 0 ? along : aspect - along, level + up + rise + (bird.bounds ?? 0) * Math.sin(3.2 * t), 0.25 * (pick(6) - 0.5) + 0.02 * way * Math.sin(0.2 * t)];
+    const level = bottom + tall * (chance(slot, 100 + pass) + 0.4 * (chance(slot, 140 + pass) - 0.5) * (along / aspect - 0.5));
+    return [way > 0 ? along : aspect - along, level + up + rise + (bird.bounds ?? 0) * Math.sin(3.2 * t), 0.25 * (pick(6) - 0.5) + 0.06 * way * Math.sin(0.2 * t + bend(32))];
   }
   const p = t / SLOT, way = pick(2) < 0.5 ? 1 : -1;
   const edge = 0.40;
