@@ -285,7 +285,7 @@ internal sealed class WallpaperContext : ApplicationContext
         }
         Update();
         Report();
-        AskAboutReports();
+        AskQuestions();
     }
 
     /// <summary>Tells the reports what is being drawn.</summary>
@@ -302,17 +302,47 @@ internal sealed class WallpaperContext : ApplicationContext
     private IEnumerable<int> Processes() =>
         _environment!.Result.GetProcessInfos().Select(process => process.ProcessId).Append(Environment.ProcessId);
 
-    /// <summary>Asks once whether reports may be sent: after the wallpaper has run a minute, or has given up, and
-    /// only when somebody can see the question.</summary>
-    private void AskAboutReports()
+    /// <summary>Asks what has to be asked once: after the wallpaper has run a minute, or has given up, and only when
+    /// somebody can see the question.</summary>
+    private void AskQuestions()
     {
-        if (!_reports.Unanswered || _asking || _locked || _power.DisplayOff || _settingsForm is not null) return;
+        // A copy that can install updates does so unless told otherwise, so it says it and lets that be changed.
+        var updates = UpdateService.CanInstall && _settings is { CheckForUpdates: true, AutoUpdate: true, AutoUpdateAsked: false };
+        if ((!updates && !_reports.Unanswered) || _asking || _locked || _power.DisplayOff || _settingsForm is not null) return;
         // Saving the answer would write over a file with a mistake in it.
         if (_settings.Broken) return;
         var ran = _windows.Count > 0 && !_windows.All(w => w.Form.Paused) && DateTime.UtcNow - _startedAt > TimeSpan.FromMinutes(1);
         if (!ran && !(_windows.Count == 0 && !_rebuildWanted)) return;
         _asking = true;
+        if (updates) AskAboutUpdates();
+        if (!_exiting && _reports.Unanswered) AskAboutReports();
+        _asking = false;
+    }
 
+    private void AskAboutUpdates()
+    {
+        var install = new TaskDialogButton(T("Install automatically"));
+        var tell = new TaskDialogButton(T("Only tell me"));
+        var chosen = TaskDialog.ShowDialog(new TaskDialogPage
+        {
+            Caption = "AlmScape",
+            Heading = T("Install new versions automatically?"),
+            Text = T("AlmScape downloads a new version and restarts the wallpaper. Otherwise it only tells you that one is available.")
+                + "\n\n" + T("You can change this in Settings, under Program."),
+            Buttons = { install, tell },
+            DefaultButton = install,
+            AllowCancel = true,
+        });
+        // The program was told to end with the question open, which is no answer to it.
+        if (_exiting) return;
+        // Closing the question leaves things as they were.
+        if (chosen == tell) _settings.AutoUpdate = false;
+        _settings.AutoUpdateAsked = true;
+        SaveChange();
+    }
+
+    private void AskAboutReports()
+    {
         var send = new TaskDialogButton(T("Send"));
         var keep = new TaskDialogButton(T("Don't send"));
         var chosen = TaskDialog.ShowDialog(new TaskDialogPage
@@ -327,8 +357,6 @@ internal sealed class WallpaperContext : ApplicationContext
             DefaultButton = keep,
             AllowCancel = true,
         }.OnLink(() => TrayMenu.Browse(Texts.Privacy)));
-
-        _asking = false;
         // The program was told to end with the question open, which is no answer to it.
         if (_exiting) return;
         _settings.Reports = chosen == send;
