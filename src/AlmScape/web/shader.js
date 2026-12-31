@@ -726,7 +726,7 @@ vec4 upended(vec2 t, vec2 ripple) {
 // The light of the room behind a pane at this point, black where no one is home.
 vec3 roomLight(vec2 t, float away) {
   // Of a house close by all are lit, as the squares that choose would cut its windows up.
-  float on = away < 90.0 ? 1.0 : step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.75;
+  float on = away < 90.0 ? 1.0 : step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.55;
   vec3 lamp = vec3(1.0, 0.70, 0.34);
   if (uRooms.z > 0.0) {
     // Each window of its own: on or off, how bright and how deep an orange.
@@ -736,7 +736,7 @@ vec3 roomLight(vec2 t, float away) {
     float chance = hash(room + 3.0);
     on = step(row >= 9.0 ? 0.12 : 0.5, chance);      // lobby and restaurant below
     lamp = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.60, 0.16), hash(room + 41.0));
-    power = 0.45 + 0.6 * hash(room + 17.0);
+    power = 0.33 + 0.45 * hash(room + 17.0);
   }
   return lamp * power * on;
 }
