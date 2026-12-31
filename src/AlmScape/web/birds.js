@@ -127,6 +127,17 @@ export function flying({ night, hardy, style, span }, { sunAltitude, rain = 0, s
   return light * dry * (1 - smooth(most, most + 22, wind)) * (0.1 + 0.9 * lift) * (1 - 0.95 * smooth(0.1, 0.7, fog));
 }
 
+// The crosswind each pass or visit set out in. It multiplies the whole way flown and picks the side a bird comes
+// from: read live, a change of the wind would throw birds back or across the picture.
+const setOut = new Map();
+function heldWind(key, across) {
+  if (!setOut.has(key)) {
+    setOut.set(key, across);
+    if (setOut.size > 64) setOut.delete(setOut.keys().next().value);
+  }
+  return setOut.get(key);
+}
+
 /**
  * Where the i-th bird of a visit is after t seconds, in screen heights: x from the left, y from the bottom and z away.
  * Null between two passes of birds that cross. across: the wind to the right, km/h.
@@ -137,7 +148,7 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top], across) {
   const base = bottom + (top - bottom) * (0.2 + 0.6 * pick(1));
   if (bird.style === 'cross') {
     // To and fro, a while apart.
-    const every = bird.every ?? 60, pass = Math.floor(t / every);
+    const every = bird.every, pass = Math.floor(t / every);
     const way = ((pass + (pick(2) < 0.5 ? 0 : 1)) % 2) * 2 - 1;
     const gap = bird.size * (bird.flock ? 1.05 : 0);
     // Side by side they would hide one another: on the screen the lines slope.
@@ -315,8 +326,14 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
       const [least, most] = bird.flock ?? [1, 1];
       const count = least + Math.floor(chance(slot, 42) * (most - least + 1));
       const fit = Math.min(aspect / 1.6, 1);
+      // Even against the wind, and on a wide screen, the last of them is out of the picture before the next pass.
+      let held = across;
+      if (bird.style === 'cross') {
+        bird.every = Math.max(bird.every ?? 60, Math.ceil((aspect + bird.size * (2.4 + 2.2 * most)) / (0.75 * bird.speed)));
+        held = heldWind(`${name}:${slot}:${Math.floor(t / bird.every)}`, across);
+      } else held = heldWind(`${name}:${slot}`, across);
       for (let i = 0; i < count; i++) {
-        const place = when => placeAt(bird, slot, i, when, aspect, heights, across);
+        const place = when => placeAt(bird, slot, i, when, aspect, heights, held);
         const here = place(t);
         if (!here) continue;
         const [x, y, z] = here;

@@ -41,7 +41,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         Items.Add(ViewMenu());
         Items.Add(TimeMenu());
         var weather = Choice("Weather", WeatherService.Modes, _settings.Weather, id => _settings.Weather = id);
-        if (_settings.Weather == "live") if (!_weather.HasReport) weather.Text = T("Weather: Live (no report yet)");
+        if (_settings.Weather == "live") if (!_weather.HasReport) weather.Text = T("Weather: Automatic (no report yet)");
         Items.Add(weather);
         Items.Add(QualityMenu());
         Items.Add(Toggle("Pause", Paused, on => Paused = on));
