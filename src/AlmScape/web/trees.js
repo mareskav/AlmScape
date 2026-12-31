@@ -7,7 +7,8 @@
 // Drawn in this order, the nearest last.
 const left = (sprite, height, from, foot, mirrored = false) => ({ sprite, height, from, foot, mirrored });
 const right = (...tree) => ({ ...left(...tree), right: true });
-const ground = height => ({ sprite: 'ground', height });
+// Mirrored in some views, so that not all of them stand on the same stones and tufts.
+const ground = (height, mirrored = false) => ({ sprite: 'ground', height, mirrored });
 
 const VALLEY = { spring: 'green', summer: 'green', autumn: 'green', winter: 'winter' };
 // In spring the land up here is still under snow.
@@ -40,7 +41,7 @@ const STANDS = {
       right('spruce', 0.84, 0.10, 0.03),
       right('sapling', 0.20, 0.42, 0.035),
       left('young', 0.24, 0.14, 0.04),
-      ground(0.17),
+      ground(0.17, true),
     ],
   },
   // Around the last trees: stone pines and larches, dwarf pines and alpine roses between the rocks.
@@ -67,7 +68,7 @@ const STANDS = {
       left('boulders', 0.11, 0.06, 0.05, true),
       right('dwarf-pine', 0.13, 0.36, 0.03),
       left('shrub', 0.10, 0.40, 0.03),
-      ground(0.16),
+      ground(0.16, true),
     ],
   },
   // Low on the left, where the Eiger stands.
@@ -107,7 +108,7 @@ const STANDS = {
       left('dwarf-pine', 0.12, 0.30, 0.02, true),
       right('boulders', 0.10, 0.20, 0.01, true),
       right('dwarf-pine', 0.11, 0.08, 0.02),
-      ground(0.10),
+      ground(0.10, true),
     ],
   },
   // The top of the hill: the crowns of the trees just below it, low enough to look over.
@@ -133,7 +134,7 @@ const STANDS = {
       right('sapling', 0.11, 0.44, 0.02),
       left('young', 0.16, 0.06, 0.01),
       left('sapling', 0.11, 0.17, 0.02, true),
-      ground(0.10),
+      ground(0.10, true),
     ],
   },
   // From a summit high above the lake: the tops of the wood below, out of the way of the island.
@@ -226,7 +227,7 @@ const STANDS = {
       right('spruce-slim', 0.38, 0.11, -0.12),
       left('sapling', 0.14, 0.21, -0.03),
       right('young', 0.17, 0.21, -0.05),
-      ground(0.07),
+      ground(0.07, true),
     ],
   },
   hallstatt: {

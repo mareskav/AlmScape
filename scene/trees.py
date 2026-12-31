@@ -672,7 +672,10 @@ def rise():
     crest = 1 - ((y - 4.0) / 6.5) ** 2
     drifts = value_noise(x * 0.6 + y * 0.5, y * 1.5 + 40, 1.6, 21) - 0.5
     ripples = value_noise(x + y * 0.6 + 60, y * 2.6 + 60, 0.45, 22) - 0.5
-    z = high * crest + 0.38 * drifts + 0.05 * ripples - 0.55
+    # Humps along the edge. Seen from the side, the edge is the highest along y, so noise in x alone shows there.
+    humps = value_noise(x + 90, 0 * y + 5.5, 1.1, 23) - 0.5
+    lumps = value_noise(x + 30, y * 1.4 + 90, 0.35, 24) - 0.5
+    z = high * crest + 0.38 * drifts + 0.05 * ripples + 0.42 * humps * crest + 0.13 * lumps - 0.55
     ny, nx = z.shape
     index = np.arange(nx * ny).reshape(ny, nx)
     return x, y, z, np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1).reshape(-1, 4)
@@ -691,16 +694,37 @@ def snowbank(paint, stony):
     show(snow.mesh("bank", paint["snow"]))
     if stony:
         rocks(paint, z, 18, True)
-    for _ in range(26):
-        cx = random.choice((-1, 1)) * random.uniform(3.5, 12.6)
-        cy = random.uniform(0.5, 3.8)
-        for _ in range(random.randint(5, 14)):
-            px, py = cx + random.gauss(0, 0.16), cy + random.gauss(0, 0.16)
+    else:
+        rocks(paint, z, 7, True)
+    # Tufts of dead grass, small in the middle, where the view goes far.
+    for _ in range(70):
+        cx = random.uniform(-12.6, 12.6)
+        side = 0.35 + 0.65 * abs(cx) / 12.6
+        cy, size = random.uniform(0.2, 4.2), random.uniform(0.3, 1.4) * side
+        for _ in range(random.randint(4, 26)):
+            px, py = cx + random.gauss(0, 0.13), cy + random.gauss(0, 0.13)
             foot = height_at(z, np.float64(px), np.float64(py))
-            tall, lean = random.uniform(0.18, 0.55), random.gauss(0, 0.22)
+            tall, lean = size * random.uniform(0.15, 0.6), random.gauss(0, 0.38)
             u = np.linspace(0, 1, 6)
-            straw.tube(np.stack([px + lean * u ** 2, np.full(6, py), foot - 0.03 + tall * (u - 0.25 * abs(lean) * u ** 3)], axis=1),
-                       0.007 * (1.2 - u), 3)
+            straw.tube(np.stack([px + lean * u ** 2 * tall * 2, np.full(6, py), foot - 0.03 + tall * (u - 0.45 * abs(lean) * u ** 3)], axis=1),
+                       0.008 * (1.2 - u), 3)
+    # Dry stalks with their seed heads, and bare twigs of low shrubs.
+    for _ in range(34):
+        cx = random.choice((-1, 1)) * random.uniform(2.0, 12.6)
+        cy, shrubby = random.uniform(0.6, 4.2), random.random() < 0.35
+        for _ in range(random.randint(3, 9)):
+            px, py = cx + random.gauss(0, 0.1), cy + random.gauss(0, 0.1)
+            foot = height_at(z, np.float64(px), np.float64(py))
+            tall = random.uniform(0.3, 0.75) * (0.4 + 0.6 * abs(cx) / 12.6)
+            u, lean = np.linspace(0, 1, 5), random.gauss(0, 0.5 if shrubby else 0.14)
+            line = np.stack([px + lean * u * tall, np.full(5, py), foot - 0.03 + tall * u], axis=1)
+            straw.tube(line, 0.011 * (1.3 - u), 3)
+            for k in (2, 3, 4):
+                if shrubby:
+                    way = np.array([random.gauss(0, 0.5), 0, random.uniform(0.2, 0.8)]) * tall * 0.35
+                    straw.tube(np.stack([line[k], line[k] + way]), [0.006, 0.003], 3)
+            if not shrubby:
+                straw.tube(np.stack([line[-1], line[-1] + [lean * 0.04, 0, 0.09]]), [0.022, 0.008], 4)
     show(straw.mesh("straw", paint["straw"]))
 
 
@@ -724,8 +748,10 @@ def meadow(paint, stony):
     if stony:
         keep = lush > 0.36     # leaves bare spots
         px, py, lush = px[keep], py[keep], lush[keep]
+    patch = value_noise(px + 110, py * 1.5 + 110, 1.7, 45)
     foot = np.column_stack([px, py, height_at(z, px, py) - 0.02])
     tall = (0.09 + 0.20 * lush if stony else 0.14 + 0.42 * lush ** 1.5) * rng.uniform(0.5, 1.25, len(px))
+    tall = tall * (0.45 + 1.15 * patch)     # grazed here, left to grow there
     lean = np.column_stack([rng.normal(0, 0.35, (len(px), 2)), np.ones(len(px))])
     tip = foot + lean * tall[:, None]
     wide = np.column_stack([np.full(len(px), 0.009), rng.normal(0, 0.006, len(px)), np.zeros(len(px))])
@@ -738,6 +764,42 @@ def meadow(paint, stony):
     ears = Soup()
     along = UP * 0.05 + lean[high] * [0.03, 0.03, 0]
     ears.add(np.stack([stalk - along * 0.6, stalk + thin * 3, stalk + along, stalk - thin * 3], axis=1), np.arange(len(high) * 4).reshape(-1, 4))
+    # Tussocks: fans of long blades that arch over.
+    for _ in range(70 if stony else 110):
+        cx = random.uniform(-12.8, 12.8)
+        cy, size = random.uniform(-0.2, 4.3), random.uniform(0.2, 0.75) * (0.45 + 0.55 * abs(cx) / 12.8)
+        for _ in range(random.randint(30, 70)):
+            px_, py_ = cx + random.gauss(0, 0.07), cy + random.gauss(0, 0.07)
+            foot_ = height_at(z, np.float64(px_), np.float64(py_))
+            long, lean_ = size * random.uniform(0.5, 1.25), random.gauss(0, 0.55)
+            u = np.linspace(0, 1, 5)
+            line = np.stack([px_ + lean_ * u ** 2 * long, np.full(5, py_), foot_ - 0.02 + long * (u - 0.4 * abs(lean_) * u ** 3)], axis=1)
+            side = np.outer(0.011 * (1 - 0.85 * u), [1.0, 0.0, 0.0])
+            grass.add(np.concatenate([line - side, line + side]), [(i, i + 5, i + 6, i + 1) for i in range(4)])
+    # Docks, plantains and their kind: rosettes of broad leaves.
+    broad = Soup()
+    for _ in range(45 if stony else 90):
+        cx, cy = random.uniform(-12.8, 12.8), random.uniform(-0.2, 4.2)
+        count = random.randint(8, 30)
+        mx, my = cx + rng.normal(0, 0.13, count), cy + rng.normal(0, 0.1, count)
+        leaves(broad, np.column_stack([mx, my, height_at(z, mx, my) + rng.uniform(0.03, 0.24, count)]), random.uniform(0.08, 0.16), 0.02)
+    show(broad.mesh("broad", paint["leaf"], False))
+    # Tall flowers with flat heads, mostly towards the sides.
+    stems, heads = Soup(), Soup()
+    for _ in range(10 if stony else 26):
+        cx = random.choice((-1, 1)) * random.uniform(3.0, 12.6)
+        cy = random.uniform(0.4, 4.0)
+        for _ in range(random.randint(1, 4)):
+            px_, py_ = cx + random.gauss(0, 0.2), cy + random.gauss(0, 0.1)
+            foot_ = height_at(z, np.float64(px_), np.float64(py_))
+            long = random.uniform(0.4, 0.85) * (0.4 + 0.6 * abs(cx) / 12.6)
+            top = np.array([px_ + random.gauss(0, 0.08), py_, foot_ + long])
+            stems.tube(np.stack([[px_, py_, foot_], top]), [0.009, 0.005], 3)
+            count = 60
+            spot = top + np.column_stack([rng.normal(0, 0.05, count), rng.normal(0, 0.05, count), rng.normal(0.02, 0.012, count)])
+            leaves(heads, spot, 0.022, 0.004)
+    show(stems.mesh("stems", paint["grass"], False))
+    show(heads.mesh("heads", paint["flower"], False))
     show(ears.mesh("ears", paint["straw"], False))
     show(grass.mesh("grass", paint["grass"], False))
     # Flowers come in groups.
@@ -753,6 +815,8 @@ def meadow(paint, stony):
             leaves(mats, np.column_stack([mx, my, height_at(z, mx, my) + up]), 0.05, 0.01)
         show(mats.mesh("mats", paint["leaf"], False))
         rocks(paint, z, 45, False)
+    else:
+        rocks(paint, z, 9, False)
 
 
 # --- Sheets ------------------------------------------------------------------------------------------------
