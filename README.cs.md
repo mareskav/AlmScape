@@ -15,6 +15,7 @@
 3. AlmScape se objeví v oznamovací oblasti u hodin.
 
 Soubory nejsou digitálně podepsané, takže Windows SmartScreen může při prvním spuštění varovat (**Další informace → Přesto spustit**).
+Podepisování se teprve zařizuje, dosud vydané soubory podepsané nejsou: [Code signing policy](README.md#code-signing-policy).
 
 Je potřeba Windows 11 (s WebView2), x64 nebo ARM64. Verze pro Linux ani macOS není.
 

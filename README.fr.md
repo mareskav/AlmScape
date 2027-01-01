@@ -15,6 +15,7 @@ Un fond d’écran animé pour Windows : les Alpes, les Hautes Tatras et les col
 3. AlmScape apparaît dans la zone de notification.
 
 Les fichiers ne sont pas signés ; Windows SmartScreen peut avertir au premier lancement (**Informations complémentaires → Exécuter quand même**).
+La signature est en cours de mise en place : les fichiers publiés à ce jour ne sont pas signés: [Code signing policy](README.md#code-signing-policy).
 
 Il faut Windows 11 (avec WebView2), x64 ou ARM64. Il n’existe pas de version Linux ou macOS.
 

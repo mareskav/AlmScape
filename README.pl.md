@@ -15,6 +15,7 @@
 3. AlmScape pojawi się w zasobniku systemowym.
 
 Pliki nie są podpisane, więc Windows SmartScreen może ostrzec przy pierwszym uruchomieniu (**Więcej informacji → Uruchom mimo to**).
+Podpisywanie jest dopiero załatwiane; dotąd wydane pliki nie są podpisane: [Code signing policy](README.md#code-signing-policy).
 
 Potrzebny jest Windows 11 (z WebView2), x64 lub ARM64. Nie ma wersji dla Linuksa ani macOS.
 

@@ -5,6 +5,8 @@ AppId={{6F0B7C7E-3B7A-4C55-9C1F-2E2F6B6C8A41}
 AppName=AlmScape
 AppVersion={#AppVersion}
 AppVerName=AlmScape {#AppVersion}
+; The signing service checks the product name and version written into setup itself.
+VersionInfoVersion={#AppVersion}
 AppPublisherURL=https://github.com/mareskav/AlmScape
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\AlmScape
