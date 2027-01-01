@@ -68,7 +68,7 @@ internal sealed class WallpaperContext : ApplicationContext
         {
             // One that installs itself needs no word, unless it has already failed to.
             if (!_updates.Wanted)
-                Tell(T("AlmScape {0} is available. Click here to download it.", _updates.Newer!),
+                Tell(T("A new version {0} of the AlmScape background is available. Click here to download it.", _updates.Newer!),
                     ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
             _settingsForm?.Push();
         };
@@ -78,7 +78,7 @@ internal sealed class WallpaperContext : ApplicationContext
             ToolTipIcon.Warning, () => TrayMenu.Browse(page));
         _files.Changed += () => _settingsForm?.Push();
         _files.Failed += view => Tell(
-            T("Could not download the background {0}. Click here for the log.", T(Views.All.First(known => known.Id == view).Name)),
+            T("AlmScape could not download the background {0}. Click here for the log.", T(Views.All.First(known => known.Id == view).Name)),
             ToolTipIcon.Warning, () => TrayMenu.Open(Log.FilePath));
         _menu = new TrayMenu(_settings, _weather, _updates, _files);
         _menu.Changed += SaveChange;
@@ -120,7 +120,7 @@ internal sealed class WallpaperContext : ApplicationContext
     {
         if (_settings.Broken || _settings.LastVersion == AppInfo.Version) return;
         if (!_settings.FirstRun)
-            Tell(T("AlmScape has been updated to {0}. Loading the background may take a while.", AppInfo.Version),
+            Tell(T("The AlmScape background has been updated to version {0}. Loading it may take a while.", AppInfo.Version),
                 ToolTipIcon.Info, () => { });
         _settings.LastVersion = AppInfo.Version;
         _settings.Save();
@@ -548,7 +548,7 @@ internal sealed class WallpaperContext : ApplicationContext
         _retryAt = DateTime.UtcNow + TimeSpan.FromSeconds(2 * _failures);
         _rebuildWanted = _failures < Attempts;
         if (!_rebuildWanted)
-            Tell(T("Could not start the wallpaper. Click here for the log."), ToolTipIcon.Error, () => TrayMenu.Open(Log.FilePath));
+            Tell(T("Could not start the AlmScape background. Click here for the log."), ToolTipIcon.Error, () => TrayMenu.Open(Log.FilePath));
     }
 
     private void CloseWindows()
