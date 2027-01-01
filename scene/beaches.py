@@ -1,5 +1,5 @@
 """The two tropical beaches, made by rules like the headland in build.py: where their shores, boulders and cliffs are,
-and the shapes that no other view has, coconut palms and weathered granite.
+and the shapes that no other view has, coconut palms and weathered granite. Also the ledges of the headland itself.
 
 Everything is measured in metres to the right of the camera and ahead of it.
 """
@@ -90,6 +90,47 @@ def kelingking_walls(ground):
     return parts + [part for seed, one in enumerate(STACKS, 61) for part in stack(*one, seed)]
 
 
+def ledges(ground, shore, seed):
+    """The rock of a cold coast: blocks of tilted beds standing just outside the ground's slope, as
+    (role, places, quads). shore is a line of (ahead, right) with the land on its left."""
+    line = np.array([(right, ahead) for ahead, right in shore if 0 <= ahead <= 200], float)
+    axis = spis.lay(line, 5.0, 0.35)
+    # Its columns look the way of a much rounder line, or they would cross one another inland of every corner.
+    on = np.gradient(spis.lay(line, 22.0, 0.35), axis=0)
+    on /= np.hypot(*on.T)[:, None]
+    way = np.column_stack([on[:, 1], -on[:, 0]])
+    u = np.append(0.0, np.cumsum(np.hypot(*np.diff(axis, axis=0).T)))[:, None]
+    origins = axis - 24.0 * way
+    out = np.arange(0.0, 46.0, 0.35)
+    places = origins[:, None] + way[:, None] * out[None, :, None]
+    height = ground(places[..., 0], places[..., 1])
+    # The walls stop at the first water beyond the top, or they would reach across it to every skerry.
+    summit = out[np.argmax(np.where(out < 24.0, height, -np.inf), axis=1)]
+    height = np.where(np.logical_or.accumulate((height < 0.2) & (out > summit[:, None]), axis=1), -1.0, height)
+    # The highest ground from each distance outward: how far out the slope reaches at any height.
+    height = np.maximum.accumulate(height[:, ::-1], axis=1)[:, ::-1]
+    top = np.clip(12.0 + 0.9 * spis.rough(u[:, 0] / 7, 0.5, seed, 2), 0.5, np.maximum(height[:, 0], 0.5))
+    z = -1.5 + np.linspace(0.0, 1.0, 46)[None] * (top[:, None] + 1.5)
+    # The beds climb along the shore. Each reaches as far out as the ground does at its bottom, so it ends in a ledge.
+    tilted = z + 0.22 * u + 0.8 * spis.rough(u / 11, z / 9, seed + 1, 2)
+    chance = np.random.default_rng(seed)
+    edges = np.cumsum(chance.uniform(0.8, 3.0, 256)) - 20.0
+    bed = np.searchsorted(edges, tilted) - 1
+    level = np.clip(z - (tilted - edges[bed]), 0.3, top[:, None])
+    far = np.array([out[np.maximum(np.searchsorted(-height[c], -level[c], side="right") - 1, 0)] for c in range(len(axis))])
+    far = np.mean([np.pad(far, ((2, 2), (0, 0)), mode="edge")[k:len(axis) + k] for k in range(5)], axis=0)
+    # Joints cut every bed into blocks of its own width; some stand out and some have fallen.
+    wide, luck = chance.uniform(1.8, 4.6, 64), chance.uniform(0.0, 1.0, (64, 64))
+    block = np.floor((u + 13.7 * bed + 1.2 * spis.rough(z / 2.0, bed * 0.37, seed + 2)) / wide[bed % 64]).astype(int)
+    share = luck[bed % 64, block % 64]
+    cleft = np.maximum(1 - np.abs(spis.rough((u - 0.35 * z) / 3.6, z / 24, seed + 4, 2)) / 0.10, 0)
+    stand = (1.8 + np.where(share < 0.14, -1.5, 2.4 * share - 1.3) + 0.3 * spis.rough(np.floor(tilted / 0.55) * 0.71, u / 2.5, seed + 3)
+             + 0.25 * spis.rough(u / 1.2, z, seed + 5, 3) + 0.8 * spis.rough(u / 15, z / 14, seed + 6, 2) - 1.0 * cleft)
+    front = np.dstack([origins[:, None] + way[:, None] * (far + np.maximum(stand, 0.25))[:, :, None], z])
+    back = origins + way * np.maximum(far[:, -1] - 2.0, 0.0)[:, None]
+    return [walled(front, np.column_stack([back, ground(back[:, 0], back[:, 1]) - 0.15]), u, z, "schist")]
+
+
 def surge(z, share):
     """What the sea has done to a face at these heights: a notch eaten in at the waterline, with a lip over it."""
     return share * (np.exp(-((z - 6.0) / 2.0) ** 2) - 4.5 * np.exp(-((z - 1.6) / 2.0) ** 2))
@@ -142,12 +183,12 @@ def face(ground, origins, ways, crest, reach, seed):
     return [walled(front, np.column_stack([back, behind]), u, z), bushes]
 
 
-def walled(front, back, u, z):
+def walled(front, back, u, z, role="limestone"):
     """A face of columns and rows with a lid from its top edge to the points behind."""
     lid = np.stack([front[:, -1], back], axis=1)
     facade = np.dstack([np.broadcast_to(u, z.shape), z, z])
     over = np.stack([facade[:, -1], facade[:, -1] + np.array([0.0, 4.0, 0.0])], axis=1)
-    return spis.packed("limestone", spis.net(front, np.ones((len(z) - 1, z.shape[1] - 1), bool), facade),
+    return spis.packed(role, spis.net(front, np.ones((len(z) - 1, z.shape[1] - 1), bool), facade),
                        spis.net(lid, np.ones((len(z) - 1, 1), bool), over))
 
 

@@ -411,16 +411,23 @@ def cliffs(x, y):
     return np.where(inside > 0, np.maximum(z, 0.05), 0.0), -inside, trees, bare, blur(sand.astype(np.float64), 1.0)
 
 
+def on_ground(z):
+    """The height of the terrain at metres to the right of the camera and ahead of it."""
+    c, s = math.cos(math.radians(HEADING)), math.sin(math.radians(HEADING))
+    return lambda aside, ahead: bilinear(z, (ahead * c - aside * s - Y_RANGE[0]) / STEP, (aside * c + ahead * s - X_RANGE[0]) / STEP)
+
+
+def turned(parts):
+    """Parts given to the right of the camera and ahead of it, turned to east and north."""
+    c, s = math.cos(math.radians(HEADING)), math.sin(math.radians(HEADING))
+    return [(role, [(a * c + v * s, v * c - a * s, h, *place) for a, v, h, *place in points], sides)
+            for role, points, sides in parts]
+
+
 def walls(x, y, z, inside, trees, bare):
     """The rock of Kelingking over its terrain, and the terrain taken out of its way: the notches of the sea would
     else be filled with it. Takes and returns what cliffs() does, with the parts for raise_buildings()."""
-    c, s = math.cos(math.radians(HEADING)), math.sin(math.radians(HEADING))
-
-    def ground(aside, ahead):
-        return bilinear(z, (ahead * c - aside * s - Y_RANGE[0]) / STEP, (aside * c + ahead * s - X_RANGE[0]) / STEP)
-
-    parts = [(role, [(a * c + v * s, v * c - a * s, h, *place) for a, v, h, *place in points], sides)
-             for role, points, sides in beaches.kelingking_walls(ground)]
+    parts = turned(beaches.kelingking_walls(on_ground(z)))
     aside, ahead = buildings.before_camera(x, y, HEADING)
     sea = ~((aside > -40) & (aside < 200) & (ahead < np.interp(aside, *zip(*beaches.SURF))))
     ridge = np.zeros(x.shape, bool)
@@ -1232,6 +1239,7 @@ PAINTS = {
     "limestone": ((0.850, 0.815, 0.715), (0.665, 0.635, 0.540), ("crag", 1.3, 3.0, 0.3, 0.35), 0.0),  # the sea cliffs of Bali
     "limed": ((0.800, 0.785, 0.745), (0.760, 0.745, 0.705), ("coat", 0.32, 0.48, 0.10, 0.034), 0.6),       # and limed again every spring
     "ochre": ((0.575, 0.520, 0.420), (0.430, 0.390, 0.320), ("ruin", 0.38, 0.62, 0.34, 0.060), 0.9),      # the weathered stone of La Mancha
+    "schist": ((0.400, 0.345, 0.275), (0.185, 0.165, 0.140), ("crag", 1.3, 3.0, 0.3, 0.4), 0.0),          # the ledges of the coast of Maine
     "quartzite": ((0.520, 0.475, 0.405), (0.345, 0.315, 0.270), ("crag", 1.3, 3.0, 0.3, 0.5), 0.0),      # the rock of the ridge it stands on
     "clay": ((0.390, 0.240, 0.150), (0.290, 0.195, 0.135), ("pan", 0.33, 0.25, 0.5, 0.045), 1.0),        # and its sunburnt tiles
     "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
@@ -1458,7 +1466,14 @@ def paint(m, role):
         upright = m.node("ShaderNodeSeparateXYZ")
         m.feed(upright.inputs[0], m.geometry.outputs["Normal"])
         green = ramp(m, m.math("ADD", upright.outputs["Z"], m.math("MULTIPLY", m.noise(m.vector("ADD", here, (9, 4, 1)), 0.5, 5, 0.65), 0.9)), 0.98, 1.12)
+        if role == "schist":    # only the top ledges are out of reach of the salt
+            green = m.math("MULTIPLY", green, ramp(m, high, 7.0, 11.0))
         spread = blend(m, spread, (0.120, 0.150, 0.045), m.math("MULTIPLY", green, 0.9))
+    if role == "schist":
+        # Black with wet and lichen as high as the spray of the tide comes, and brown with weed where the sea stands.
+        line = m.math("ADD", high, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(here, 0.45, 5, 0.65), 0.5), 2.6))
+        spread = blend(m, spread, (0.045, 0.040, 0.031), ramp(m, line, 2.7, 2.0))
+        spread = blend(m, spread, (0.095, 0.066, 0.016), ramp(m, line, 1.3, 0.7))
     if kind == "flaking":
         spread = blend(m, spread, (0.30, 0.265, 0.21), bare(m))
     if dirt:
@@ -1903,7 +1918,7 @@ def build(name):
             z, inside, shelf, trees = (marsh if name == "westerheversand" else polder)(x, y)
         else:
             z, inside, trees, bare, *sand = {"ansesource": lagoon, "kelingking": cliffs}.get(name, headland)(x, y)
-            rocks = []
+            rocks = turned(beaches.ledges(on_ground(z), buildings.SHORE, 71)) if name == "portlandhead" else []
             if name == "kelingking":
                 z, inside, trees, bare, rocks = walls(x, y, z, inside, trees, bare)
             # The root leaves more of the eight bits to the waves near the shore. It is 0 where the sea is deep,
@@ -1978,8 +1993,8 @@ def build(name):
         return save_facts(name, facts | ({"chimneys": tops} if (tops := chimneys(name, found, camera.location)) else {}))
     if name not in KARST:       # the water would clear the whole canyon of trees
         forest_share = clear_ground(forest_share, x, y, found)
-    if name == "kelingking":
-        # Its walls stand where the ground is, so they count from the sea and clear no trees.
+    if COAST and rocks:
+        # Walls of rock stand where the ground is, so they count from the sea and clear no trees.
         found.append(((0.0, 0.0, 1.0), 0.0, rocks))
     if found:
         passes["paint"] = [plain_material()] * 5

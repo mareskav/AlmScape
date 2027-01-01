@@ -1001,6 +1001,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     window = smoothstep(0.75, 1.0, built) * smoothstep(0.55, 0.9, tone) * smoothstep(0.90, 0.99, data.b);
     albedo = mix(albedo, own * own, built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
+    if (uSea.x > 0.0) snow *= smoothstep(1.0, 4.5, above + 2.0 * (wide - 0.5));   // nor does it lie on the ledges the spray reaches
     if (uStream > 0.0) {
       vec3 wash = textureGrad(uWash, t, dx, dy).rgb;
       float shore = (wash.r - 0.5) * (wash.r > 0.5 ? 1.0 : 2.0), beat = 0.2 * wash.g;
@@ -1165,12 +1166,13 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     // Down at the water it is the bottom seen through it, as on the other side of the line.
     albedo = mix(albedo, uSand * vec3(0.66, 0.74, 0.70), smoothstep(0.05 + 0.12 * noise(at / 1.8), 0.0, above));
     albedo = mix(albedo, vec3(0.74, 0.76, 0.76), lace(at, 0.72 * max(edge, 0.4 * sheet), length(vec2(dx.x, dy.y)) * away * uTanHalf));
-  } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && built + grown < 0.5) {
+  } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && (uTropic == 0.0 ? 0.0 : built) + grown < 0.5) {
+    // On a cold coast the ledges that the waves break on are built, too.
     // Waves run up the rocks, one after another, and drain off them.
     vec2 at = view.xy * away;
     float run = (1.1 + 2.6 * uSea.x * uSea.z) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
     float wash = lace(at + vec2(0.0, 2.0 * above), 0.80 * smoothstep(run + 0.3, run - 0.5, above), length(vec2(dx.x, dy.y)) * away * uTanHalf);
-    albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5));
+    albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5) * (uTropic > 0.0 ? 1.0 : 0.6));
   }
 
   float baked = sunlight(shadows);
@@ -1443,7 +1445,9 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
       // Where a wave runs into a rock it turns white, and in its lee hardly any foam is left.
       share = max(share * (1.0 - 0.7 * lee), facing * smoothstep(3.0 + 6.0 * swell, 0.0, off) * pow(1.0 - fract(line), 3.0) * (0.35 + 0.65 * swell));
       float foam = lace(place, min(share, 1.0), pixel / down);
-      col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), 0.9 * foam);
+      // Cold surf is half dissolved in the milky water round it, not hard white flecks.
+      if (uTropic == 0.0) foam = mix(foam, smoothstep(0.0, 1.2, share) * (0.4 + 0.6 * noise(place * 0.45 + uTime * 0.07)), 0.55);
+      col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), (uTropic > 0.0 ? 0.9 : 0.72) * foam);
     }
     // The Sun or the Moon on the waves, below where it stands in the sky.
     if (sunny > 0.0) col += sunColor() * sunny * glints(uSun, uSunAlt, r, scale, tilt, waves);
