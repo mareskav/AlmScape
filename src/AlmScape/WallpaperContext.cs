@@ -23,6 +23,7 @@ internal sealed class WallpaperContext : ApplicationContext
     private readonly PowerWatcher _power = new();
     private readonly WeatherService _weather;
     private readonly UpdateService _updates;
+    private readonly WarningService _warnings;
     private readonly ViewFiles _files = new();
     private readonly Reports _reports;
     private bool _asking;
@@ -58,6 +59,7 @@ internal sealed class WallpaperContext : ApplicationContext
         _tmep = new TmepService(_settings);
         _viewWeather = new ViewWeatherService(_settings);
         _updates = new UpdateService(_settings);
+        _warnings = new WarningService(_settings);
         _reports = Reports.Current = new Reports(_settings, Settings.Folder, Reports.BuiltInUrl);
         _reports.Started();
         // Windows shutting down or signing out is an ordinary end.
@@ -70,6 +72,10 @@ internal sealed class WallpaperContext : ApplicationContext
                     ToolTipIcon.Info, () => TrayMenu.Browse(_updates.Page));
             _settingsForm?.Push();
         };
+        _warnings.Changed += () => _settingsForm?.Push();
+        _warnings.Found += (district, warnings) => Tell(
+            T("ČHMÚ warning for {0}: {1}", district, WarningService.Describe(warnings)),
+            ToolTipIcon.Warning, () => TrayMenu.Browse(WarningService.Page));
         _files.Changed += () => _settingsForm?.Push();
         _files.Failed += view => Tell(
             T("Could not download the background {0}. Click here for the log.", T(Views.All.First(known => known.Id == view).Name)),
@@ -181,7 +187,7 @@ internal sealed class WallpaperContext : ApplicationContext
             open.Activate();
             return;
         }
-        var form = _settingsForm = new SettingsForm(_settings, _menu, _updates, _files, _reports);
+        var form = _settingsForm = new SettingsForm(_settings, _menu, _updates, _warnings, _files, _reports);
         form.FormClosed += (_, _) => _settingsForm = null;
         form.Changed += SaveChange;
         form.ShowTab(tab);
@@ -297,6 +303,7 @@ internal sealed class WallpaperContext : ApplicationContext
             _weather.Tick();
             _tmep.Tick();
             _viewWeather.Tick();
+            _warnings.Tick();
         }
         Update();
         Report();

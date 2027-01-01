@@ -63,6 +63,12 @@ The name of a location that was not picked from the search comes from the Nomina
 OpenStreetMap (https://nominatim.openstreetmap.org/), data © OpenStreetMap contributors, ODbL
 (https://www.openstreetmap.org/copyright).
 
+Weather warnings, when switched on, are open data of the Czech Hydrometeorological Institute (ČHMÚ,
+https://opendata.chmi.cz/), and the district of the location comes from the register of territorial
+identification (RÚIAN) of © ČÚZK (https://ags.cuzk.cz/), both licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). The app shows only what concerns that district and
+shortens it; src/AlmScape/orp.json pairs the districts of RÚIAN with the codes of the warnings.
+
 The place search uses the Open-Meteo geocoding API, with data from GeoNames
 (https://www.geonames.org/), licensed under CC BY 4.0.
 

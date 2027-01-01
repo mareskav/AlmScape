@@ -63,6 +63,9 @@ p { margin: 0; }
 .view:has(:focus-visible), .chip:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Blocks that follow one another never touch. :where() lets the rules for one place still win. */
+:where(.rows, .chips, .field, .screen) + :where(.rows, .chips, .field) { margin-top: 10px; }
+.note + p:not([class]) { margin-top: 10px; }
 #monitors { margin-bottom: 14px; }
 .chip { position: relative; padding: 6px 13px; border: 1px solid var(--strong); border-radius: 6px; background: var(--panel); cursor: pointer; }
 .chip:hover { background: var(--tint); }
@@ -71,6 +74,12 @@ p { margin: 0; }
 .rows { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .row { display: flex; align-items: center; gap: 16px; padding: 10px 14px; }
 .row + .row { border-top: 1px solid var(--line); }
+/* A waiting version is marked on its tab too, which may not be the one open. */
+#updates.newer > :first-child { background: var(--tint); }
+/* In a narrow window the buttons go under the version instead of squeezing it. */
+#updates > :first-child { flex-wrap: wrap; gap: 8px; }
+#updates > :first-child > :first-child { flex-basis: 220px; }
+[role="tab"].newer::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--accent); }
 .row > :first-child { flex: 1; min-width: 0; }
 .row small { display: block; color: var(--dim); }
 select { min-width: 210px; padding: 6px 10px; border: 1px solid var(--strong); border-radius: 6px; background: var(--panel); }

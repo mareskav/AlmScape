@@ -50,5 +50,6 @@ single.Rotate(noon);
 Check("a single starred one stays", single.Rotate(noon.AddHours(1)) && single.View == all[2]);
 
 ReportChecks.Run(Check);
+WarningChecks.Run(Check);
 
 return failed;

@@ -140,6 +140,7 @@ function show() {
   for (const row of document.querySelectorAll('[data-custom]')) row.hidden = state.quality !== 'custom';
   $('battery').hidden = !state.loweredOnBattery;
   $('tmep').hidden = !state.tmep;
+  $('warningsSaid').textContent = state.warningsSaid;
   showTyped();
   // After showTyped, which shows whatever this copy can do at all.
   $('installUpdate').hidden = !state.newer || !state.canInstall;
@@ -148,7 +149,12 @@ function show() {
     $('installUpdate').textContent = t('Install AlmScape {0}').replace('{0}', state.newer);
     $('download').textContent = t('Download AlmScape {0}…').replace('{0}', state.newer);
   }
+  $('updateTitle').textContent = state.newer
+    ? t('AlmScape {0} is available.').replace('{0}', state.newer)
+    : `AlmScape ${state.version}`;
   $('updateSaid').textContent = state.updateSaid;
+  $('updates').classList.toggle('newer', Boolean(state.newer));
+  $('t-app').classList.toggle('newer', Boolean(state.newer));
 }
 
 const fields = [...document.querySelectorAll('[data-save]')];

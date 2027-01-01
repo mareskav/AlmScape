@@ -219,5 +219,14 @@
   "Could not check. See the log.": "No se pudo comprobar. Consulta el registro.",
   "Installing…": "Instalando…",
   "Could not download the update. See the log.": "No se pudo descargar la actualización. Consulta el registro.",
-  "Install AlmScape {0}": "Instalar AlmScape {0}"
+  "Install AlmScape {0}": "Instalar AlmScape {0}",
+  "Updates": "Actualizaciones",
+  "General": "General",
+  "AlmScape {0} is available.": "AlmScape {0} está disponible.",
+  "Warnings": "Avisos",
+  "Notify about weather warnings of ČHMÚ": "Avisar de las alertas meteorológicas del ČHMÚ",
+  "Czechia only. The location, rounded to about a kilometre, is sent to ČÚZK to find its district.": "Solo para Chequia. La ubicación, redondeada a un kilómetro aproximadamente, se envía al ČÚZK para hallar su distrito.",
+  "Warnings are only for places in Czechia so far.": "Por ahora solo hay avisos para lugares de Chequia.",
+  "No warning now for {0}.": "Ahora no hay avisos para {0}.",
+  "ČHMÚ warning for {0}: {1}": "Aviso del ČHMÚ para {0}: {1}"
 }

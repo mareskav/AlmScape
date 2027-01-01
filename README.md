@@ -197,6 +197,7 @@ hand switches it off.
 | `Reflections`, `Precipitation`, `Mist`, `Lightning`, `Birds`, `Deer`, `MovingTrees` | effects | `true` |
 | `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every background, wherever they really are | `false` |
 | `IceAtTheView` | lakes freeze by the temperature at their place instead of yours | `false` |
+| `Warnings` | notify about weather warnings of ČHMÚ (Czechia only) | `false` |
 | `CloudsAtTheView` | fog and clouds by the weather at the background's place instead of yours | `false` |
 | `MonitorViews` | backgrounds by monitor device name where they differ from `View` | `{}` |
 | `Favourites` | starred backgrounds; when there are some, the tray menu offers only these | `[]` |
@@ -217,6 +218,12 @@ menu and tooltip name the location, and for coordinates that come without a name
 Windows is asked for the position (it may use Microsoft's location service), and each move brings a new weather
 and name request; the position is then kept rounded to about a kilometre. The free Open-Meteo API is for
 non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+With **Notify about weather warnings of ČHMÚ** switched on (off by default, Czechia only), AlmScape asks
+`ags.cuzk.cz` once for the district of the location, rounded to about a kilometre, and every 15 minutes
+`opendata.chmi.cz` for the warnings, which says nothing about where you are. A notification appears for each new
+warning of that district. Data: [ČHMÚ](https://opendata.chmi.cz/) and © [ČÚZK](https://www.cuzk.cz/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 With live weather and a switch for the weather at the background's place (the ice on lakes, or fog and clouds),
