@@ -30,6 +30,7 @@ internal sealed partial class Settings
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
     public string Season { get; set; } = "auto";
     public string ForecastCard { get; set; } = "off";  // or the corner of Corners it stands in
+    public double[]? CardOffset { get; set; }          // dragged: from that corner's edges, as shares of the screen
     public int CardTransparency { get; set; } = 15; // of the card's background, in percent
     public int CardSize { get; set; } = 85;         // of the forecast card and its text, in percent
     public string ForecastView { get; set; } = "hours-5"; // how far ahead the card looks, of ForecastViews
@@ -201,6 +202,7 @@ internal sealed partial class Settings
         if (!IsClock(TimeOfDay)) TimeOfDay = Known(TimeOfDay, TimesOfDay, defaults.TimeOfDay);
         Season = Known(Season, Seasons, defaults.Season);
         ForecastCard = Known(ForecastCard, Corners, defaults.ForecastCard);
+        CardOffset = CardOffset is [var x, var y] ? [Math.Clamp(x, 0, 1), Math.Clamp(y, 0, 1)] : null;
         CardTransparency = Math.Clamp(CardTransparency, 0, 100);
         CardSize = Math.Clamp(CardSize, 60, 140);
         ForecastView = Known(ForecastView, ForecastViews, defaults.ForecastView);

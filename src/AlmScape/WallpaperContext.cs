@@ -32,6 +32,7 @@ internal sealed class WallpaperContext : ApplicationContext
     // Shared by the wallpaper and the settings window.
     private Task<CoreWebView2Environment>? _environment;
     private SettingsForm? _settingsForm;
+    private CardMover? _mover;
     private bool _locked;
     private readonly TmepService _tmep;
     private readonly ViewWeatherService _viewWeather;
@@ -77,6 +78,7 @@ internal sealed class WallpaperContext : ApplicationContext
         _menu.Changed += SaveChange;
         _menu.SettingsWanted += () => _ = ShowSettingsAsync();
         _menu.ExitWanted += ExitThread;
+        _menu.CardMoveWanted += () => _ = MoveCardAsync();
         _tray = new NotifyIcon { Icon = AppInfo.Icon(SystemInformation.SmallIconSize), ContextMenuStrip = _menu, Visible = true };
         _tray.MouseClick += (_, e) =>
         {
@@ -410,6 +412,7 @@ internal sealed class WallpaperContext : ApplicationContext
         var card = new JsonObject
         {
             ["corner"] = corner,
+            ["at"] = _settings.CardOffset is { } at ? new JsonArray(at[0], at[1]) : null,
             ["place"] = T(_settings.Place ?? ""),
             ["language"] = Language,
             ["layout"] = _settings.ForecastView,
@@ -436,9 +439,39 @@ internal sealed class WallpaperContext : ApplicationContext
         return $"{card[..^1]},\"forecast\":{(corner == "off" ? "null" : _weather.Forecast)}}}";
     }
 
+    /// <summary>Lets the card be dragged. What is not confirmed is put back.</summary>
+    private async Task MoveCardAsync()
+    {
+        if (_mover is not null)
+        {
+            _mover.Activate();
+            return;
+        }
+        var window = _windows.Select(entry => entry.Form).FirstOrDefault(form => form.Monitor.Primary);
+        if (window is null || await window.CardAsync() is not { } card || _mover is not null) return;
+
+        var before = (_settings.ForecastCard, _settings.CardOffset);
+        _mover = new CardMover(window.Monitor, card);
+        _mover.Moved += (corner, offset) =>
+        {
+            (_settings.ForecastCard, _settings.CardOffset) = (corner, offset);
+            window.Set("card", Card(window.Monitor));
+        };
+        _mover.FormClosed += (sender, _) =>
+        {
+            _mover = null;
+            if (((Form)sender!).DialogResult != DialogResult.OK) (_settings.ForecastCard, _settings.CardOffset) = before;
+            SaveChange();
+        };
+        _mover.Show();
+        _mover.Activate();
+    }
+
     /// <summary>Makes the windows anew at the next tick.</summary>
     private void Rebuild()
     {
+        // The screens may be others.
+        _mover?.Close();
         _failures = 0;
         _retryAt = default;
         _rebuildWanted = true;

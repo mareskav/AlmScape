@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -70,6 +71,18 @@ internal sealed class WallpaperForm : Form
             foreach (var kind in _state.Keys) Send(kind);
         };
         core.Navigate("https://almscape.invalid/index.html");
+    }
+
+    /// <summary>Where the forecast card is on the screen, if it is shown.</summary>
+    public async Task<Rectangle?> CardAsync()
+    {
+        if (!_ready || Failed) return null;
+        var found = await _view.CoreWebView2.ExecuteScriptAsync(
+            "(({x, y, width, height}) => [x, y, width, height].map(side => Math.round(side * devicePixelRatio)))" +
+            "(document.getElementById('card').getBoundingClientRect())");
+        return JsonSerializer.Deserialize<int[]>(found) is [var x, var y, var width and > 0, var height and > 0]
+            ? new Rectangle(Monitor.Bounds.X + x, Monitor.Bounds.Y + y, width, height)
+            : null;
     }
 
     /// <summary>Tells the renderer something, unless it already knows.</summary>

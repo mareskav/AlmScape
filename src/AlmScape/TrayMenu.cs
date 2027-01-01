@@ -18,6 +18,7 @@ internal sealed class TrayMenu : ContextMenuStrip
     public event Action? Changed;
     public event Action? SettingsWanted;
     public event Action? ExitWanted;
+    public event Action? CardMoveWanted;
 
     public TrayMenu(Settings settings, WeatherService weather, UpdateService updates, ViewFiles files)
     {
@@ -44,6 +45,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         if (_settings.Weather == "live") if (!_weather.HasReport) weather.Text = T("Weather: Automatic (no report yet)");
         Items.Add(weather);
         Items.Add(QualityMenu());
+        if (_settings.ForecastCard != "off") Items.Add(Command("Move the card", () => CardMoveWanted?.Invoke()));
         Items.Add(Toggle("Pause", Paused, on => Paused = on));
         Items.Add(new ToolStripSeparator());
         Items.Add(Command("Exit", () => ExitWanted?.Invoke()));
