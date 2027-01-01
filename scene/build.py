@@ -859,7 +859,7 @@ def palms(name, x, y, z, share, crowns, trunks):
     else:
         side = rng.uniform(-30, 135, 90)
         back = np.interp(side, *zip(*beaches.SURF)) - rng.uniform(54, 100, side.shape)
-        u, v, tall = -np.append(u, side), np.append(v, back), np.append(tall, rng.uniform(9, 15, side.shape))
+        u, v, tall = np.append(u, side), np.append(v, back), np.append(tall, rng.uniform(9, 15, side.shape))
     c, s = math.cos(math.radians(HEADING)), math.sin(math.radians(HEADING))
     px, py = u * c + v * s, v * c - u * s
     row, col = (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP

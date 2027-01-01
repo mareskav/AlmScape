@@ -4,7 +4,7 @@
 
 Ein lebendiges Hintergrundbild für Windows: die Alpen, die Hohe Tatra und das Böhmische Mittelgebirge hinter den Desktopsymbolen, mit Tageszeit, Wetter und Jahreszeit des Augenblicks.
 
-![AlmScape: Zugspitze, Matterhorn, Fuji, Oirase, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
+![AlmScape: Zugspitze, Matterhorn, Fuji, Bled, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
 
 [20-s-Video ansehen (MP4)](docs/images/almscape.mp4)
 

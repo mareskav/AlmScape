@@ -149,23 +149,23 @@
   "kelingking": [
     {
       "file": "kelingking-data.webp",
-      "size": 242426,
-      "sha256": "15953be22cd00f58745f6920891e56f0e9e37ef4be9b5c81995face95b4194e5"
+      "size": 288510,
+      "sha256": "99c6b8c53ca31dd05444f5a4a1ba988be3b788d1f872588b5e51f36077451147"
     },
     {
       "file": "kelingking-normal.webp",
-      "size": 233836,
-      "sha256": "b00a3d6c83bee168d65115e7418101996d2e234170a6b4e378e4e78ede099c37"
+      "size": 237564,
+      "sha256": "94cd4cef58e35de0e2c9008cdbb11e37179f3f4875d34b84deee9ecafea87f70"
     },
     {
       "file": "kelingking-relief.webp",
-      "size": 247204,
-      "sha256": "fc2a211aec98527827756900379578ce6e4e08b4c58cca8b564531ed594e8bd8"
+      "size": 254598,
+      "sha256": "eeed50f703c78fd407990a476ef081c6ba7b7ca4a12e7cbcac17cda548756263"
     },
     {
       "file": "kelingking-shadow.webp",
-      "size": 333520,
-      "sha256": "66e374c1f98f151556fe558e1bea61006eae9859bd0c753bb79cf5784b4a43d6"
+      "size": 351144,
+      "sha256": "2302a57594f125c519f025b01a62f2ee2dd86c4c87de22f3e74c841de73e21a4"
     }
   ],
   "kinderdijk": [

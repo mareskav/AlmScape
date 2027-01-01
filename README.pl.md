@@ -4,7 +4,7 @@
 
 Żywa tapeta dla Windows: Alpy, Tatry Wysokie i Średniogórze Czeskie za ikonami pulpitu, z porą dnia, pogodą i porą roku z danej chwili.
 
-![AlmScape: Zugspitze, Matterhorn, Fuji, Oirase, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
+![AlmScape: Zugspitze, Matterhorn, Fuji, Bled, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
 
 [Obejrzyj 20-sekundowy film (MP4)](docs/images/almscape.mp4)
 

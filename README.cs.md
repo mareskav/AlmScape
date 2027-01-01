@@ -4,7 +4,7 @@
 
 Živá tapeta pro Windows: Alpy, Vysoké Tatry a České středohoří za ikonami na ploše, s denní dobou, počasím a ročním obdobím, jaké právě jsou.
 
-![AlmScape: Zugspitze, Matterhorn, Fuji, Oirase, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
+![AlmScape: Zugspitze, Matterhorn, Fuji, Bled, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
 
 [Pustit 20s video (MP4)](docs/images/almscape.mp4)
 
