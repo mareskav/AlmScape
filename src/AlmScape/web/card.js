@@ -162,13 +162,27 @@ function buildColumns(entries) {
     icon(entry.icon), element('span', 'rain', entry.rain))));
 }
 
-function buildForecast({ now, hours, days }, place, language) {
+// More of them than this would push the forecast off the screen.
+const MOST_WARNINGS = 3;
+
+/** The weather warnings in force, the gravest first, each edged in the colour of its level, and whose they are. */
+function buildWarnings({ list, source }) {
+  const more = list.length - MOST_WARNINGS;
+  return element('div', 'warnings',
+    ...list.slice(0, MOST_WARNINGS).map(({ event, severity, when }) =>
+      element('div', `warning ${String(severity).toLowerCase()}`, element('b', '', event), element('span', '', when))),
+    ...(more > 0 ? [element('span', 'more', `+${more}`)] : []),
+    ...(source ? [element('span', 'by', source)] : []));
+}
+
+function buildForecast({ now, hours, days }, place, language, warnings) {
   const fact = (name, value) => element('span', '', `${translate(name, language)} `, element('b', '', value));
   return [
     element('div', 'now',
       element('span', 'about', element('b', '', place), element('span', 'temperature', now.temperature), element('span', '', now.name)),
       icon(now.icon),
       element('span', 'facts', fact('Feels like', now.feels), fact('Wind', `${now.wind} km/h`), fact('Humidity', `${now.humidity} %`))),
+    ...warnings,
     buildColumns(hours.length ? hours : days),
   ];
 }
@@ -188,9 +202,9 @@ function read(forecast, now, language, layout) {
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, at, place, inset = {}, forecast, sensors = [], shows, language, layout, transparency = 15, size = 85 } = shown;
+  const { corner, at, place, inset = {}, forecast, warnings, sensors = [], shows, language, layout, transparency = 15, size = 85 } = shown;
   const coming = read(forecast, Date.now(), language, layout);
-  card.hidden = (!coming && !sensors.length) || corner === 'off';
+  card.hidden = (!coming && !sensors.length && !warnings) || corner === 'off';
   if (card.hidden) return;
   const [vertical, horizontal] = corner.split('-');
   card.style.inset = 'auto';
@@ -206,15 +220,17 @@ function draw() {
     card.style[horizontal] = `${at[0] * 100}vw`;
     card.style[vertical] = `${at[1] * 100}vh`;
   }
+  const warned = warnings ? [buildWarnings(warnings)] : [];
   card.replaceChildren(
-    ...(coming ? buildForecast(coming, place, language) : place ? [element('div', 'place', place)] : []),
+    ...(coming ? buildForecast(coming, place, language, warned)
+      : [...(place ? [element('div', 'place', place)] : []), ...warned]),
     ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language, shows), language)] : []),
     // Whose forecast it is: the sources ask to be named.
     ...(coming && SOURCES[forecast.provider] ? [element('div', 'source', SOURCES[forecast.provider])] : []));
 }
 
 /** {corner: "off" or "top-right" and the like, at: null or [x, y], place, inset: {top, right, bottom, left},
- * forecast: {provider, body}, sensors, shows: {temperature, humidity, pressure, co2}, language, layout, transparency, size}. */
+ * forecast: {provider, body}, warnings: null or {source, list: [{event, severity, when}]}, sensors, shows: {temperature, humidity, pressure, co2}, language, layout, transparency, size}. */
 export function showCard(message) {
   shown = message;
   clearInterval(timer);

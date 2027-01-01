@@ -225,7 +225,7 @@ non-commercial use; weather data by [Open-Meteo.com](https://open-meteo.com/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 With **Notify about weather warnings** switched on (off by default), a notification appears for each new warning
-for the location. In Czechia they are those of ČHMÚ: AlmScape asks `ags.cuzk.cz` once for the district of the
+for the location, and the warnings in force are shown on the forecast card. In Czechia they are those of ČHMÚ: AlmScape asks `ags.cuzk.cz` once for the district of the
 location, rounded to about a kilometre, and every 15 minutes `opendata.chmi.cz` for the warnings, which says nothing
 about where you are. Data: [ČHMÚ](https://opendata.chmi.cz/) and © [ČÚZK](https://www.cuzk.cz/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
