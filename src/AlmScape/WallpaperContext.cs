@@ -448,6 +448,7 @@ internal sealed class WallpaperContext : ApplicationContext
                 ["bottom"] = bounds.Bottom - free.Bottom,
                 ["left"] = free.Left - bounds.Left,
             },
+            ["warnings"] = _warnings.OnCard(DateTimeOffset.Now),
             ["sensors"] = _tmep.Readings,
             ["shows"] = new JsonObject
             {

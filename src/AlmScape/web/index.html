@@ -47,6 +47,12 @@
     #card .rain { min-height: 1.3em; }
     #card .rain { color: #8cc6ff; font-size: .9em; }
     #card .low { color: var(--dim); }
+    #card .warnings { display: flex; flex-direction: column; gap: .3em; }
+    #card .warning { display: flex; flex-direction: column; background: var(--panel); border-left: .35em solid #f5c518; border-radius: .6em; padding: .3em .7em .35em; line-height: 1.25; }
+    #card .warning.severe { border-color: #ff8a1f; }
+    #card .warning.extreme { border-color: #e5322d; }
+    #card .warning > span, #card .warnings > .more, #card .warnings > .by { color: var(--dim); font-size: .85em; }
+    #card .warnings > .more, #card .warnings > .by { padding: 0 .8em; line-height: 1.2; }
     /* A tile to each sensor, two beside each other; a lone one takes the row. */
     #card .sensors { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr)); gap: .55em; }
     #card .sensors > div { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border-radius: 1em; padding: .4em .7em .5em; }

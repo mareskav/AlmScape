@@ -74,6 +74,24 @@ internal sealed partial class WarningService(Settings settings)
         ?? (settings.PlaceName.Length > 0 ? settings.PlaceName
             : string.Create(CultureInfo.CurrentCulture, $"{settings.Latitude:0.##}, {settings.Longitude:0.##}"));
 
+    /// <summary>What the card shows: those not over yet, their times and the source already in words.</summary>
+    public JsonObject? OnCard(DateTimeOffset now)
+    {
+        if (!settings.Warnings) return null;
+        var held = _current.Where(warning => warning.Until is not { } end || end > now).ToList();
+        if (held.Count == 0) return null;
+        return new JsonObject
+        {
+            ["source"] = _source ?? (_district is null ? "" : "ČHMÚ"),
+            ["list"] = new JsonArray(held.Select(warning => (JsonNode)new JsonObject
+            {
+                ["event"] = warning.Event,
+                ["severity"] = warning.Severity,
+                ["when"] = Span(warning),
+            }).ToArray()),
+        };
+    }
+
     /// <summary>Called often from the UI thread; fetches only when an answer is due.</summary>
     public async void Tick()
     {
@@ -256,13 +274,16 @@ internal sealed partial class WarningService(Settings settings)
     /// <summary>"Strong wind (Fri 20:00 – Sat 13:00), …" in the language of the program.</summary>
     public static string Describe(IReadOnlyList<Warning> warnings)
     {
-        return string.Join(", ", warnings.Select(warning => (warning.From, warning.Until) switch
-        {
-            ({ } from, { } until) => $"{warning.Event} ({At(from)} – {At(until)})",
-            ({ } from, null) => $"{warning.Event} ({At(from)} –)",
-            _ => warning.Event,
-        }));
+        return string.Join(", ", warnings.Select(warning =>
+            Span(warning) is { Length: > 0 } span ? $"{warning.Event} ({span})" : warning.Event));
     }
+
+    private static string Span(Warning warning) => (warning.From, warning.Until) switch
+    {
+        ({ } from, { } until) => $"{At(from)} – {At(until)}",
+        ({ } from, null) => $"{At(from)} –",
+        _ => "",
+    };
 
     private static string At(DateTimeOffset time) =>
         time.LocalDateTime.ToString("ddd H:mm", CultureInfo.GetCultureInfo(Texts.Language));
