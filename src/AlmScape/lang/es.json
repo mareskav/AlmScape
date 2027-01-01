@@ -208,5 +208,12 @@
   "You can change this in Settings, under Program.": "Puedes cambiarlo en Configuración, en Programa.",
   "Send usage and error reports": "Enviar informes de uso y errores",
   "Once a day, without your name, location or any identifier.": "Una vez al día, sin tu nombre, ubicación ni identificador.",
-  "Show the last report": "Mostrar el último informe"
+  "Show the last report": "Mostrar el último informe",
+  "Check now": "Buscar ahora",
+  "Checking…": "Buscando…",
+  "You have the latest version.": "Tienes la última versión.",
+  "Could not check. See the log.": "No se pudo comprobar. Consulta el registro.",
+  "Installing…": "Instalando…",
+  "Could not download the update. See the log.": "No se pudo descargar la actualización. Consulta el registro.",
+  "Install AlmScape {0}": "Instalar AlmScape {0}"
 }

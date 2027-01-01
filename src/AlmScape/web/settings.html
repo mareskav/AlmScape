@@ -181,7 +181,12 @@
         <button class="button" data-open="privacy" data-t="What is sent"></button>
         <button class="button" data-open="lastReport" data-has="hasReport" data-t="Show the last report"></button>
       </div>
-      <p id="update" hidden><button class="button main" data-open="download"></button></p>
+      <div class="chips">
+        <button class="button" id="checkUpdates" data-t="Check now"></button>
+        <button class="button main" id="installUpdate" data-has="canInstall" hidden></button>
+        <button class="button" id="download" data-open="download" hidden></button>
+      </div>
+      <p id="updateSaid" role="status"></p>
       <h2 data-t="Files"></h2>
       <div class="chips">
         <button class="button" data-open="settingsFile" data-t="Edit settings file"></button>

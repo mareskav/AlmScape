@@ -208,5 +208,12 @@
   "You can change this in Settings, under Program.": "Změnit to můžeš v Nastavení v části Program.",
   "Send usage and error reports": "Posílat hlášení o provozu a chybách",
   "Once a day, without your name, location or any identifier.": "Jednou denně, bez jména, polohy a jakéhokoli identifikátoru.",
-  "Show the last report": "Zobrazit poslední hlášení"
+  "Show the last report": "Zobrazit poslední hlášení",
+  "Check now": "Zkontrolovat teď",
+  "Checking…": "Kontroluji…",
+  "You have the latest version.": "Máš nejnovější verzi.",
+  "Could not check. See the log.": "Kontrola se nepovedla. Podrobnosti jsou v záznamu.",
+  "Installing…": "Instaluji…",
+  "Could not download the update. See the log.": "Aktualizaci se nepodařilo stáhnout. Podrobnosti jsou v záznamu.",
+  "Install AlmScape {0}": "Nainstalovat AlmScape {0}"
 }

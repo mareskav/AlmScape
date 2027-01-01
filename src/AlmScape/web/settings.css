@@ -111,3 +111,4 @@ select { min-width: 210px; padding: 6px 10px; border: 1px solid var(--strong); b
 .button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 #update { margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.chips + .chips { margin-top: 8px; }
