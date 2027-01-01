@@ -2,23 +2,23 @@
   "ansesource": [
     {
       "file": "ansesource-data.webp",
-      "size": 335806,
-      "sha256": "5c3adfd0a4ae53e04334a84d4aae4db2188531350c163f06e34899268772d6f0"
+      "size": 343108,
+      "sha256": "484aa871d47e4a9996089016babbb87838ba7e4dcf43fc3caafd265d1563745a"
     },
     {
       "file": "ansesource-normal.webp",
-      "size": 354518,
-      "sha256": "13bac4d3d997c3ef47c7a76d966a5ba1c83137ecf3ba9cfbf06d793fdc01eb45"
+      "size": 354974,
+      "sha256": "c9c5df33521cff94844097448df6b711607eec4b74ba37813a7c05977f92c42f"
     },
     {
       "file": "ansesource-relief.webp",
-      "size": 225856,
-      "sha256": "0b7875b5e3b40855c41990953402478ced23dc9933c2a9534fa14ab9c9188266"
+      "size": 232078,
+      "sha256": "fffc7ad41bf7697e64abd89f97817940d1050132c5ab305ed4d4a074b0484b93"
     },
     {
       "file": "ansesource-shadow.webp",
-      "size": 185358,
-      "sha256": "6e327d72e946e1d7340b83c3f480eb2a74182d7b8c8060aa9bbd9cfda39d3c30"
+      "size": 206034,
+      "sha256": "2a88c32d9e54564866e85e4d58b99dec2b46df6c7990a007810d8d88a2144155"
     }
   ],
   "bled": [
@@ -350,28 +350,28 @@
   "portlandhead": [
     {
       "file": "portlandhead-data.webp",
-      "size": 150626,
-      "sha256": "2f0695aa650266a586016e2611b549bea964b2cd0b0e2f34da15efefc17ef404"
+      "size": 145256,
+      "sha256": "6f285249b80e0a9241b8dade2b6e6faaac12a4567ddd9ebcccbc09a20e0b8d93"
     },
     {
       "file": "portlandhead-normal.webp",
-      "size": 366952,
-      "sha256": "e0cc9f53781d4519587c0171dce01fb8317a3dc180b9b31dadbc4b45926d09b3"
+      "size": 346476,
+      "sha256": "2d21c08876d44983e3e3769a8d0ba08ecc5d15fef888fdc69cf7682818b75c50"
     },
     {
       "file": "portlandhead-paint.webp",
-      "size": 48924,
-      "sha256": "ab4404e69ca8c7b74991740e7cdeb161e4b188ca56778e09a0f9d58e19e394da"
+      "size": 138470,
+      "sha256": "757e6d9d0cb35f19949b67aed8208d70cc00899fad25064c04ec180119351ccd"
     },
     {
       "file": "portlandhead-relief.webp",
-      "size": 138944,
-      "sha256": "8b9d8ba9731abfe327dc6c17512b163b38aec9432f892b1d9bef1d77ded96742"
+      "size": 124624,
+      "sha256": "7126845134b9064a9d65d07156869e2834dac666a5d2ec7b1907d2fbfc1ac02c"
     },
     {
       "file": "portlandhead-shadow.webp",
-      "size": 140152,
-      "sha256": "71d93ae98feb710a100c4d30851346e95a4412099f4a2e46df3efea4a2bc38e7"
+      "size": 193436,
+      "sha256": "5c165fa9c2a60fe64304aa9f18c6092278222188497f44f50590eed1b13612ef"
     }
   ],
   "spis": [
