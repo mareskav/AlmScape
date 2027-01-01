@@ -1285,11 +1285,13 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     // Mirror: walk up the picture until the reflected ray runs into something, then close in on it.
     vec2 hit = vec2(t.x, 2.0 * uHorizon - t.y);
     bool found = false;
-    float loose = 1.0 + (uReeds > 0.0 ? 0.0 : 0.045) * (even(gl_FragCoord.yx + 31.0) - 0.5);
+    // Only a lake or a canal with reed banks is still enough for that: by the sea, whose palms count as reed too, the waves hide it.
+    bool still = uReeds > 0.0 && uSea.x == 0.0;
+    float loose = 1.0 + (still ? 0.0 : 0.045) * (even(gl_FragCoord.yx + 31.0) - 0.5);
     // Below a bank that is only as high as its reed the first steps have to be short ones, and on a still canal all of
     // them: where a ray only just clears an edge, long steps hit or miss it from pixel to pixel, which shows as grain.
     // Elsewhere 20 steps and five halvings look the same as far more steps, and cost a weak card much less.
-    float stride = hit.y + 0.35 - t.y, bend = uReeds > 0.0 ? 2.0 : 1.0, steps = uReeds > 0.0 ? 110.0 : 20.0;
+    float stride = hit.y + 0.35 - t.y, bend = still ? 2.0 : 1.0, steps = still ? 110.0 : 20.0;
     float offset = even(gl_FragCoord.xy);
     for (float i = 1.0; uReflections > 0.0 && i <= steps; i++) {
       float s = i - offset, y = t.y + stride * pow(s / steps, bend);
@@ -1311,7 +1313,7 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     if (found) {
       // Waves draw reflections out. One look, halfway up the stretch and blurred along it: a second one costs a third of the lake.
       float blur = (1.5 + 140.0 * tilt * (1.0 - seen)) * uSize.y / 1200.0;
-      vec4 shore = land(one + vec2(0.0, 0.4 * tilt * swing), dx * min(blur, 6.0), dy * blur * (uReeds > 0.0 ? 1.0 : 3.5), day, dusk);
+      vec4 shore = land(one + vec2(0.0, 0.4 * tilt * swing), dx * min(blur, 6.0), dy * blur * (still ? 1.0 : 3.5), day, dusk);
       mirrored = mix(shore.rgb * shore.a + mirrored * (1.0 - shore.a), mirrored, 0.35 * rough);
     }
     // What light comes back out of the water: over the shallows that of the ground, and then ever deeper blue and green.
