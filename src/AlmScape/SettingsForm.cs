@@ -25,6 +25,7 @@ internal sealed partial class SettingsForm : Form
     };
     private bool _ready;
     private string? _wantedTab; // until the page can be told
+    private string _updateSaid = ""; // what became of asking for an update by hand
 
     /// <summary>A setting or Paused has been changed in the window.</summary>
     public event Action? Changed;
@@ -117,7 +118,8 @@ internal sealed partial class SettingsForm : Form
             words = Texts.Words,
             paused = _menu.Paused,
             version = AppInfo.Version,
-            newer = _settings.CheckForUpdates ? _updates.Newer : null,
+            newer = _updates.Newer,
+            updateSaid = _updateSaid.Length > 0 ? T(_updateSaid) : "",
             views = Views.All.Select(view => new
             {
                 id = view.Id, name = T(view.Name), country = T(view.Country), kinds = Views.KindsOf(view.Id).Select(T), files = _files.State(view.Id),
@@ -267,6 +269,12 @@ internal sealed partial class SettingsForm : Form
             case "pick":
                 Pick(message.GetProperty("index").GetInt32());
                 break;
+            case "checkUpdates":
+                _ = CheckAsync();
+                break;
+            case "installUpdate":
+                _ = InstallAsync();
+                break;
             case "locate":
                 _ = LocateAsync(following: false);
                 break;
@@ -410,6 +418,25 @@ internal sealed partial class SettingsForm : Form
             default:
                 return false;
         }
+    }
+
+    private async Task CheckAsync()
+    {
+        Say("Checking…");
+        var asked = await _updates.CheckNowAsync();
+        Say(!asked ? "Could not check. See the log." : _updates.Newer is null ? "You have the latest version." : "");
+    }
+
+    private async Task InstallAsync()
+    {
+        Say("Downloading…");
+        Say(await _updates.InstallNowAsync() ? "Installing…" : "Could not download the update. See the log.");
+    }
+
+    private void Say(string what)
+    {
+        _updateSaid = what;
+        Push();
     }
 
     // Each a fixed thing to open: the page names it and gives no path or address.

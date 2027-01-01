@@ -253,8 +253,9 @@ internal sealed class WallpaperContext : ApplicationContext
             TellIfBroken();
         }
         if (!_locked) _updates.Tick();
-        // Not while somebody is in the settings window.
-        if (!_locked && !_settings.Broken && !_asking && _settingsForm is null && _updates.Due && _updates.Claim())
+        // Not while somebody is in the settings window, unless they asked for it there.
+        if (!_locked && !_settings.Broken && !_asking && (_settingsForm is null || _updates.Requested)
+            && _updates.Due && _updates.Claim())
         {
             InstallUpdate = true;
             ExitThread();

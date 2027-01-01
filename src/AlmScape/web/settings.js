@@ -141,8 +141,14 @@ function show() {
   $('battery').hidden = !state.loweredOnBattery;
   $('tmep').hidden = !state.tmep;
   showTyped();
-  $('update').hidden = !state.newer;
-  if (state.newer) $('update').firstElementChild.textContent = t('Download AlmScape {0}…').replace('{0}', state.newer);
+  // After showTyped, which shows whatever this copy can do at all.
+  $('installUpdate').hidden = !state.newer || !state.canInstall;
+  $('download').hidden = !state.newer || state.canInstall;
+  if (state.newer) {
+    $('installUpdate').textContent = t('Install AlmScape {0}').replace('{0}', state.newer);
+    $('download').textContent = t('Download AlmScape {0}…').replace('{0}', state.newer);
+  }
+  $('updateSaid').textContent = state.updateSaid;
 }
 
 const fields = [...document.querySelectorAll('[data-save]')];
@@ -273,6 +279,9 @@ $('clock').onchange = () => { if ($('clock').value) set('timeOfDay', $('clock').
 for (const button of document.querySelectorAll('[data-open]')) {
   button.onclick = () => host.postMessage({ type: 'open', what: button.dataset.open });
 }
+
+$('checkUpdates').onclick = () => host.postMessage({ type: 'checkUpdates' });
+$('installUpdate').onclick = () => host.postMessage({ type: 'installUpdate' });
 
 host.addEventListener('message', event => {
   if (event.data.answer) {

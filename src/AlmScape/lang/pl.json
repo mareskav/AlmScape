@@ -208,5 +208,12 @@
   "You can change this in Settings, under Program.": "Możesz to zmienić w Ustawieniach, w sekcji Program.",
   "Send usage and error reports": "Wysyłaj raporty o działaniu i błędach",
   "Once a day, without your name, location or any identifier.": "Raz dziennie, bez nazwiska, lokalizacji i identyfikatora.",
-  "Show the last report": "Pokaż ostatni raport"
+  "Show the last report": "Pokaż ostatni raport",
+  "Check now": "Sprawdź teraz",
+  "Checking…": "Sprawdzanie…",
+  "You have the latest version.": "Masz najnowszą wersję.",
+  "Could not check. See the log.": "Nie udało się sprawdzić. Szczegóły w dzienniku.",
+  "Installing…": "Instalowanie…",
+  "Could not download the update. See the log.": "Nie udało się pobrać aktualizacji. Szczegóły w dzienniku.",
+  "Install AlmScape {0}": "Zainstaluj AlmScape {0}"
 }
