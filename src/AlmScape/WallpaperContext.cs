@@ -73,9 +73,9 @@ internal sealed class WallpaperContext : ApplicationContext
             _settingsForm?.Push();
         };
         _warnings.Changed += () => _settingsForm?.Push();
-        _warnings.Found += (district, warnings) => Tell(
-            T("ČHMÚ warning for {0}: {1}", district, WarningService.Describe(warnings)),
-            ToolTipIcon.Warning, () => TrayMenu.Browse(WarningService.Page));
+        _warnings.Found += (source, place, warnings, page) => Tell(
+            T("{0} warning for {1}: {2}", source, place, WarningService.Describe(warnings)),
+            ToolTipIcon.Warning, () => TrayMenu.Browse(page));
         _files.Changed += () => _settingsForm?.Push();
         _files.Failed += view => Tell(
             T("Could not download the background {0}. Click here for the log.", T(Views.All.First(known => known.Id == view).Name)),

@@ -8,12 +8,16 @@ using System.Xml.Linq;
 
 namespace AlmScape;
 
-/// <summary>One kind of warning in force for a district; <see cref="Until"/> is null until it is called off.</summary>
-internal sealed record Warning(string Event, string Severity, DateTimeOffset? From, DateTimeOffset? Until);
+/// <summary>
+/// One kind of warning in force for a district; <see cref="Until"/> is null until it is called off. MeteoAlarm's terms
+/// also want the time of issue and the service named, which <see cref="Details"/>, the warning itself, says.
+/// </summary>
+internal sealed record Warning(string Event, string Severity, DateTimeOffset? From, DateTimeOffset? Until,
+    DateTimeOffset? Issued = null, string? Details = null);
 
 /// <summary>
-/// Weather warnings of ČHMÚ for the district of the location, when asked for. Czechia only: the district (ORP) comes
-/// from the register of ČÚZK, the warnings from the newest CAP file of opendata.chmi.cz.
+/// Weather warnings for the location, when asked for. In Czechia those of ČHMÚ: the district (ORP) comes from the
+/// register of ČÚZK, the warnings from the newest CAP file of opendata.chmi.cz. Elsewhere those of <see cref="MeteoAlarm"/>.
 /// </summary>
 internal sealed partial class WarningService(Settings settings)
 {
@@ -22,6 +26,8 @@ internal sealed partial class WarningService(Settings settings)
     public const string Page = "https://vystrahy-cr.chmi.cz/";
 
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
+    // MeteoAlarm's terms: a warning reaches the user within ten minutes, five on average.
+    private static readonly TimeSpan AbroadInterval = TimeSpan.FromMinutes(8);
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(5);
     private static readonly HttpClient Http = Client();
     // The name of each district and the code ČHMÚ calls it by.
@@ -36,27 +42,33 @@ internal sealed partial class WarningService(Settings settings)
     private (double, double, string) _asked;
     private (double, double) _located;
     private string? _district;
+    private IReadOnlySet<string>? _codes;   // of the areas of MeteoAlarm holding the location
     private string _read = "";
+    private string? _source;   // of MeteoAlarm's warnings: who issued them and when
     private State _state;
     private DateTime _nextFetch;
     private bool _fetching;
 
-    private enum State { Unknown, Known, Abroad, Failed }
+    private enum State { Unknown, Known, Uncovered, Failed }
 
-    /// <summary>The district and the warnings that have not been told of yet.</summary>
-    public event Action<string, IReadOnlyList<Warning>>? Found;
+    /// <summary>Whose warnings, the place and those not told of yet, and the page that says more.</summary>
+    public event Action<string, string, IReadOnlyList<Warning>, string>? Found;
 
     public event Action? Changed;
 
     /// <summary>How things stand, for the settings window.</summary>
     public string Said => !settings.Warnings ? "" : _state switch
     {
-        State.Abroad => T("Warnings are only for places in Czechia so far."),
+        State.Uncovered => T("Warnings are only for places in Europe."),
         State.Failed => T("Could not check. See the log."),
-        State.Known when _current.Count == 0 => T("No warning now for {0}.", _district!),
-        State.Known => $"{_district}: {Describe(_current)}",
+        State.Known when _current.Count == 0 => T("No warning now for {0}.", Place),
+        State.Known => $"{Place}: {Describe(_current)}" + (_source is null ? "" : $" — {_source}"),
         _ => T("Checking…"),
     };
+
+    private string Place => _district
+        ?? (settings.PlaceName.Length > 0 ? settings.PlaceName
+            : string.Create(CultureInfo.CurrentCulture, $"{settings.Latitude:0.##}, {settings.Longitude:0.##}"));
 
     /// <summary>Called often from the UI thread; fetches only when an answer is due.</summary>
     public async void Tick()
@@ -78,7 +90,8 @@ internal sealed partial class WarningService(Settings settings)
             await FetchAsync(asked.Item1, asked.Item2, asked.Language);
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException
-            or XmlException or InvalidOperationException or FormatException)
+            or XmlException or InvalidOperationException or FormatException or IOException
+            or UnauthorizedAccessException)
         {
             _nextFetch = DateTime.UtcNow + Retry;
             _state = State.Failed;
@@ -96,18 +109,38 @@ internal sealed partial class WarningService(Settings settings)
         if (_located != (latitude, longitude))
         {
             _district = await DistrictAsync(latitude, longitude);
+            _codes = _district is null ? await MeteoAlarm.CodesAsync(Http, latitude, longitude) : null;
+            _source = null;
             _located = (latitude, longitude);
         }
-        if (_district is null)
+        var now = DateTimeOffset.Now;
+        if (_district is not null)
         {
-            _state = State.Abroad;
-            return;
+            await CzechAsync(_district, language, now);
+            Tell("ČHMÚ", _district, Page);
         }
-        var code = Codes.Value.GetValueOrDefault(_district)
-            ?? throw new InvalidOperationException($"unknown district {_district}");
+        else if (_codes is not null)
+        {
+            _nextFetch = DateTime.UtcNow + AbroadInterval;
+            _current = await MeteoAlarm.FetchAsync(Http, _codes, latitude, longitude, now);
+            Log.Write($"warnings: MeteoAlarm, {_current.Count} in force");
+            _source = _current.Count == 0 ? null : T("{0}, issued {1}, www.meteoalarm.org",
+                await MeteoAlarm.ServiceAsync(Http, _current), At(_current.Max(warning => warning.Issued) ?? now));
+            // The same areas hold what has been told, wherever in them the location moves.
+            Tell(_source ?? "", string.Join(' ', _codes.Order()), MeteoAlarm.Page);
+        }
+        else
+        {
+            _state = State.Uncovered;
+        }
+    }
+
+    private async Task CzechAsync(string district, string language, DateTimeOffset now)
+    {
+        var code = Codes.Value.GetValueOrDefault(district)
+            ?? throw new InvalidOperationException($"unknown district {district}");
         var newest = Newest(await Http.GetStringAsync(Alerts))
             ?? throw new InvalidOperationException("no warnings listed");
-        var now = DateTimeOffset.Now;
         // The file is large: fetched only when ČHMÚ has issued another.
         var read = $"{newest.Name} {newest.Time:s}";
         if (read != _read)
@@ -118,13 +151,17 @@ internal sealed partial class WarningService(Settings settings)
             Log.Write($"warnings: {newest.Name}, {_current.Count} in force");
         }
         _current = _current.Where(warning => warning.Until is not { } end || end > now).ToList();
+    }
+
+    private void Tell(string source, string area, string page)
+    {
         _state = State.Known;
         // Switched off or moved meanwhile: the answer is of no use.
         if (!settings.Warnings) return;
-        var fresh = _current.Where(warning => !_told.Contains((code, warning.Event, warning.Severity))).ToList();
+        var fresh = _current.Where(warning => !_told.Contains((area, warning.Event, warning.Severity))).ToList();
         _told.Clear();
-        foreach (var warning in _current) _told.Add((code, warning.Event, warning.Severity));
-        if (fresh.Count > 0) Found?.Invoke(_district, fresh);
+        foreach (var warning in _current) _told.Add((area, warning.Event, warning.Severity));
+        if (fresh.Count > 0) Found?.Invoke(source, Place, fresh, page);
     }
 
     /// <summary>The district of a point, or null outside Czechia.</summary>
@@ -188,8 +225,6 @@ internal sealed partial class WarningService(Settings settings)
     /// <summary>"Strong wind (Fri 20:00 – Sat 13:00), …" in the language of the program.</summary>
     public static string Describe(IReadOnlyList<Warning> warnings)
     {
-        var culture = CultureInfo.GetCultureInfo(Texts.Language);
-        string At(DateTimeOffset time) => time.LocalDateTime.ToString("ddd H:mm", culture);
         return string.Join(", ", warnings.Select(warning => (warning.From, warning.Until) switch
         {
             ({ } from, { } until) => $"{warning.Event} ({At(from)} – {At(until)})",
@@ -197,6 +232,9 @@ internal sealed partial class WarningService(Settings settings)
             _ => warning.Event,
         }));
     }
+
+    private static string At(DateTimeOffset time) =>
+        time.LocalDateTime.ToString("ddd H:mm", CultureInfo.GetCultureInfo(Texts.Language));
 
     private static HttpClient Client()
     {

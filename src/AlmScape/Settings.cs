@@ -19,7 +19,7 @@ internal sealed partial class Settings
     public string PlaceFor { get; set; } = "47.5, 11";
     public bool LookUpPlaceNames { get; set; } = true; // asks OpenStreetMap's Nominatim
     public bool FollowLocation { get; set; }           // asks Windows where the computer is, every few minutes
-    /// <summary>Notify about weather warnings of ČHMÚ; off, as it sends the location to ČÚZK.</summary>
+    /// <summary>Notify about weather warnings of ČHMÚ or MeteoAlarm; off, as in Czechia it sends the location to ČÚZK.</summary>
     public bool Warnings { get; set; }
     public bool CheckForUpdates { get; set; } = true; // asks GitHub for the latest release
     public bool AutoUpdate { get; set; } = true;      // downloads and installs it, if the installer put this copy here

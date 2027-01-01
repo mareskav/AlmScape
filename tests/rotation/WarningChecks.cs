@@ -1,8 +1,9 @@
+using System.Text.Json;
 using System.Xml.Linq;
 
 namespace AlmScape.Tests;
 
-/// <summary>Checks which warnings of a ČHMÚ file are told for a district.</summary>
+/// <summary>Checks which warnings of a ČHMÚ file or a MeteoAlarm feed are told for a place.</summary>
 internal static class WarningChecks
 {
     private static readonly DateTimeOffset Now = new(2027, 1, 1, 12, 0, 0, TimeSpan.FromHours(1));
@@ -18,6 +19,63 @@ internal static class WarningChecks
     private static XDocument File(string status, params string[] infos) => XDocument.Parse(
         $"<alert xmlns=\"urn:oasis:names:tc:emergency:cap:1.2\"><status>{status}</status><msgType>Update</msgType>"
         + string.Concat(infos) + "</alert>");
+
+    private static string Entry(string title, string area, string expires = "2027-01-02T08:00:00+00:00",
+        string type = "Alert", string certainty = "Likely") => $"""
+        <entry><title>{title} issued for Somewhere - X</title>{area}<cap:event>as given</cap:event>
+        <cap:onset>2027-01-01T18:00:00+00:00</cap:onset><cap:expires>{expires}</cap:expires>
+        <cap:certainty>{certainty}</cap:certainty><cap:status>Actual</cap:status>
+        <cap:message_type>{type}</cap:message_type></entry>
+        """;
+
+    private static void Abroad(Action<string, bool> check)
+    {
+        // A square around 48.5 N 17.5 E with a hole in its middle, longitude first as GeoJSON has it.
+        using var outlines = JsonDocument.Parse("""
+            {"features":[{"properties":{"code":"SK001"},"geometry":{"type":"Polygon","coordinates":[
+              [[17,48],[18,48],[18,49],[17,49],[17,48]],
+              [[17.4,48.4],[17.6,48.4],[17.6,48.6],[17.4,48.6],[17.4,48.4]]]}}]}
+            """);
+        string[] aliases = ["CODE,ALIAS_CODE,ALIAS_TYPE", "SK001,SK010,NUTS3", "SK002,SK021,NUTS3"];
+        var codes = MeteoAlarm.Codes(outlines.RootElement, aliases, 48.1, 17.1);
+        check("the areas holding a point, also by their NUTS codes", codes.SetEquals(["SK001", "SK010"]));
+        check("a hole in an area is not of it",
+            MeteoAlarm.Codes(outlines.RootElement, aliases, 48.5, 17.5).Count == 0);
+        check("countries by where the point is, none far from Europe",
+            MeteoAlarm.Candidates(48.1, 17.1).SequenceEqual(["austria", "hungary", "slovakia"])
+            && MeteoAlarm.Candidates(40.7, -74).Count == 0);
+
+        string Code(string code) => $"<cap:geocode><valueName>EMMA_ID</valueName><value>{code}</value></cap:geocode>";
+        const string around = "<cap:polygon>48,17 48,18 49,18 49,17 48,17</cap:polygon>";
+        var feed = XDocument.Parse("<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:cap=\"urn:oasis:names:tc:emergency:cap:1.2\">"
+            + Entry("Yellow Wind Warning", Code("SK001"))
+            + Entry("Red Snow-ice Warning", around)
+            + Entry("Green Rain Warning", Code("SK001"))
+            + Entry("Orange Fog Warning", Code("SK999"))
+            + Entry("Orange Flooding Warning", Code("SK001"), type: "Cancel")
+            + Entry("Orange Thunderstorm Warning", Code("SK001"), expires: "2027-01-01T06:00:00+00:00")
+            + Entry("Orange Avalanches Warning", Code("SK001"), certainty: "Unlikely")
+            + Entry("Orange Something Warning", around)
+            + "</feed>");
+        var read = MeteoAlarm.Merge(MeteoAlarm.Read(feed, codes, 48.1, 17.1, Now));
+        check("of a feed only what is meant for the point and in force, coloured and the gravest first",
+            read.Select(warning => (warning.Event, warning.Severity)).SequenceEqual(
+                [(Texts.T("{0}, red level", Texts.T("Snow and ice")), "Extreme"),
+                    (Texts.T("{0}, orange level", "as given"), "Severe"), (Texts.T("Wind"), "Moderate")]));
+    }
+
+    private static void Named(Action<string, bool> check)
+    {
+        var warning = XDocument.Parse("<alert xmlns=\"urn:oasis:names:tc:emergency:cap:1.2\">"
+            + "<info><language>sk-SK</language><senderName>Ústav</senderName></info>"
+            + "<info><language>en-GB</language><senderName>Institute</senderName></info></alert>");
+        check("a service is named by its warning, in English where it can", MeteoAlarm.Sender(warning) == "Institute");
+        Warning Of(string country) => new("Wind", "Moderate", Now, null, Now,
+            $"https://feeds.meteoalarm.org/api/v1/warnings/feeds-{country}/x");
+        check("a kind warned of in two countries has no one service",
+            MeteoAlarm.Merge([Of("austria"), Of("slovakia")]) is [{ Details: null }]
+            && MeteoAlarm.Merge([Of("austria"), Of("austria")]) is [{ Details: not null }]);
+    }
 
     public static void Run(Action<string, bool> check)
     {
@@ -48,5 +106,8 @@ internal static class WarningChecks
             <a href="alert_cap_70_010900.xml">alert_cap_70_010900.xml</a>      01-Jan-2027 09:00   1
             """);
         check("the newest by date, not by name, and not of drought", newest?.Name == "alert_cap_50_311019.xml");
+
+        Abroad(check);
+        Named(check);
     }
 }
