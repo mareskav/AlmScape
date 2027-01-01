@@ -1288,13 +1288,14 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     float loose = 1.0 + (uReeds > 0.0 ? 0.0 : 0.045) * (even(gl_FragCoord.yx + 31.0) - 0.5);
     // Below a bank that is only as high as its reed the first steps have to be short ones, and on a still canal all of
     // them: where a ray only just clears an edge, long steps hit or miss it from pixel to pixel, which shows as grain.
-    float stride = hit.y + 0.35 - t.y, bend = uReeds > 0.0 ? 2.0 : 1.0, steps = uReeds > 0.0 ? 110.0 : 56.0;
+    // Elsewhere 20 steps and five halvings look the same as far more steps, and cost a weak card much less.
+    float stride = hit.y + 0.35 - t.y, bend = uReeds > 0.0 ? 2.0 : 1.0, steps = uReeds > 0.0 ? 110.0 : 20.0;
     float offset = even(gl_FragCoord.xy);
     for (float i = 1.0; uReflections > 0.0 && i <= steps; i++) {
       float s = i - offset, y = t.y + stride * pow(s / steps, bend);
       if (!meets(vec2(t.x, y), away, slope, loose)) continue;
       float low = t.y + stride * pow(max(s - 1.0, 0.0) / steps, bend);
-      for (int k = 0; k < 4; k++) {
+      for (int k = 0; k < 5; k++) {
         float middle = 0.5 * (low + y);
         if (meets(vec2(t.x, middle), away, slope, loose)) y = middle; else low = middle;
       }
