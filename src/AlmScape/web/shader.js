@@ -1265,6 +1265,22 @@ float glints(vec2 source, float altitude, vec3 r, vec2 scale, float tilt, float 
   return share * (0.25 + 3.0 * streak * twinkle * step(0.4, hash(cell + 19.0)) + 1.5 * max(waves, 0.0));
 }
 
+// The edge of the ice follows the depth, and one texel of it shows the blocks the picture was packed
+// in: take the mean over the water round about instead.
+float shelf(vec2 t, float depth) {
+  vec2 apart = 8.0 / vec2(textureSize(uRelief, 0));
+  float sum = 0.0, weight = 0.0;
+  for (float i = -1.0; i <= 1.0; i++) {
+    for (float j = -1.0; j <= 1.0; j++) {
+      vec2 at = t + vec2(i, j) * apart;
+      float share = (2.0 - abs(i)) * (2.0 - abs(j)) * step(textureLod(uData, at, 0.0).b, 0.02);
+      sum += share * textureLod(uRelief, at, 3.0).g;
+      weight += share;
+    }
+  }
+  return weight > 0.0 ? sum / weight : depth;
+}
+
 vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   vec3 r = ray(t);
   float flatways = length(r.xy), slope = -r.z / flatways;
@@ -1290,7 +1306,7 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   waves *= 1.0 - 0.4 * calm;
 
   // Ice grows from the shallows out.
-  float ice = uFrozen > 0.0 ? smoothstep(-0.07, 0.07, 1.5 * uFrozen - 0.15 - 0.75 * depth + 0.5 * (noise(place / 150.0 + 3.0) - 0.5) + 0.2 * (noise(place / 31.0) - 0.5)) : 0.0;
+  float ice = uFrozen > 0.0 ? smoothstep(-0.07, 0.07, 1.5 * uFrozen - 0.15 - 0.75 * shelf(t, depth) + 0.5 * (noise(place / 150.0 + 3.0) - 0.5) + 0.2 * (noise(place / 31.0) - 0.5)) : 0.0;
 
   vec3 col = vec3(0.0);
   if (ice < 0.999) {
