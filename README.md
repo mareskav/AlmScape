@@ -22,7 +22,8 @@ A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills b
 2. Run it. It installs for your user only and needs no administrator rights and no .NET.
 3. AlmScape appears in the system tray. Click its icon to choose a view and set your location.
 
-The files are not code-signed, so Windows SmartScreen may warn on the first run (**More info → Run anyway**).
+The files are not code-signed, so Windows SmartScreen may warn on the first run (**More info → Run anyway**). See the
+[Code signing policy](#code-signing-policy).
 
 An installed copy updates itself; to update a portable one, exit AlmScape and replace the exe. To remove it, use **Installed apps** in Windows Settings;
 settings and the log stay in `%LOCALAPPDATA%\AlmScape` until you delete that folder.
@@ -247,6 +248,24 @@ the version you run, when you choose it; each file is checked against the SHA-25
 ### Development
 
 How to build it, run the tests and render the pictures again: [docs/BUILDING.md](docs/BUILDING.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+The signing is being arranged: **the files released so far are not signed.** Signed releases are built by
+[GitHub Actions](.github/workflows/release.yml) from a version tag of this repository, and each signing request is
+approved by hand.
+
+- Committer, reviewer and approver: [mareskav](https://github.com/mareskav). Changes by anyone else are reviewed
+  before they are merged.
+- Privacy policy: [Privacy](#privacy) and [Requests](#requests). The services the app talks to have their own:
+  [Open-Meteo](https://open-meteo.com/en/terms), [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy),
+  [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement),
+  [Cloudflare](https://www.cloudflare.com/privacypolicy/) (reports) and
+  [Microsoft](https://privacy.microsoft.com/privacystatement) (WebView2, Windows location); the optional warnings,
+  sensors and weather sources you choose follow their providers' terms.
 
 ## License
 

@@ -25,7 +25,7 @@ jobs:
       - run: choco install innosetup --no-progress -y
       - run: ./build.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v') -Installer
         shell: pwsh
-      - run: gh release create $env:GITHUB_REF_NAME (Get-Item dist/*.exe) THIRD-PARTY-NOTICES.md LICENSE --title "AlmScape $env:GITHUB_REF_NAME" --generate-notes
+      - run: gh release create $env:GITHUB_REF_NAME (Get-Item dist/*.exe) THIRD-PARTY-NOTICES.md LICENSE --title "AlmScape $env:GITHUB_REF_NAME" --generate-notes --notes "[Code signing policy](https://github.com/mareskav/AlmScape#code-signing-policy)"
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

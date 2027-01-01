@@ -15,6 +15,7 @@ Ein lebendiges Hintergrundbild für Windows: die Alpen, die Hohe Tatra und das B
 3. AlmScape erscheint im Infobereich der Taskleiste.
 
 Die Dateien sind nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen (**Weitere Informationen → Trotzdem ausführen**).
+Das Signieren wird noch eingerichtet; die bisher veröffentlichten Dateien sind nicht signiert: [Code signing policy](README.md#code-signing-policy).
 
 Nötig sind Windows 11 (mit WebView2), x64 oder ARM64. Eine Version für Linux oder macOS gibt es nicht.
 
