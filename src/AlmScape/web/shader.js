@@ -749,6 +749,12 @@ vec4 upended(vec2 t, vec2 ripple) {
   return vec4(mix(woods, own * own, smoothstep(0.75, 0.95, data.g / max(data.b, 0.01))), at.y < 1.0 ? data.b : 0.0);
 }
 
+// How strong a window looks from afar: it covers ever less of the eye, which only partly makes up for it.
+// Those of a house within 60 m are seen whole.
+float reach(float away) {
+  return pow(min(60.0 / away, 1.0), 0.25);
+}
+
 // The light of the room behind a pane at this point, black where no one is home.
 vec3 roomLight(vec2 t, float away) {
   // Of a house close by all are lit, as the squares that choose would cut its windows up.
@@ -770,7 +776,7 @@ vec3 roomLight(vec2 t, float away) {
     lamp = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.60, 0.16), hash(room + 41.0));
     power = 0.33 + 0.45 * hash(room + 17.0);
   }
-  return lamp * power * on;
+  return lamp * power * on * reach(away);
 }
 
 // What of the lamps spills round their panes: the windows a few pixels of the picture away, the nearer the more.
@@ -788,7 +794,8 @@ vec3 windowGlow(vec2 t, float away) {
     if (glass > 0.0 && sum == 0.0) pane = at;
     sum += glass * (i < 8 ? 1.0 : 0.5);
   }
-  return sum > 0.0 ? roomLight(pane, away) * sum / 8.0 : vec3(0.0);
+  // What spills round a small far pane is fainter still than the pane.
+  return sum > 0.0 ? roomLight(pane, away) * reach(away) * sum / 8.0 : vec3(0.0);
 }
 
 // The lit land at a point of the pictures; coverage goes to alpha.
