@@ -74,6 +74,7 @@ uniform float uTanHalf;   // tangent of half the horizontal field of view
 uniform vec3 uWater;      // how much of the light deep water sends back
 uniform float uLake;      // metres above sea level
 uniform vec2 uBreeze;     // the wind in km/h, to the right and away from the camera
+uniform vec3 uRun;       // see run in main.js
 uniform vec2 uGusts;      // the way its gusts have come over the lakes
 uniform vec2 uAir;        // metres the air has moved, to the right and away: what it carries is found that far back
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
@@ -449,7 +450,7 @@ vec4 ripples(vec2 place, float tall) {
   for (int i = 0; i < 3; i++) {
     float size = 3.0 * pow(2.4, float(i));
     float shown = smoothstep(0.7, 2.5, size / tall) * (0.5 - 0.1 * float(i));
-    if (shown > 0.0) waves += shown * (noise(vec2(q.x - uTime * pace * (0.6 + 0.05 * size + 0.05 * speed), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
+    if (shown > 0.0) waves += shown * (noise(vec2(q.x - pace * (uTime * (0.6 + 0.05 * size) + 0.05 * uRun.x), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
     seen += shown;
   }
   return vec4(waves, seen, mix(0.010, 0.055, rough), rough);
@@ -602,8 +603,8 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
 vec2 bent(vec2 t, float away) {
   float force = min(abs(uWind) + 0.5 * abs(uBreeze.y) + 0.6 * uSquall, 70.0) / 70.0;
   vec2 cell = t * vec2(1.6, 1.0) * min(away, 400.0) * uTanHalf;
-  float gust = noise(vec2(cell.x / 9.0 - uTime * (0.25 + 0.9 * force) * (uWind < 0.0 ? -1.0 : 1.0), uTime * 0.2));
-  float flutter = noise(cell / 1.6 + vec2(uTime * (0.8 + 2.4 * force), 3.0)) - 0.5;
+  float gust = noise(vec2(cell.x / 9.0 - uRun.y, uTime * 0.2));
+  float flutter = noise(cell / 1.6 + vec2(uRun.z, 3.0)) - 0.5;
   float reach = 0.05 + 0.25 * force;   // metres
   vec2 off = vec2(sign(uWind) * force * (0.15 + 0.55 * gust) + reach * flutter * 1.6, reach * flutter - 0.35 * force * force * gust);
   off.x *= smoothstep(0.0, 0.06, t.x) * smoothstep(1.0, 0.94, t.x);   // there is no picture beyond its edges

@@ -57,6 +57,9 @@ let drift = 0;
 let fallen = 0;
 const gusts = [0, 0];
 const air = [0, 0];       // metres it has moved, to the right and away from the camera
+// How far what hurries with the wind has come: the waves of a lake, and the sway and the flutter of palms.
+// Added up: the time times a speed would race while the wind changes.
+const run = [0, 0, 0];
 let puffed = 0;           // and the smoke
 let blowing = null;       // [right, away, gusts above that], in km/h
 
@@ -382,6 +385,8 @@ function draw(now) {
     air[i] = (air[i] + (since * speed) / 3.6) % 36000;
   });
   puffed = (puffed + since * (Math.hypot(...breeze) / 3.6 + 0.9)) % 36000; // the speed of the smoke in smokeVertex
+  const force = Math.min(Math.abs(wind) + 0.5 * Math.abs(breeze[1]) + 0.6 * blowing[2], 70) / 70; // as bent() in the shader
+  [Math.hypot(...breeze), (0.25 + 0.9 * force) * (wind < 0 ? -1 : 1), 0.8 + 2.4 * force].forEach((speed, i) => { run[i] = (run[i] + since * speed) % 36000; });
   // Up there a wind along the view still moves the clouds, only less across the picture.
   const carried = (wind < 0 ? -1 : 1) * Math.max(Math.abs(wind), 0.5 * Math.hypot(...breeze));
   drift += since * ((0.006 * carried) / (Math.abs(carried) + 2) + carried * 0.001);
@@ -448,6 +453,7 @@ function draw(now) {
     uBreeze: breeze,
     uGusts: gusts,
     uAir: air,
+    uRun: run,
     uDrift: drift,
     uFallen: fallen,
     uReflections: effects.reflections,
