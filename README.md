@@ -4,7 +4,7 @@
 
 A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills behind your desktop icons, with the time, weather and season of the moment.
 
-![AlmScape: Zugspitze, Matterhorn, Fuji, Oirase, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
+![AlmScape: Zugspitze, Matterhorn, Fuji, Bled, Kelingking, Portland Head, Kinderdijk, Watzmann](docs/images/demo.webp)
 
 [Watch the 20 s video (MP4)](docs/images/almscape.mp4)
 
