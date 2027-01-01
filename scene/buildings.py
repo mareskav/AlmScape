@@ -493,7 +493,7 @@ def ground(name):
 LIGHTS = {
     "fuji": {"glows": [[0.205, 0.3, 0.085, 0.24, 0.085, 0.032, 0.012]]},
     # The floodlit church with its shine on the water, and the castle.
-    "bled": {"glows": [[0.599, 0.385, 0.022, 0.04, 0.11, 0.062, 0.018], [0.599, 0.33, 0.02, 0.04, 0.035, 0.02, 0.006], [0.385, 0.636, 0.032, 0.028, 0.1, 0.056, 0.016]]},
+    "bled": {"vigil": [0.603, 0.385, 0.034, 0.055], "glows": [[0.599, 0.385, 0.022, 0.04, 0.11, 0.062, 0.018], [0.599, 0.33, 0.02, 0.04, 0.035, 0.02, 0.006], [0.385, 0.636, 0.032, 0.028, 0.1, 0.056, 0.016]]},
     "strbskepleso": {
         "rooms": [1867.2, 846.6, 13.5, 15.7, 4.75, 0.055],
         "glows": [[0.757, 0.395, 0.07, 0.075, 0.062, 0.028, 0.004],
@@ -519,6 +519,46 @@ def steeple(x, y, half, walls, spire, wall="plaster"):
     return parts
 
 
+def lancet(at, front, low, wide, high):
+    """A tall church window with a pointed head, its glass a little proud of the wall so that it reads from afar."""
+    a, b, top = at - wide / 2, at + wide / 2, low + high
+    parts = [box("window", a, b, front - 0.1, front, low, top), box("stone", a - 0.2, b + 0.2, front - 0.2, front, low - 0.25, low)]
+    for i, share in enumerate((0.72, 0.4)):
+        parts.append(box("window", at - share * wide / 2, at + share * wide / 2, front - 0.1, front, top + i * 0.3 * wide, top + (i + 1) * 0.3 * wide))
+    parts += [box("trim", x, x + 0.16, front - 0.16, front, low, top) for x in (a - 0.16, b)]
+    return parts
+
+
+def dial(at, front, z, radius):
+    """A clock face on a wall at y = front."""
+    turns = [math.tau * i / 16 for i in range(16)]
+    v = [(at + radius * math.cos(a), front - out, z + radius * math.sin(a)) for out in (0.12, 0.0) for a in turns]
+    faces = [tuple(range(16))] + [(i, i + 16, (i + 1) % 16 + 16, (i + 1) % 16) for i in range(16)]
+    return [("light", v, faces), box("dark", at - 0.09, at + 0.09, front - 0.15, front - 0.12, z, z + 0.75 * radius),
+            box("dark", at, at + 0.55 * radius, front - 0.15, front - 0.12, z - 0.09, z + 0.09)]
+
+
+def pilgrim_church():
+    """The church of the Assumption: the nave with its tall windows between buttresses, and the choir to the east."""
+    parts = house(30.0, 14.0, 13.0, 9.0, 0, storey=12.0, chimneys=0)
+    for at in (-10.5, -3.5, 3.5, 10.5):
+        parts += lancet(at, -7.0, 3.5, 2.0, 6.0)
+    parts += [box("plaster", at - 0.45, at + 0.45, -8.1, -7.0, -4.0, 9.5) for at in (-14.5, -7.0, 0.0, 7.0, 14.5)]
+    # The choir is lower and narrower, with a roof of its own.
+    parts += [box("plaster", 15.0, 22.0, -5.0, 5.0, -4.0, 10.0),
+              loft("tile", [(18.5, 0.0, 4.2, 5.6, 10.0), (17.0, 0.0, 2.0, 0.2, 15.5)], 4)]
+    parts += lancet(18.5, -5.0, 3.0, 1.6, 4.5)
+    return parts
+
+
+def bell_tower():
+    """The tower beside it, with its clock and the small windows of its stair."""
+    parts = steeple(0.0, 0.0, 4.2, 34.0, 18.0)
+    for low in (7.0, 14.5):
+        parts += lancet(0.0, -4.2, low, 1.5, 2.6)
+    return parts + dial(0.0, -4.2, 20.4, 1.7)
+
+
 # Lake Bled from Mala Osojnica: the camera and the height of the lake, above the sea.
 BLED_EYE, BLED_LAKE = (46.3592, 14.0822), 475.5
 
@@ -535,9 +575,8 @@ def bled():
         return (*from_bled(lat, lon), 0.0, parts, *level)
 
     ground = BLED_LAKE + ISLANDS["bled"][4]
-    church = house(30.0, 14.0, 13.0, 9.0, 4, storey=12.0, size=(1.5, 5.0), panes=(3, 5), chimneys=0)
-    found = [stand(46.36196, 14.09018, church, ground),
-             stand(46.36185, 14.08975, steeple(0.0, 0.0, 4.2, 34.0, 18.0), ground),
+    found = [stand(46.36196, 14.09018, pilgrim_church(), ground),
+             stand(46.36185, 14.08975, bell_tower(), ground),
              stand(46.36212, 14.08962, house(22.0, 11.0, 9.0, 6.0, 6, storey=3.6, chimneys=2), ground - 1.0),
              stand(46.36180, 14.09045, house(14.0, 9.0, 7.0, 5.0, 4, storey=3.0), ground - 2.0),
              # The stairs up from the landing, between their walls.

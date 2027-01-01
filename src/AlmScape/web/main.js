@@ -1,4 +1,5 @@
 import { galacticMatrix, moonIllumination, moonPosition, starMatrix, sunPosition } from './astro.js';
+import { boatsAt, MOST_BOATS, out } from './boats.js';
 import { birdsAt, packBird, SPECIES } from './birds.js';
 import { showCard } from './card.js';
 import { arcAt, momentAt } from './daytime.js';
@@ -6,7 +7,7 @@ import { deerAt, packDeer } from './deer.js';
 import { due } from './pace.js';
 import { EVERGREEN, seasonAt } from './seasons.js';
 import {
-  ACROSS, birdFragment, birdVertex, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, DROPS, sailFragment, sailVertex, SMOKE_VERTICES, smokeFragment, smokeVertex, splashFragment, splashVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
+  ACROSS, birdFragment, birdVertex, boatFragment, boatVertex, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, DROPS, sailFragment, sailVertex, SMOKE_VERTICES, smokeFragment, smokeVertex, splashFragment, splashVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
@@ -100,6 +101,7 @@ let flight;               // and the birds
 let wheels;               // and the sails of windmills
 let fires;                // and the smoke from its chimneys
 let spray;                // and the drops over its stream
+let rowing;               // and the boats
 let beacon;               // and the lamp of a lighthouse
 let swelling = null;      // the swell of the sea, see swell
 const sheets = new Map(); // their sprites by sheet: {layout, textures}, null until they are there
@@ -156,7 +158,7 @@ function use({ program, uniforms }, values) {
 function setUp() {
   scenery = build(vertex, fragment);
   lakes = build(lakeVertex, lakeFragment);
-  starlight = woods = herd = flight = wheels = fires = spray = beacon = null;
+  starlight = woods = herd = flight = wheels = fires = spray = beacon = rowing = null;
   textures = [];
   sheets.clear();
   standing = leaving = null;
@@ -399,6 +401,8 @@ function draw(now) {
     uHorizon: camera.horizon,
     uCloudBase: camera.cloudBase ?? camera.horizon,
     uRooms: camera.rooms?.slice(0, 4) ?? [0, 0, 0, 0],
+    uVigil: camera.vigil ?? [0, 0, 0, 0],
+    uGrove: camera.grove ?? [0, 0, 0, 0],
     uLean: camera.rooms?.slice(4) ?? [0, 0],
     // The open sea does not freeze.
     uFrozen: camera.water && !camera.sea ? frozen(iceWeather(), sky.season.winter, camera.lake) : 0,
@@ -411,6 +415,7 @@ function draw(now) {
     uSand: camera.sea?.sand ?? [0, 0, 0],
     uShade: tropic ? shadeOf(sky.sun) : sky.sun.azimuth,
     uLake: camera.lake ?? camera.height - 100,
+    uShelter: camera.shelter ?? 0,
     uHeading: camera.heading,
     uCameraZ: camera.height,
     uSun: onScreen(sky.sun),
@@ -474,6 +479,7 @@ function draw(now) {
   }
   drawLamp(values);
   drawSplashes(values);
+  drawBoats(values, now);
   // A bird beyond a mill goes under its sails, as it goes behind its tower.
   const birds = birdsNow(values, now);
   const nearestMill = Math.min(...(camera.sails ?? []).map(([, away]) => away));
@@ -485,6 +491,28 @@ function draw(now) {
   drawTrees(values, now);
   drawDeer(values, now);
   gl.disable(gl.BLEND);
+}
+
+/** The boats on the view's lake, on the fine days they row on. */
+function drawBoats(values, now) {
+  if (!camera.boats) return;
+  const shown = out({
+    sunAltitude: sky.sun.altitude, rain: blowing[3], snow: blowing[4], storm: blowing[5], wind: blowing[7], frozen: values.uFrozen,
+  });
+  if (shown <= 0) return;
+  rowing ??= build(boatVertex, boatFragment);
+  // By the clock, so that they do not start over with the program.
+  const boats = boatsAt((performance.timeOrigin + now) / 1000, camera);
+  use(rowing, values);
+  const places = new Float32Array(4 * MOST_BOATS), crews = new Float32Array(4 * MOST_BOATS);
+  boats.forEach(({ x, y, fx, fy, stroke, way }, i) => {
+    places.set([x, y, fx, fy], 4 * i);
+    crews.set([stroke, way, shown, i], 4 * i);
+  });
+  gl.uniform4fv(rowing.uniforms['uBoats[0]'], places);
+  gl.uniform4fv(rowing.uniforms['uCrews[0]'], crews);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, boats.length);
 }
 
 /** The lamp of the view's lighthouse, from dusk to dawn and in thick weather. */

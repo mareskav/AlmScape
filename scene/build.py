@@ -91,6 +91,15 @@ KARST = {"plitvice", "oirase"}    # water and ground shaped by hand, with falls
 SEAS = {"portlandhead": {"shallow": (0.045, 0.125, 0.105), "shelf": 60.0, "surf": 1.0},
         "ansesource": {"shallow": (0.36, 0.66, 0.58), "shelf": 170.0, "surf": 0.25, "rock": (0.92, 0.795, 0.735), "sand": (0.80, 0.735, 0.635)},
         "kelingking": {"shallow": (0.22, 0.64, 0.58), "shelf": 210.0, "surf": 1.8, "rock": (0.84, 0.785, 0.67), "sand": (0.82, 0.76, 0.65)}}
+# How much calmer than the wind says a lake lies among its hills, 0..1: clearer mirror images.
+SHELTER = {"bled": 0.65}
+# Trees that stir in the wind though too far to be drawn apart, as an ellipse of the picture: x, y from below, half axes.
+GROVE = {"bled": [0.595, 0.34, 0.1, 0.055]}
+# Rowing boats on a lake, drawn live (web/boats.js): the ends of every crossing as points of the picture from its lower
+# left corner, and the speed in metres a second.
+BOATS = {"bled": [{"from": [0.83, 0.27], "to": [0.68, 0.305], "speed": 1.3},
+                  {"from": [0.2, 0.25], "to": [0.49, 0.315], "speed": 1.4, "start": 0.3},
+                  {"from": [0.43, 0.44], "to": [0.68, 0.42], "speed": 1.5, "start": 0.65}]}
 # How far the rules of the headlands reach, and their grid.
 COASTS = {"portlandhead": (1000.0, 0.5), "ansesource": (620.0, 0.5), "kelingking": (1250.0, 1.0)}
 # How much of the red, green and blue light the deep water of the lakes sends back. The Oeschinensee is
@@ -1966,6 +1975,9 @@ def build(name):
         **({"water": WATER[name], "lake": round(float(np.median(z[(water > 0.99) & (np.hypot(x, y) < 3500)])))} if name in WATER else {}),
         **({"sea": SEAS[name]} if name in SEAS else {}),
         **buildings.LIGHTS.get(name, {}),
+        **({"shelter": SHELTER[name]} if name in SHELTER else {}),
+        **({"grove": GROVE[name]} if name in GROVE else {}),
+        **({"boats": BOATS[name]} if name in BOATS else {}),
         **({"sails": turning} if (turning := wheels(found, camera.location)) else {}),
         **({"lamp": light} if (light := lamp(found, camera.location)) else {}),
         **({"snowRise": buildings.SNOW_RISE[name]} if name in buildings.SNOW_RISE else {}),
