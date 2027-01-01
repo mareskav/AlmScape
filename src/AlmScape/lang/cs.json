@@ -222,5 +222,11 @@
   "Install AlmScape {0}": "Nainstalovat AlmScape {0}",
   "Updates": "Aktualizace",
   "General": "Obecné",
-  "AlmScape {0} is available.": "Je k dispozici AlmScape {0}."
+  "AlmScape {0} is available.": "Je k dispozici AlmScape {0}.",
+  "Warnings": "Výstrahy",
+  "Notify about weather warnings of ČHMÚ": "Upozorňovat na meteorologické výstrahy ČHMÚ",
+  "Czechia only. The location, rounded to about a kilometre, is sent to ČÚZK to find its district.": "Jen pro Česko. Poloha zaokrouhlená asi na kilometr se posílá ČÚZK, aby se zjistil její obvod.",
+  "Warnings are only for places in Czechia so far.": "Výstrahy jsou zatím jen pro místa v Česku.",
+  "No warning now for {0}.": "Pro {0} teď žádná výstraha neplatí.",
+  "ČHMÚ warning for {0}: {1}": "Výstraha ČHMÚ pro {0}: {1}"
 }

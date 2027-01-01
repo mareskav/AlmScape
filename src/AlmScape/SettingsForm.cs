@@ -17,6 +17,7 @@ internal sealed partial class SettingsForm : Form
     private readonly Settings _settings;
     private readonly TrayMenu _menu;
     private readonly UpdateService _updates;
+    private readonly WarningService _warnings;
     private readonly ViewFiles _files;
     private readonly Reports _reports;
     private readonly WebView2 _view = new()
@@ -30,9 +31,10 @@ internal sealed partial class SettingsForm : Form
     /// <summary>A setting or Paused has been changed in the window.</summary>
     public event Action? Changed;
 
-    public SettingsForm(Settings settings, TrayMenu menu, UpdateService updates, ViewFiles files, Reports reports)
+    public SettingsForm(Settings settings, TrayMenu menu, UpdateService updates, WarningService warnings, ViewFiles files,
+        Reports reports)
     {
-        _reports = reports;
+        (_reports, _warnings) = (reports, warnings);
         (_settings, _menu, _updates, _files) = (settings, menu, updates, files);
         Text = T("AlmScape settings");
         Icon = AppInfo.Icon(SystemInformation.IconSize);
@@ -138,6 +140,8 @@ internal sealed partial class SettingsForm : Form
             languages = Texts.Languages.Select(language => new { id = language.Id, name = T(language.Name) }),
             languageChoice = _settings.Language,
             autostart = Autostart.Enabled,
+            warnings = _settings.Warnings,
+            warningsSaid = _warnings.Said,
             checkForUpdates = _settings.CheckForUpdates,
             autoUpdate = _settings.AutoUpdate,
             canInstall = UpdateService.CanInstall,
@@ -379,6 +383,8 @@ internal sealed partial class SettingsForm : Form
                 return Switch(value, on => Autostart.Set(on));
             case "checkForUpdates":
                 return Switch(value, on => _settings.CheckForUpdates = on);
+            case "warnings":
+                return Switch(value, on => _settings.Warnings = on);
             case "autoUpdate":
                 return Switch(value, on => (_settings.AutoUpdate, _settings.AutoUpdateAsked) = (on, true));
             case "coordinates":

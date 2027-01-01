@@ -140,6 +140,7 @@ function show() {
   for (const row of document.querySelectorAll('[data-custom]')) row.hidden = state.quality !== 'custom';
   $('battery').hidden = !state.loweredOnBattery;
   $('tmep').hidden = !state.tmep;
+  $('warningsSaid').textContent = state.warningsSaid;
   showTyped();
   // After showTyped, which shows whatever this copy can do at all.
   $('installUpdate').hidden = !state.newer || !state.canInstall;

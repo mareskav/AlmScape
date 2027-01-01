@@ -28,6 +28,7 @@
     <EmbeddedResource Include="web\**\*" Exclude="web\*-data.webp;web\*-normal.webp;web\*-paint.webp;web\*-relief.webp;web\*-shadow.webp" LogicalName="web/%(Filename)%(Extension)" />
     <EmbeddedResource Include="web\eibsee-*.webp" Exclude="web\eibsee-preview.webp" LogicalName="web/%(Filename)%(Extension)" />
     <EmbeddedResource Include="downloads.json" LogicalName="downloads.json" />
+    <EmbeddedResource Include="orp.json" LogicalName="orp.json" />
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="web/notices.txt" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="lang\*.json" LogicalName="lang/%(Filename)%(Extension)" />
