@@ -1283,6 +1283,12 @@ float shelf(vec2 t, float depth) {
   return weight > 0.0 ? sum / weight : depth;
 }
 
+// Metres from the shore at a place of the sea in the picture; land is the shore itself.
+float offshore(vec2 at) {
+  float depth = textureLod(uRelief, at, 0.0).g;
+  return uSea.y * (1.0 - depth) * (1.0 - depth) * (1.0 - textureLod(uData, at, 0.0).b);
+}
+
 vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   vec3 r = ray(t);
   float flatways = length(r.xy), slope = -r.z / flatways;
@@ -1302,6 +1308,32 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   float crest = 0.0;
   vec4 wind = uSea.x > 0.0 ? swells(place, pixel / down, crest) : ripples(place, pixel / down);
   float waves = wind.x, seen = wind.y, tilt = wind.z, rough = wind.w;
+  // Of the sea the picture has how close the shore is, as the root.
+  float off = uSea.y * (1.0 - depth) * (1.0 - depth);
+  // Near a shore or a rock the waves of the sea turn towards it and wrap round it, and behind it the water lies calmer.
+  float line = 0.0, lee = 0.0, facing = 0.0, swell = uSea.x * uSea.z;
+  if (uSea.x > 0.0) {
+    float apart = 7.0 + 9.0 * swell, reach = 10.0 + 22.0 * swell;
+    line = off / apart + uTime / 6.0 + 1.6 * noise(place / 24.0) + 0.5 * noise(place / 6.0);
+    if (off < reach) {
+      // Which way the shore lies, from how the distance to it changes a few pixels aside and nearer.
+      vec2 a = t + vec2(0.005, 0.0), b = t - vec2(0.0, 0.005);
+      vec3 ra = ray(a), rb = ray(b);
+      vec2 u = ra.xy * (uCameraZ - uLake) / max(-ra.z, 0.004) - place, v = rb.xy * (uCameraZ - uLake) / max(-rb.z, 0.004) - place;
+      float here = offshore(t), du = offshore(a) - here, dv = offshore(b) - here;
+      vec2 out_ = vec2(du * v.y - dv * u.y, dv * u.x - du * v.x) * sign(u.x * v.y - u.y * v.x);
+      float steep = length(out_);
+      float side = steep > 0.0 ? dot(out_ / steep, vec2(-0.34, -0.94)) : 0.0;      // the way the swell goes
+      float near = smoothstep(reach, 0.25 * reach, off);
+      lee = near * smoothstep(0.15, 0.85, side);
+      facing = near * smoothstep(0.15, 0.85, -side);
+      float bend = near * smoothstep(1.5, 5.0, apart * down / pixel);
+      waves = mix(waves, 0.55 * waves + (0.14 + 0.2 * swell) * cos(6.2832 * line), bend);
+      waves *= 1.0 - 0.6 * lee;
+      tilt *= 1.0 - 0.45 * lee;
+    }
+  }
+
   // A strong wind ruffles a sheltered lake as well.
   float calm = uShelter * smoothstep(30.0, 10.0, length(uBreeze));
   tilt *= 1.0 - calm;
@@ -1351,8 +1383,6 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     // What light comes back out of the water: over the shallows that of the ground, and then ever deeper blue and green.
     float murk = 1.0 - exp(-3.0 * depth);
     vec3 own = mix(mix(uWater, vec3(0.20, 0.22, 0.16), 0.65), uWater, murk);
-    // Of the sea the picture has how close the shore is, as the root.
-    float off = uSea.y * (1.0 - depth) * (1.0 - depth);
     // Light shines through the tops of the waves.
     if (uSea.x > 0.0) own = mix(uShallow, uWater, 1.0 - exp(-3.5 * off / uSea.y)) + uShallow * (uTropic > 0.0 ? 0.55 : 1.6) * max(waves, 0.0) * uSea.x;
     if (uTropic > 0.0) {
@@ -1376,8 +1406,7 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     col = mix(own, mirrored, fresnel);
     if (uSea.x > 0.0) {
       // Lines of surf come in over the shallows, and foam stays along the shore; farther out the wind tears white crests off the waves.
-      float swell = uSea.x * uSea.z, wide = 5.0 + 34.0 * swell;
-      float line = off / (7.0 + 9.0 * swell) + uTime / 6.0 + 1.6 * noise(place / 24.0) + 0.5 * noise(place / 6.0);
+      float wide = 5.0 + 34.0 * swell;
       float lull = noise(vec2(floor(line) * 7.3, 0.0) + place / 19.0);
       // The picture has the distance from the shore in steps, which a sharp front would trace.
       float share = pow(1.0 - fract(line), 2.5) * smoothstep(0.0, 0.16, fract(line)) * smoothstep(wide, 0.25 * wide, off) * smoothstep(0.75 - 0.8 * swell, 1.0 - 0.6 * swell, lull + 0.25);
@@ -1387,6 +1416,8 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
       float caps = 0.45 * uSea.x * smoothstep(0.18, 0.75, uSea.x);
       share = max(share, (uTropic > 0.0 ? 0.6 : 1.1) * smoothstep(0.24 - 0.34 * caps, 0.40 - 0.34 * caps, crest) * smoothstep(0.0, 0.1, caps));
       share = max(share, 0.35 * caps * (1.0 - seen));
+      // Where a wave runs into a rock it turns white, and in its lee hardly any foam is left.
+      share = max(share * (1.0 - 0.7 * lee), facing * smoothstep(3.0 + 6.0 * swell, 0.0, off) * pow(1.0 - fract(line), 3.0) * (0.35 + 0.65 * swell));
       float foam = lace(place, min(share, 1.0), pixel / down);
       col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), 0.9 * foam);
     }
@@ -2149,7 +2180,7 @@ void main() {
   color = vec4(finish(precipitation(lit, 3, 4, day, vec3(0.0)), 1.0, day), 1.0) * min(alpha, 0.9);
 }`;
 
-// Drops that leap where a stream falls down a step or runs against a rock: thrown up in bursts, no two alike, and back
+// Drops that leap where a stream falls down a step or runs against a rock, or the sea against its rocks: thrown up in bursts, no two alike, and back
 // in the water as soon as gravity will have them. A few are lobes of water that are
 // torn as they rise, and one is a puff of the finest spray.
 export const MOST_SPLASHES = 48, DROPS = 48;
@@ -2169,11 +2200,20 @@ void main() {
   int place = gl_InstanceID / ${DROPS}, drop = gl_InstanceID % ${DROPS};
   vec3 foot = uPlaces[place];
   vec2 leap = uLeaps[place];
-  bool puff = drop == 0, lobe = drop > 0 && drop < 10;
+  bool sea = uSea.x > 0.0, puff = drop == 0, lobe = drop > 0 && drop < (sea ? 30 : 10);
+  // The sea throws them up as a wave arrives, as its surf is timed, the higher the more it swells.
+  float surge = smoothstep(0.05, 0.75, uSea.x * uSea.z), big = sea ? max(1.0, 3.0 * leap.x) : 1.0;
+  if (sea) leap.x *= 0.15 + 2.8 * surge;
   // Three bursts at a time, each in its own time.
   float group = float(drop % 3), lasts = puff ? 1.4 : 0.55 + 0.25 * hash(foot.xy + group), turn = uTime / lasts + 9.0 * hash(foot.yx + group);
+  float every = lasts;
+  if (sea) {
+    every = 6.0;
+    lasts = puff ? 2.4 : 1.6;
+    turn = uTime / every + 1.6 * noise(foot.xy / 24.0) + 0.5 * noise(foot.xy / 6.0) - 0.03 * group;
+  }
   vec2 now = vec2(floor(turn), float(place) * 3.0 + group), own = now * 1.37 + float(drop) * vec2(0.73, 2.11);
-  float force = hash(now), age = fract(turn) * lasts - 0.12 * hash(own + 3.0);
+  float force = hash(now), age = fract(turn) * every - 0.12 * hash(own + 3.0);
   // A good many small ones, few that leap.
   float up = sqrt(19.6 * leap.x * (0.3 + 1.9 * force * force) * (0.15 + 0.85 * hash(own + 5.0))) * (lobe ? 0.7 : 1.0);
   vec3 speed = vec3((hash(own + 7.0) - 0.5) * 0.9 * up, -0.45 * up * hash(own + 11.0), up);
@@ -2181,13 +2221,15 @@ void main() {
   float spot = (hash(now + 29.0) * 2.0 - 1.0) * leap.y;
   vec3 p = foot + vec3(mix(spot, (hash(own + 13.0) * 2.0 - 1.0) * leap.y, 0.35), 0.2 * (hash(own + 17.0) - 0.5), 0.0);
   float radius = lobe ? mix(0.025, 0.060, hash(own + 19.0)) * (0.6 + 1.2 * age) : mix(0.006, 0.020, pow(hash(own + 19.0), 3.0));
-  alpha = lobe ? 0.75 * smoothstep(lasts, 0.4 * lasts, age) : 0.9;
+  alpha = lobe ? (sea ? 0.95 : 0.75) * smoothstep(lasts, 0.4 * lasts, age) : 0.9;
   torn = lobe ? 40.0 * hash(own + 23.0) + 1.0 : 0.0;
+  // Off a big rock far away not drops are seen but whole heads of water.
+  radius *= sea && lobe ? 2.2 * big : big;
   if (puff) {
     p += vec3(0.25 * uWind / 3.6 * age, 0.0, 0.10 + 0.25 * age);
     speed = vec3(0.0, 0.0, 0.01);
-    radius = 0.12 + 0.25 * age;
-    alpha = 0.9 * min(leap.x, 0.25) * sin(3.14 * clamp(age / 1.3, 0.0, 1.0));
+    radius = (0.12 + 0.25 * age) * big * (sea ? 1.6 : 1.0);
+    alpha = (sea ? 0.35 * surge : 0.9 * min(leap.x, 0.25)) * sin(3.14 * clamp(age / (lasts - 0.1), 0.0, 1.0));
   } else {
     p += speed * age - vec3(0.0, 0.0, 4.9 * age * age);
     speed.z -= 9.8 * age;
@@ -2200,7 +2242,7 @@ void main() {
   course = reach > 1e-5 ? course * p.y / reach : vec2(0.0, 1.0);
   float shown = max(radius, 0.75 * pixel);
   alpha *= radius / shown * (puff ? 1.0 : (radius + shown) / (radius + shown + 0.5 * reach));
-  if (age < 0.0 || p.z < foot.z - 0.02) alpha = 0.0;
+  if (age < 0.0 || age > lasts || p.z < foot.z - 0.02) alpha = 0.0;
   inside = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec2 at = mid + (course * inside.y * (shown + 0.5 * reach) + vec2(course.y, -course.x) * inside.x * shown) / p.y;
   vec2 t = vec2(0.5 + at.x / (2.0 * uTanHalf), uHorizon + at.y * PICTURE / (2.0 * uTanHalf)), scale = pictureScale();
