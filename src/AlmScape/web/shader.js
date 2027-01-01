@@ -752,7 +752,7 @@ vec4 upended(vec2 t, vec2 ripple) {
 // How strong a window looks from afar: it covers ever less of the eye, which only partly makes up for it.
 // Those of a house within 60 m are seen whole.
 float reach(float away) {
-  return pow(min(60.0 / away, 1.0), 0.25);
+  return pow(min(60.0 / away, 1.0), 0.4);
 }
 
 // The light of the room behind a pane at this point, black where no one is home.
