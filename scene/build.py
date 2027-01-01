@@ -930,7 +930,7 @@ def boulders(x, y, z, stones):
         ahead, half = dice.uniform(110, 420), dice.uniform(7, 15)
         all_.append((np.interp(ahead, *zip(*beaches.LAGOON)) - dice.uniform(38, 210), ahead, half, half * 0.8, half * dice.uniform(1.8, 2.6), dice.uniform(0, 3), 0))
     balls = {}
-    for detail in (5, 7):
+    for detail in (5, 6, 7):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail)
         ball = bpy.context.object.data
         points = np.empty(len(ball.vertices) * 3, dtype=np.float32)
@@ -938,9 +938,14 @@ def boulders(x, y, z, stones):
         balls[detail] = ball, points.reshape(-1, 3)
         bpy.data.objects.remove(bpy.context.object)
     for number, (aside, ahead, half, deep, high, turn, near) in enumerate(all_):
-        ball, points = balls[7 if near and half > 2 else 5]
+        ball, points = balls[(7 if half > 2 else 6) if near else 5]
         mesh = ball.copy()
-        mesh.vertices.foreach_set("co", beaches.granite(points, (half, deep, high), 200 + number).astype(np.float32).ravel())
+        # Only the near ones show their runnels and splits.
+        shape, cut = (beaches.weathered(points, (half, deep, high), 200 + number) if near
+                      else (beaches.granite(points, (half, deep, high), 200 + number), None))
+        mesh.vertices.foreach_set("co", shape.astype(np.float32).ravel())
+        if near:
+            mesh.attributes.new("groove", "FLOAT", "POINT").data.foreach_set("value", cut.astype(np.float32))
         mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), dtype=bool))
         mesh.materials.clear()
         mesh.materials.append(stones)
@@ -1179,7 +1184,9 @@ def materials(kind, classes, lie):
                     worn = m.math("ADD", m.math("MULTIPLY", streaks, 0.55), m.math("MULTIPLY", blotches, 0.45))
                     tone = m.math("ADD", m.math("MULTIPLY", even, m.math("SUBTRACT", 1, rock)),
                                   m.math("MULTIPLY", rock, m.math("ADD", 0.62, m.math("MULTIPLY", m.math("SUBTRACT", worn, 0.5), 3.4))))
-                    if m is not stones:
+                    if m is stones:
+                        tone = m.math("SUBTRACT", tone, m.math("MULTIPLY", m.attribute("groove", "GEOMETRY"), 0.16))
+                    else:
                         hold = m.ground(lie)[0]
                         # Sand has no tone. The picture says instead how high above the water it lies, exactly enough for the waves to run up.
                         xyz = m.node("ShaderNodeSeparateXYZ")

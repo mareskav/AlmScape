@@ -261,6 +261,35 @@ def granite(vertices, half, seed):
     return p
 
 
+def weathered(vertices, half, seed):
+    """A boulder as granite() makes it, each with a shape of its own, cut by sharp runnels from the crown, a split or
+    two and a hollow at its foot. Also how deep in a cut every point lies, 0..1."""
+    dice = np.random.default_rng(seed + 1000)
+    p = granite(vertices, half, seed)
+    n = vertices / np.linalg.norm(vertices, axis=1)[:, None]
+    radius = math.sqrt(half[0] * half[1])
+    # Some widen to the top and some narrow, and none is a clean ball.
+    rise = np.clip(p[:, 2] / (0.62 * half[2]) - 0.6, -1.0, 1.0)
+    p[:, :2] *= ((1 + dice.uniform(-0.18, 0.08) * rise) * (1 + 0.24 * (noise3(n * 1.4 + 31, seed + 5) - 0.5)))[:, None]
+    p[:, 2] *= 1 + 0.20 * (noise3(n * 1.9 + 47, seed + 6) - 0.5)
+    around = np.arctan2(p[:, 1], p[:, 0])
+    ring = np.column_stack([np.cos(around), np.sin(around), 0.07 * p[:, 2] / half[2]])
+    # Runnels: narrow, with sharp ridges between them, on some sides only.
+    wave = noise3(ring * 2.4 * radius ** 0.6 + 60, seed + 7) + 0.08 * (noise3(n * 7.0 + 3, seed + 8) - 0.5)
+    run = np.maximum(1 - np.abs(wave - 0.5) / 0.10, 0) * np.clip(1.5 - 1.5 * np.abs(n[:, 2] - 0.25), 0, 1)
+    run *= np.clip(3.0 * noise3(n * 1.3 + 71, seed + 9) - 1.2, 0, 1)
+    crack = 0.0
+    for upright in (0.25, 1.6)[:1 + (dice.random() < 0.6)]:
+        way = dice.normal(size=3) * (1, 1, upright)
+        way /= np.linalg.norm(way)
+        off = n @ way - dice.uniform(-0.35, 0.45) + 0.16 * (noise3(n * 2.8 + 13, seed + 10) - 0.5)
+        crack = np.maximum(crack, np.maximum(1 - np.abs(off) / 0.032, 0))
+    foot = np.exp(-((p[:, 2] - 0.15 - 0.10 * half[2]) / (0.10 * half[2])) ** 2) * (0.4 + noise3(n * 2.5 + 19, seed + 11))
+    inward = radius * (0.060 * run + 0.040 * crack + 0.07 * foot)
+    p[:, :2] *= (1 - inward / np.maximum(np.hypot(p[:, 0], p[:, 1]), 0.35 * radius))[:, None]
+    return p, np.clip(np.maximum.reduce([0.7 * run, crack, 0.6 * foot]), 0, 1)
+
+
 def coconut(lean, fronds, seed, parts=20):
     """A coconut palm one unit high that leans along x: the points and faces of its trunk, and those of its crown."""
     dice = random.Random(seed)

@@ -940,6 +940,28 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float wet = smoothstep(0.55 + 1.2 * uSea.x * uSea.z, 0.12, above + 0.25 * (wide - 0.5));
     vec3 dryer = uSand * (0.80 + 0.16 * wide + 0.16 * close * (grain - 0.5));
     albedo = mix(albedo, dryer * mix(vec3(1.0), vec3(0.62, 0.60, 0.56), max(wet, 0.8 * uRain)), under);
+    float close_ = under * (1.0 - smoothstep(14.0, 34.0, away));
+    if (close_ > 0.0) {
+      // Where on the beach: metres to the right of the camera and ahead of it, and across and along the shore.
+      vec2 at = view.xy * (uCameraZ - uLake - above) / max(-view.z, 0.05);
+      vec2 place = vec2(dot(at, vec2(0.97, 0.24)), dot(at, vec2(-0.24, 0.97)));
+      // Ripples that the water and the wind have left, clearer in some places than in others, and hollows of feet.
+      float phase = 14.0 * place.x + 5.0 * noise(place * vec2(0.9, 0.35)) + 1.8 * noise(at * 2.3);
+      float ripple = close_ * smoothstep(0.25, 0.65, noise(at * 0.22 + 7.0));
+      vec2 hollow = vec2(noise(at * 2.4 + vec2(0.18, 0.0)) - noise(at * 2.4 - vec2(0.18, 0.0)), noise(at * 2.4 + vec2(0.0, 0.18)) - noise(at * 2.4 - vec2(0.0, 0.18)));
+      vec2 slope = vec2(0.97, 0.24) * 0.55 * ripple * cos(phase) + hollow * 0.55 * close_ * (1.0 - wet);
+      vec3 ahead = direction(0.0, uHeading);
+      n = normalize(n + vec3(ahead.y, -ahead.x, 0.0) * slope.x + ahead * slope.y);
+      albedo *= 1.0 - 0.17 * ripple * smoothstep(0.2, -0.9, sin(phase));
+      // The tide line: a broken band of weed and rubbish where the last high water reached.
+      float line = 0.62 + 1.2 * uSea.x * uSea.z + 0.16 * (noise(vec2(place.y * 0.23, 3.0)) - 0.5);
+      float band = smoothstep(0.11, 0.025, abs(above - line));
+      // Shreds, not puddles: grains of several sizes, thicker here and gone there.
+      float shreds = 0.35 * noise(at * 3.5) + 0.35 * noise(at * 11.0) + 0.30 * noise(place * vec2(34.0, 19.0));
+      float clumps = smoothstep(0.49, 0.58, shreds) * smoothstep(0.08, 0.45, noise(vec2(place.y * 0.5, 11.0)));
+      albedo = mix(albedo, vec3(0.075, 0.068, 0.030) * (0.5 + noise(at * 23.0)), 0.85 * close_ * band * clumps);
+      albedo = mix(albedo, vec3(0.28, 0.22, 0.14), 0.5 * close_ * smoothstep(0.18, 0.0, abs(above - line)) * smoothstep(0.55, 0.75, noise(at * 7.0 + 31.0)));
+    }
   }
   if (uFields > 0.0) {
     // The tone says what grows on a field: ploughed earth, young crops, grass or ripe grain.
