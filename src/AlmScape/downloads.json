@@ -372,28 +372,28 @@
   "spis": [
     {
       "file": "spis-data.webp",
-      "size": 300424,
-      "sha256": "d2d1c7620c6372f0c04a9f71513d6af91abfa74d4c42ff7384bcd866d9a13e0d"
+      "size": 315342,
+      "sha256": "703f95dd42ce532a26f9220bcd7423473ce933186a98a9b2fe5faaa2b8042344"
     },
     {
       "file": "spis-normal.webp",
-      "size": 350942,
-      "sha256": "38e8006714c36d0815acd5ffd400f7b65d1f5dc879aae623428ae9b24d606bf7"
+      "size": 322956,
+      "sha256": "45d6aa1c09a062bbd2ed5f9363cd70d2fea2a3abc29bfe6e4581497cfbf8774a"
     },
     {
       "file": "spis-paint.webp",
-      "size": 97208,
-      "sha256": "e68a4bae27f67d33e5dac3846c22b826c244df420bb7a76f678970aaaa10e3c5"
+      "size": 117814,
+      "sha256": "a4525f9622e178573b94eef5ba6f98ff49679d152eb437caa9ab89d57a8e1077"
     },
     {
       "file": "spis-relief.webp",
-      "size": 203520,
-      "sha256": "60eab24c04a63a34c8242a3fb474db7d24e1715f93295089aea71cec147ae565"
+      "size": 223552,
+      "sha256": "d08951a52442c6a73cd4c095e16651dbee43be239d55b06c5c66ba6d61a73867"
     },
     {
       "file": "spis-shadow.webp",
-      "size": 326958,
-      "sha256": "61c5dbe2658202e111569e1f2c781e558b6b30333ed01cae0353607aeb045c5c"
+      "size": 381792,
+      "sha256": "61e4c59edbd9d5c5a4db628791f8bcc91175ee7e929d0744af13acc82e7706b1"
     }
   ],
   "strbskepleso": [

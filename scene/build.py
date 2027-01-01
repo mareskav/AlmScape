@@ -546,7 +546,7 @@ def shape(x, y, z, strips):
         w = smooth(top + side, top, away)
         z = z * (1 - w) + (level + 5 * (fractal(x, y, 22, 3, 56) - 0.5) * smooth(0, 10, away - 4)) * w
         near = np.minimum(near, away - top)
-        roof = np.maximum(roof, level + 1.5 - np.maximum(away - top, 0) * (1.0 if rocky else 0.35))
+        roof = np.maximum(roof, level + 1.5 - np.maximum(away - top, 0) * (1.0 if side < 30 else 0.35))
         if rocky:
             # Grass keeps to some of its ledges.
             crag = np.maximum(crag, w * smooth(0.36, 0.52, fractal(x, y, 16, 3, 58)) * smooth(-7, 1, away - top))
@@ -1195,6 +1195,8 @@ PAINTS = {
     "light": ((0.500, 0.495, 0.480), (0.400, 0.400, 0.395), None, 0.8),
     "stone": ((0.385, 0.360, 0.310), (0.270, 0.258, 0.232), ("rubble", 0.24, 0.40, 0.6, 0.035), 1.0),
     "lime": ((0.600, 0.565, 0.490), (0.450, 0.420, 0.360), ("ruin", 0.44, 0.78, 0.60, 0.070), 1.15),
+    "travertine": ((0.860, 0.820, 0.720), (0.680, 0.640, 0.550), ("masonry", 0.27, 0.42, 0.40, 0.045), 0.4),
+    "cliff": ((0.690, 0.665, 0.600), (0.400, 0.385, 0.345), ("crag", 1.3, 3.0, 0.3, 0.5), 0.0),       # the rock it is quarried from
     "limed": ((0.800, 0.785, 0.745), (0.760, 0.745, 0.705), ("coat", 0.32, 0.48, 0.10, 0.034), 0.6),       # and limed again every spring
     "ochre": ((0.660, 0.520, 0.330), (0.520, 0.415, 0.275), ("ruin", 0.38, 0.62, 0.34, 0.060), 0.9),      # the sandstone of La Mancha
     "clay": ((0.390, 0.240, 0.150), (0.290, 0.195, 0.135), ("pan", 0.33, 0.25, 0.5, 0.045), 1.0),        # and its sunburnt tiles
@@ -1312,7 +1314,16 @@ def finish(m, role):
     kind, tall, wide, differ, depth = PAINTS[role][2]
     vector, along, up, high = facade(m)
     here = m.geometry.outputs["Position"]
-    if kind in ("rubble", "ruin", "coat", "flaking"):
+    if kind == "crag":
+        # Beds that dip to one side, and cracks across them.
+        bent = m.vector("ADD", vector, m.vector("MULTIPLY", m.grey(m.noise(here, 0.35, 4, 0.6)), (2.5, 2.5, 0.0)))
+        beds = m.noise(m.vector("ADD", m.vector("MULTIPLY", bent, (0.45, 1.0, 0.0)), m.vector("MULTIPLY", m.grey(along), (0.0, 0.45, 0.0))), 1.5, 5, 0.66)
+        knobs = m.noise(here, 0.9, 7, 0.68)
+        cracks = ramp(m, m.math("ABSOLUTE", m.math("SUBTRACT", m.noise(m.vector("MULTIPLY", here, (1.0, 1.0, 0.35)), 0.55, 5, 0.6), 0.5)), 0.022, 0.0)
+        height = m.math("SUBTRACT", m.math("ADD", m.math("MULTIPLY", beds, 0.8), m.math("MULTIPLY", knobs, 1.5)), m.math("MULTIPLY", cracks, 0.5))
+        shade = m.math("MULTIPLY", m.math("ADD", 0.62, m.math("MULTIPLY", m.math("ADD", beds, knobs), 0.42)), m.math("SUBTRACT", 1.0, m.math("MULTIPLY", cracks, 0.5)))
+        return shade, cracks, m.math("MULTIPLY", height, depth)
+    if kind in ("rubble", "ruin", "masonry", "coat", "flaking"):
         # Laid by eye: no course is quite level.
         for axis, seed in enumerate((1.7, 9.3)):
             bent = m.math("MULTIPLY", m.math("SUBTRACT", m.noise(m.vector("ADD", vector, (seed, seed, seed)), 0.8, 3, 0.55), 0.5), 0.6)
@@ -1327,7 +1338,7 @@ def finish(m, role):
             hollow = m.noise(m.vector("ADD", here, (7, 7, 7)), 0.33, 6, 0.62)
             shade = m.math("MULTIPLY", shaded(m, each, joint, differ, 0.42), m.math("ADD", 0.52, m.math("MULTIPLY", hollow, 0.96)))
             return shade, joint, m.math("ADD", m.math("MULTIPLY", height, depth), m.math("MULTIPLY", hollow, 0.8))
-        if kind == "rubble":
+        if kind in ("rubble", "masonry"):
             return shaded(m, each, joint, differ, 0.42), joint, m.math("MULTIPLY", height, depth)
         # A coat of lime over the stones: they only just show through it, and it waves by itself.
         wave = m.math("ADD", m.math("MULTIPLY", m.noise(here, 0.9, 4, 0.55), 1.8), m.math("MULTIPLY", height, 0.18))
@@ -1390,7 +1401,7 @@ def paint(m, role):
     spread = blend(m, one, two, luck)
     if courses:
         shade, joint, _ = finish(m, role)
-    if kind in ("rubble", "ruin", "bond", "pan", "lap") and role != "white":
+    if kind in ("rubble", "ruin", "masonry", "bond", "pan", "lap") and role != "white":
         # No two of its pieces came out of the same clay or the same bed.
         spread = blend(m, spread, m.vector("ADD", m.vector("MULTIPLY", one, (0.5, 0.5, 0.5)), m.vector("MULTIPLY", two, (0.5, 0.5, 0.5))), 0.5)
         spread = blend(m, spread, two, m.math("MULTIPLY", m.noise(m.vector("ADD", here, (5, 1, 8)), 0.8, 4, 0.6), 0.8))
@@ -1398,6 +1409,22 @@ def paint(m, role):
         spread = blend(m, spread, (0.40, 0.37, 0.32), m.math("MULTIPLY", joint, 0.75))
     if kind == "log":
         spread = blend(m, spread, (0.46, 0.43, 0.36), joint)
+    if kind == "masonry":
+        # Rooms that are gone have left their plaster on it, and mended places their brick; the tops are weathered grey.
+        here2 = m.vector("ADD", here, (17, 29, 5))
+        rooms, mends = m.noise(here2, 0.16, 6, 0.62), m.noise(m.vector("MULTIPLY", here2, (1.0, 1.0, 2.2)), 0.23, 6, 0.66)
+        spread = blend(m, spread, (0.640, 0.520, 0.350), m.math("MULTIPLY", ramp(m, rooms, 0.58, 0.66), 0.55))
+        spread = blend(m, spread, (0.380, 0.190, 0.115), m.math("MULTIPLY", ramp(m, mends, 0.67, 0.71), 0.65))
+        spread = blend(m, spread, (0.330, 0.325, 0.300), m.math("MULTIPLY", ramp(m, m.noise(m.vector("MULTIPLY", vector, (0.55, 0.16, 0.0)), 1.0, 6, 0.66), 0.54, 0.74), 0.45))
+    if kind == "crag":
+        # White where a piece fell off it lately, else grey with lichen, with rust below the cracks and grass on its ledges.
+        old = m.noise(m.vector("ADD", here, (41, 3, 17)), 0.28, 7, 0.68)
+        spread = blend(m, one, two, ramp(m, old, 0.40, 0.62))
+        spread = blend(m, spread, (0.480, 0.330, 0.190), m.math("MULTIPLY", ramp(m, m.noise(m.vector("MULTIPLY", here, (1.0, 1.0, 0.4)), 0.30, 5, 0.6), 0.58, 0.72), 0.5))
+        upright = m.node("ShaderNodeSeparateXYZ")
+        m.feed(upright.inputs[0], m.geometry.outputs["Normal"])
+        green = ramp(m, m.math("ADD", upright.outputs["Z"], m.math("MULTIPLY", m.noise(m.vector("ADD", here, (9, 4, 1)), 0.5, 5, 0.65), 0.9)), 0.98, 1.12)
+        spread = blend(m, spread, (0.120, 0.150, 0.045), m.math("MULTIPLY", green, 0.9))
     if kind == "flaking":
         spread = blend(m, spread, (0.30, 0.265, 0.21), bare(m))
     if dirt:
@@ -1407,7 +1434,7 @@ def paint(m, role):
         bright = one[1] > 0.45
         for pattern, much in ((spots, 0.7 if bright else 0.9), (runs, 0.6), (broad, 0.7 if bright else 0.9)):
             shade = m.math("MULTIPLY", shade, m.math("ADD", m.math("MULTIPLY", pattern, much * dirt), 1 - 0.5 * much * dirt))
-        if kind in ("rubble", "ruin", "pan", "lap", "straw", "coat", "flaking") and role != "white":
+        if kind in ("rubble", "ruin", "masonry", "pan", "lap", "straw", "coat", "flaking") and role != "white":
             # Grey lichen, and moss where the water stays.
             old = m.noise(m.vector("ADD", here, (41, 3, 17)), 1.3, 6, 0.72)
             spread = blend(m, spread, (0.26, 0.255, 0.215), m.math("MULTIPLY", ramp(m, old, 0.50, 0.74), {"red": 0.22, "tile": 0.3}.get(role, 0.12 if bright else 0.45)))
@@ -1624,7 +1651,7 @@ def raise_buildings(found, materials_of, z):
                                         for (px, py, _), p in zip(vertices[first:], points)]
                 # Round a tower or a cone the courses run on from face to face.
                 mid = round_ = None
-                if len(sides) >= 80 and role not in SHAPED:
+                if len(sides) >= 80 and role not in SHAPED and len(points[0]) == 3:
                     mid = sum((Vector(p) for p in points), Vector()) / len(points)
                     round_ = sum(math.hypot(p[0] - mid.x, p[1] - mid.y) for p in points) / len(points)
                 for side in sides:
