@@ -109,5 +109,28 @@ internal static class WarningChecks
 
         Abroad(check);
         Named(check);
+        OpenWeather(check);
+    }
+
+    private static void OpenWeather(Action<string, bool> check)
+    {
+        var asked = new List<string>();
+        var start = Now.ToUnixTimeSeconds();
+        Task<string> Get(string address)
+        {
+            asked.Add(address);
+            return Task.FromResult(address.Contains("/current?")
+                ? """{"data":[{"alerts":["a","b","old"]}]}"""
+                : address.Contains("/alert/a?") ? $$"""{"sender_name":"NWS","event":"Wind","start":{{start}},"end":{{start + 3600}}}"""
+                : address.Contains("/alert/b?") ? $$"""{"sender_name":"NWS","event":"","start":{{start + 60}},"end":{{start + 7200}},"tags":["Flood"]}"""
+                : $$"""{"sender_name":"Gone","event":"Fog","start":{{start - 7200}},"end":{{start - 3600}}}""");
+        }
+        var known = new Dictionary<string, System.Text.Json.Nodes.JsonNode>();
+        var (warnings, senders) = OpenWeatherAlerts.FetchAsync(Get, known, 40.7, -74, "k", Now).Result;
+        check("OpenWeatherMap: what has not ended, an unnamed one by its kind",
+            warnings.Select(warning => warning.Event).SequenceEqual(["Wind", "Flood"]));
+        check("and it names who issued them", senders == "NWS");
+        OpenWeatherAlerts.FetchAsync(Get, known, 40.7, -74, "k", Now).Wait();
+        check("each warning is asked for only once", asked.Count == 5);
     }
 }

@@ -130,7 +130,7 @@ function show() {
   showGroups();
   showMini(); // after the corners are made, as it hides the one it covers
   const lists = { ...state.lists, language: state.languages };
-  const chosen = { provider: state.provider, language: state.languageChoice };
+  const chosen = { provider: state.provider, language: state.languageChoice, warningSource: state.warningSource };
   for (const select of document.querySelectorAll('select[data-list]')) {
     choices(select, lists[select.dataset.list], ({ id, name }) => new Option(name, id));
     select.value = chosen[select.dataset.list];
@@ -284,7 +284,9 @@ function showTyped() {
     // What is being typed stays until it is saved or given up.
     if (!input.dataset.typed) input.value = state[input.dataset.save] ?? '';
   }
-  for (const part of document.querySelectorAll('[data-provider]')) part.hidden = state.provider !== part.dataset.provider;
+  // Warnings of OpenWeatherMap take its key, whoever gives the weather.
+  const needed = [state.provider, state.warnings && state.warningSource];
+  for (const part of document.querySelectorAll('[data-provider]')) part.hidden = !needed.includes(part.dataset.provider);
   for (const element of document.querySelectorAll('[data-has]')) element.hidden = !state[element.dataset.has];
   $('shownAddress').textContent = state.shownAddress ?? '';
 

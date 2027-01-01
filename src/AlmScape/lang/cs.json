@@ -257,5 +257,11 @@
   "{0}, orange level": "{0} (oranžový stupeň)",
   "{0}, red level": "{0} (červený stupeň)",
   "{0}, issued {1}, www.meteoalarm.org": "{0}, vydáno {1}, www.meteoalarm.org",
-  "Time delays between this app and www.meteoalarm.org are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.": "Mezi touto aplikací a www.meteoalarm.org může docházet ke zpoždění. Nejaktuálnější výstražné informace zveřejňované zúčastněnými národními meteorologickými a hydrologickými službami najdete na www.meteoalarm.org."
+  "Time delays between this app and www.meteoalarm.org are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.": "Mezi touto aplikací a www.meteoalarm.org může docházet ke zpoždění. Nejaktuálnější výstražné informace zveřejňované zúčastněnými národními meteorologickými a hydrologickými službami najdete na www.meteoalarm.org.",
+  "Source of warnings": "Zdroj výstrah",
+  "Weather warning": "Výstraha před počasím",
+  "Enter your OpenWeatherMap key.": "Zadej svůj klíč OpenWeatherMap.",
+  "OpenWeatherMap refused the key. It needs the One Call API subscription.": "OpenWeatherMap klíč odmítl. Potřebuje předplatné One Call API.",
+  "{0}, via OpenWeather": "{0}, přes OpenWeather",
+  "OpenWeatherMap covers places outside Europe too. It needs your key with the One Call API subscription, whose calls over the free daily limit are paid; the location, rounded to about a kilometre, is sent to it.": "OpenWeatherMap pokrývá i místa mimo Evropu. Potřebuje tvůj klíč s předplatným One Call API, u kterého se dotazy nad bezplatný denní limit platí; poloha zaokrouhlená zhruba na kilometr se mu posílá."
 }

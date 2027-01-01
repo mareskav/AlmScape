@@ -141,6 +141,7 @@ internal sealed partial class SettingsForm : Form
             languageChoice = _settings.Language,
             autostart = Autostart.Enabled,
             warnings = _settings.Warnings,
+            warningSource = _settings.WarningSource,
             warningsSaid = _warnings.Said,
             checkForUpdates = _settings.CheckForUpdates,
             autoUpdate = _settings.AutoUpdate,
@@ -155,6 +156,7 @@ internal sealed partial class SettingsForm : Form
                 season = Named(Settings.Seasons),
                 weather = Named(WeatherService.Modes),
                 provider = Named(WeatherService.Providers),
+                warningSource = Named(Settings.WarningSources),
                 forecastCard = Named(Settings.Corners),
                 forecastView = Named(Settings.ForecastViews),
                 rotation = Named(Settings.Rotations),
@@ -415,6 +417,8 @@ internal sealed partial class SettingsForm : Form
                 return Switch(value, on => Autostart.Set(on));
             case "checkForUpdates":
                 return Switch(value, on => _settings.CheckForUpdates = on);
+            case "warningSource":
+                return One(Settings.WarningSources, value, id => _settings.WarningSource = id);
             case "warnings":
                 return Switch(value, on => _settings.Warnings = on);
             case "autoUpdate":

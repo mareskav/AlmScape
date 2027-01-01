@@ -257,5 +257,11 @@
   "{0}, orange level": "{0} (nivel naranja)",
   "{0}, red level": "{0} (nivel rojo)",
   "{0}, issued {1}, www.meteoalarm.org": "{0}, emitido {1}, www.meteoalarm.org",
-  "Time delays between this app and www.meteoalarm.org are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.": "Puede haber retrasos entre esta aplicación y www.meteoalarm.org. Para consultar los avisos más actualizados publicados por los Servicios Meteorológicos e Hidrológicos Nacionales participantes, visite www.meteoalarm.org."
+  "Time delays between this app and www.meteoalarm.org are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.": "Puede haber retrasos entre esta aplicación y www.meteoalarm.org. Para consultar los avisos más actualizados publicados por los Servicios Meteorológicos e Hidrológicos Nacionales participantes, visite www.meteoalarm.org.",
+  "Source of warnings": "Fuente de los avisos",
+  "Weather warning": "Aviso meteorológico",
+  "Enter your OpenWeatherMap key.": "Introduce tu clave de OpenWeatherMap.",
+  "OpenWeatherMap refused the key. It needs the One Call API subscription.": "OpenWeatherMap rechazó la clave. Necesita la suscripción One Call API.",
+  "{0}, via OpenWeather": "{0}, a través de OpenWeather",
+  "OpenWeatherMap covers places outside Europe too. It needs your key with the One Call API subscription, whose calls over the free daily limit are paid; the location, rounded to about a kilometre, is sent to it.": "OpenWeatherMap también cubre lugares fuera de Europa. Necesita tu clave con la suscripción One Call API, en la que se pagan las consultas que superen el límite diario gratuito; se le envía la ubicación redondeada a un kilómetro aproximadamente."
 }
