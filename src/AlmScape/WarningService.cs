@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -39,7 +40,8 @@ internal sealed partial class WarningService(Settings settings)
 
     private readonly HashSet<(string District, string Event, string Severity)> _told = [];
     private IReadOnlyList<Warning> _current = [];
-    private (double, double, string) _asked;
+    private (double, double, string, string, string) _asked;   // also the source and its key
+    private readonly Dictionary<string, JsonNode> _alerts = [];   // of OpenWeatherMap, by their number
     private (double, double) _located;
     private string? _district;
     private IReadOnlySet<string>? _codes;   // of the areas of MeteoAlarm holding the location
@@ -49,7 +51,7 @@ internal sealed partial class WarningService(Settings settings)
     private DateTime _nextFetch;
     private bool _fetching;
 
-    private enum State { Unknown, Known, Uncovered, Failed }
+    private enum State { Unknown, Known, Uncovered, Failed, NoKey, Refused }
 
     /// <summary>Whose warnings, the place and those not told of yet, and the page that says more.</summary>
     public event Action<string, string, IReadOnlyList<Warning>, string>? Found;
@@ -61,6 +63,8 @@ internal sealed partial class WarningService(Settings settings)
     {
         State.Uncovered => T("Warnings are only for places in Europe."),
         State.Failed => T("Could not check. See the log."),
+        State.NoKey => T("Enter your OpenWeatherMap key."),
+        State.Refused => T("OpenWeatherMap refused the key. It needs the One Call API subscription."),
         State.Known when _current.Count == 0 => T("No warning now for {0}.", Place),
         State.Known => $"{Place}: {Describe(_current)}" + (_source is null ? "" : $" — {_source}"),
         _ => T("Checking…"),
@@ -80,14 +84,21 @@ internal sealed partial class WarningService(Settings settings)
             _told.Clear();
             return;
         }
-        var asked = (Math.Round(settings.Latitude, 2), Math.Round(settings.Longitude, 2), Texts.Language);
+        var asked = (Math.Round(settings.Latitude, 2), Math.Round(settings.Longitude, 2), Texts.Language,
+            settings.WarningSource, settings.OpenWeatherMapKey);
         if (_fetching || (asked == _asked && DateTime.UtcNow < _nextFetch)) return;
         _fetching = true;
         try
         {
             if (asked != _asked) (_state, _current, _read) = (State.Unknown, [], "");
             (_asked, _nextFetch) = (asked, DateTime.UtcNow + Interval);
-            await FetchAsync(asked.Item1, asked.Item2, asked.Language);
+            if (asked.WarningSource == "openweathermap") await OpenWeatherAsync(asked.Item1, asked.Item2);
+            else await FetchAsync(asked.Item1, asked.Item2, asked.Language);
+        }
+        catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            _state = State.Refused;
+            Log.Write($"warnings: {error.Message}");
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException
             or XmlException or InvalidOperationException or FormatException or IOException
@@ -133,6 +144,26 @@ internal sealed partial class WarningService(Settings settings)
         {
             _state = State.Uncovered;
         }
+    }
+
+    private async Task OpenWeatherAsync(double latitude, double longitude)
+    {
+        // The district of another source no longer names the place, and its text no longer holds.
+        (_district, _source, _located) = (null, null, default);
+        var key = Secret.Reveal(settings.OpenWeatherMapKey);
+        if (key.Length == 0)
+        {
+            _state = State.NoKey;
+            return;
+        }
+        _nextFetch = DateTime.UtcNow + AbroadInterval;
+        var (warnings, senders) = await OpenWeatherAlerts.FetchAsync(Http.GetStringAsync, _alerts,
+            latitude, longitude, key, DateTimeOffset.Now);
+        _current = warnings;
+        Log.Write($"warnings: OpenWeatherMap, {_current.Count} in force");
+        _source = _current.Count == 0 ? null
+            : senders.Length == 0 ? "OpenWeather" : T("{0}, via OpenWeather", senders);
+        Tell(_source ?? "OpenWeather", FormattableString.Invariant($"owm {latitude} {longitude}"), OpenWeatherAlerts.Page);
     }
 
     private async Task CzechAsync(string district, string language, DateTimeOffset now)

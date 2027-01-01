@@ -21,6 +21,7 @@ internal sealed partial class Settings
     public bool FollowLocation { get; set; }           // asks Windows where the computer is, every few minutes
     /// <summary>Notify about weather warnings of ČHMÚ or MeteoAlarm; off, as in Czechia it sends the location to ČÚZK.</summary>
     public bool Warnings { get; set; }
+    public string WarningSource { get; set; } = "auto"; // or "openweathermap", of WarningSources
     public bool CheckForUpdates { get; set; } = true; // asks GitHub for the latest release
     public bool AutoUpdate { get; set; } = true;      // downloads and installs it, if the installer put this copy here
     public bool AutoUpdateAsked { get; set; }
@@ -93,6 +94,11 @@ internal sealed partial class Settings
     [
         ("off", "Off"), ("top-left", "Top left"), ("top-right", "Top right"),
         ("bottom-left", "Bottom left"), ("bottom-right", "Bottom right"),
+    ];
+
+    public static readonly (string Id, string Name)[] WarningSources =
+    [
+        ("auto", "Automatic"), ("openweathermap", "OpenWeatherMap (own key)"),
     ];
 
     public static readonly (string Id, string Name)[] Seasons =
@@ -216,6 +222,7 @@ internal sealed partial class Settings
         RenderScale = Math.Clamp(RenderScale, 0.25, 1);
         PauseWhenCovered = Math.Clamp(PauseWhenCovered, 0.05, 1);
         Provider = Known(Provider, WeatherService.Providers, defaults.Provider);
+        WarningSource = Known(WarningSource, WarningSources, defaults.WarningSource);
         OpenWeatherMapKey ??= "";
         CustomKey ??= "";
         CustomAddress = IsAddress(CustomAddress) ? CustomAddress : "";

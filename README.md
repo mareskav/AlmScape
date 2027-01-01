@@ -201,6 +201,7 @@ hand switches it off.
 | `SunAndMoonOnEveryView` | the Sun by day and the Moon by night on every background, wherever they really are | `false` |
 | `IceAtTheView` | lakes freeze by the temperature at their place instead of yours | `false` |
 | `Warnings` | notify about weather warnings of ČHMÚ (Czechia) or MeteoAlarm (elsewhere in Europe) | `false` |
+| `WarningSource` | `auto`, or `openweathermap` (own key) | `auto` |
 | `CloudsAtTheView` | fog and clouds by the weather at the background's place instead of yours | `false` |
 | `MonitorViews` | backgrounds by monitor device name where they differ from `View` | `{}` |
 | `Favourites` | starred backgrounds; when there are some, the tray menu offers only these | `[]` |
@@ -241,6 +242,12 @@ EUMETNET – MeteoAlarm,
 Time delays between this app and the [www.meteoalarm.org](https://www.meteoalarm.org) website are possible. For the
 most up-to-date awareness information as published by the participating National Meteorological and Hydrological
 Services, please refer to www.meteoalarm.org.
+
+**Source of warnings** can be switched from `Automatic`, as above, to **OpenWeatherMap**, which also covers places
+outside Europe. It needs your own key with the
+[One Call API subscription](https://openweathermap.org/price): calls over the free daily limit are paid. Every 8
+minutes AlmScape sends `api.openweathermap.org` the location, rounded to about a kilometre, and asks once for each
+warning named there. The notification names the service that issued it, as OpenWeather passes it on.
 
 With live weather and a switch for the weather at the background's place (the ice on lakes, or fog and clouds),
 AlmScape also asks `api.open-meteo.com` every 30 minutes for the weather at the places of all the backgrounds,
