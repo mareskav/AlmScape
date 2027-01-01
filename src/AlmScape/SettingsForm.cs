@@ -170,6 +170,9 @@ internal sealed partial class SettingsForm : Form
             cloudsAtTheView = _settings.CloudsAtTheView,
             // Dragged elsewhere, none of the corners is chosen, so that any of them can be.
             forecastCard = _settings.CardOffset is null || _settings.ForecastCard == "off" ? _settings.ForecastCard : "",
+            // Where the card stands, for the picture of it which can be dragged.
+            cardCorner = _settings.ForecastCard,
+            cardAt = _settings.CardOffset,
             forecastView = _settings.ForecastView,
             cardTransparency = _settings.CardTransparency,
             cardSize = _settings.CardSize,
@@ -246,6 +249,29 @@ internal sealed partial class SettingsForm : Form
         return true;
     }
 
+    /// <summary>Stars the backgrounds of the chosen kinds and shows one of them; none chosen stars none.</summary>
+    private void Like(JsonElement views)
+    {
+        var chosen = views.EnumerateArray().Select(view => view.GetString()).ToHashSet();
+        _settings.Favourites = [.. Views.All.Where(view => chosen.Contains(view.Id)).Select(view => view.Id)];
+        if (_settings.Favourites.Count == 0) return;
+        if (!_settings.Favourites.Contains(_settings.View)) _settings.View = _settings.Favourites[0];
+        // A monitor with a background of another kind goes back to the common one.
+        foreach (var monitor in _settings.MonitorViews.Where(pair => !_settings.Favourites.Contains(pair.Value)).Select(pair => pair.Key).ToList())
+            _settings.MonitorViews.Remove(monitor);
+    }
+
+    /// <summary>Takes a corner and the card's distance from its edges, as dragged on the picture of the screen.</summary>
+    private bool Place(JsonElement value)
+    {
+        var corner = value.GetProperty("corner").GetString();
+        var at = value.GetProperty("at");
+        if (corner == "off" || !Offers(Settings.Corners, corner) || at.GetArrayLength() != 2) return false;
+        _settings.ForecastCard = corner!;
+        _settings.CardOffset = [Math.Clamp(at[0].GetDouble(), 0, 1), Math.Clamp(at[1].GetDouble(), 0, 1)];
+        return true;
+    }
+
     private void Receive(JsonElement message)
     {
         switch (message.GetProperty("type").GetString())
@@ -267,6 +293,10 @@ internal sealed partial class SettingsForm : Form
                 Done(key);
                 // Switched on by hand: find the position at once, which also tells when Windows does not allow it.
                 if (key == "followLocation" && _settings.FollowLocation) _ = LocateAsync(following: true);
+                break;
+            case "likes":
+                Like(message.GetProperty("views"));
+                Changed?.Invoke();
                 break;
             case "search":
                 _ = SearchAsync(message.GetProperty("text").GetString());
@@ -329,6 +359,8 @@ internal sealed partial class SettingsForm : Form
                 return One(WeatherService.Providers, value, id => _settings.Provider = id);
             case "forecastCard":
                 return One(Settings.Corners, value, id => (_settings.ForecastCard, _settings.CardOffset) = (id, null));
+            case "cardPlace":
+                return Place(value);
             case "forecastView":
                 return One(Settings.ForecastViews, value, id => _settings.ForecastView = id);
             case "cardSize":

@@ -228,5 +228,19 @@
   "Czechia only. The location, rounded to about a kilometre, is sent to ČÚZK to find its district.": "Jen pro Česko. Poloha zaokrouhlená asi na kilometr se posílá ČÚZK, aby se zjistil její obvod.",
   "Warnings are only for places in Czechia so far.": "Výstrahy jsou zatím jen pro místa v Česku.",
   "No warning now for {0}.": "Pro {0} teď žádná výstraha neplatí.",
-  "ČHMÚ warning for {0}: {1}": "Výstraha ČHMÚ pro {0}: {1}"
+  "ČHMÚ warning for {0}: {1}": "Výstraha ČHMÚ pro {0}: {1}",
+  "Setup guide": "Průvodce nastavením",
+  "What do you like?": "Co se ti líbí?",
+  "The chosen backgrounds get a star: the tray menu offers them and they can take turns.": "Vybraná pozadí dostanou hvězdičku: nabídne je menu u hodin a mohou se střídat.",
+  "The sun, the moon and the weather follow this place.": "Podle tohoto místa se řídí slunce, měsíc i počasí.",
+  "The weather forecast on the wallpaper. Choose a corner, or drag the card where you want it.": "Předpověď počasí na tapetě. Vyber roh, nebo kartu přetáhni, kam chceš.",
+  "Last step: how the program behaves.": "Poslední krok: jak se má program chovat.",
+  "Run the setup guide": "Spustit průvodce nastavením",
+  "Skip the guide": "Přeskočit průvodce",
+  "Back": "Zpět",
+  "Next": "Další",
+  "Finish": "Dokončit",
+  "Step {0} of {1}": "Krok {0} ze {1}",
+  "Everything": "Všechno",
+  "Drag the card with the mouse, or choose a corner.": "Kartu přetáhni myší, nebo vyber roh."
 }

@@ -96,7 +96,10 @@ internal sealed class WallpaperContext : ApplicationContext
         ShowState();
         _ = NamePlaceAsync();
         if (_settings.FirstRun)
+        {
             Tell(T("The menu of this icon has the backgrounds and settings. Click here to set your location."), ToolTipIcon.Info, () => _ = ShowSettingsAsync("place"));
+            _ = ShowSettingsAsync("guide");
+        }
         TellIfUpdated();
         TellIfBroken();
 

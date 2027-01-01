@@ -13,6 +13,11 @@
   <button class="button" id="continue" data-t="Continue"></button>
 </div>
 
+<header id="guideHead" hidden>
+  <strong data-t="Setup guide"></strong>
+  <span id="guideStep"></span>
+</header>
+
 <div class="body">
   <nav>
     <div role="tablist" aria-orientation="vertical" data-t-label="Settings">
@@ -27,6 +32,17 @@
   </nav>
 
   <main>
+    <section id="p-likes" hidden>
+      <h1 data-t="What do you like?"></h1>
+      <p class="note" data-t="The chosen backgrounds get a star: the tray menu offers them and they can take turns."></p>
+      <div class="chips apart" id="likes" role="group" data-t-label="What do you like?"></div>
+      <div id="liked"></div>
+      <h2 data-t="Change background"></h2>
+      <div class="chips" role="radiogroup" data-group="rotation" data-name="guideRotation" data-t-label="Change background"></div>
+      <h2 data-t="Language"></h2>
+      <select data-list="language" data-set="language" data-t-label="Language"></select>
+    </section>
+
     <section role="tabpanel" id="p-view" aria-labelledby="t-view">
       <h1 data-t="Background"></h1>
       <div class="chips" id="monitors" role="radiogroup" data-t-label="Monitor"></div>
@@ -97,6 +113,7 @@
 
     <section role="tabpanel" id="p-place" aria-labelledby="t-place" hidden>
       <h1 data-t="Location"></h1>
+      <p class="lead" data-t="The sun, the moon and the weather follow this place."></p>
       <p id="place"></p>
       <h2 data-t="Town or place"></h2>
       <div class="field">
@@ -106,33 +123,38 @@
       <div class="rows" id="found" hidden></div>
       <p><button class="button" id="locate" data-t="Use my location"></button></p>
       <p class="error" data-error="place" role="alert"></p>
-      <h2 data-t="GPS latitude, longitude, for example 47.4212, 10.9853"></h2>
-      <div class="field">
+      <h2 data-advanced data-t="GPS latitude, longitude, for example 47.4212, 10.9853"></h2>
+      <div class="field" data-advanced>
         <input type="text" maxlength="60" autocomplete="off" spellcheck="false" data-save="coordinates" data-t-label="Location">
         <button class="button" data-send="coordinates" data-t="Apply"></button>
       </div>
-      <p class="error" data-error="coordinates" role="alert"></p>
+      <p class="error" data-advanced data-error="coordinates" role="alert"></p>
       <div class="rows apart">
         <label class="row"><span data-t="Keep following this computer's location"></span><input class="switch" type="checkbox" role="switch" data-set="followLocation"></label>
-        <label class="row"><span data-t="Look up place names"></span><input class="switch" type="checkbox" role="switch" data-set="lookUpPlaceNames"></label>
+        <label class="row" data-advanced><span data-t="Look up place names"></span><input class="switch" type="checkbox" role="switch" data-set="lookUpPlaceNames"></label>
       </div>
-      <p class="note" data-t="Place names: GeoNames, © OpenStreetMap contributors"></p>
+      <p class="note" data-advanced data-t="Place names: GeoNames, © OpenStreetMap contributors"></p>
     </section>
 
     <section role="tabpanel" id="p-card" aria-labelledby="t-card" hidden>
       <h1 data-t="Forecast card"></h1>
-      <div class="screen" role="radiogroup" data-group="forecastCard" data-t-label="Forecast card"></div>
+      <p class="lead" data-t="The weather forecast on the wallpaper. Choose a corner, or drag the card where you want it."></p>
+      <div class="picture">
+        <div class="screen" role="radiogroup" data-group="forecastCard" data-t-label="Forecast card"></div>
+        <div id="mini" aria-hidden="true" hidden><span></span><span></span><span></span></div>
+      </div>
+      <p class="note" data-t="Drag the card with the mouse, or choose a corner."></p>
       <h2 data-t="Forecast on the card"></h2>
       <div class="chips" role="radiogroup" data-group="forecastView" data-t-label="Forecast on the card"></div>
-      <div class="rows apart">
+      <div class="rows apart" data-advanced>
         <label class="row"><span data-t="Card size"></span><input type="range" min="60" max="140" step="5" data-set="cardSize" data-unit=" %"><output></output></label>
         <label class="row"><span data-t="Card transparency"></span><input type="range" min="0" max="100" step="5" data-set="cardTransparency" data-unit=" %"><output></output></label>
       </div>
-      <h2 data-t="TMEP sensors"></h2>
-      <div class="rows">
+      <h2 data-advanced data-t="TMEP sensors"></h2>
+      <div class="rows" data-advanced>
         <label class="row"><span data-t="Show readings of sensors on tmep.cz"></span><input class="switch" type="checkbox" role="switch" data-set="tmep"></label>
       </div>
-      <div id="tmep" hidden>
+      <div id="tmep" data-advanced hidden>
         <div class="rows" id="sensors" hidden></div>
         <div class="field">
           <input type="text" maxlength="2000" autocomplete="off" spellcheck="false" data-save="addSensor" data-t-label="TMEP sensors">
@@ -175,9 +197,10 @@
 
     <section role="tabpanel" id="p-app" aria-labelledby="t-app" hidden>
       <h1 data-t="Program"></h1>
-      <h2 data-t="Updates"></h2>
+      <p class="lead" data-t="Last step: how the program behaves."></p>
+      <h2 data-advanced data-t="Updates"></h2>
       <div class="rows" id="updates">
-        <div class="row">
+        <div class="row" data-advanced>
           <span><span id="updateTitle"></span><small id="updateSaid" role="status"></small></span>
           <button class="button" id="checkUpdates" data-t="Check now"></button>
           <button class="button main" id="installUpdate" data-has="canInstall" hidden></button>
@@ -196,19 +219,26 @@
         <button class="button" data-open="privacy" data-t="What is sent"></button>
         <button class="button" data-open="lastReport" data-has="hasReport" data-t="Show the last report"></button>
       </div>
-      <h2 data-t="Files"></h2>
-      <div class="chips">
+      <h2 data-advanced data-t="Files"></h2>
+      <div class="chips" data-advanced>
         <button class="button" data-open="settingsFile" data-t="Edit settings file"></button>
         <button class="button" data-open="log" data-t="Log"></button>
         <button class="button" data-open="licences" data-t="Licences"></button>
       </div>
-      <p class="note" data-t="Changes saved in the file show here within a few seconds."></p>
-      <h2 data-t="About"></h2>
-      <p class="note" data-t="AlmScape is a free, open-source live wallpaper."></p>
-      <p><button class="button" data-open="guide" data-t="Guide and project on GitHub"></button></p>
+      <p class="note" data-advanced data-t="Changes saved in the file show here within a few seconds."></p>
+      <h2 data-advanced data-t="About"></h2>
+      <p class="note" data-advanced data-t="AlmScape is a free, open-source live wallpaper."></p>
+      <p data-advanced><button class="button" id="runGuide" data-t="Run the setup guide"></button></p>
+      <p data-advanced><button class="button" data-open="guide" data-t="Guide and project on GitHub"></button></p>
     </section>
   </main>
 </div>
+
+<footer id="guideFoot" hidden>
+  <button class="button" id="guideSkip" data-t="Skip the guide"></button>
+  <button class="button" id="guideBack" data-t="Back"></button>
+  <button class="button main" id="guideNext"></button>
+</footer>
 <script src="settings.js"></script>
 </body>
 </html>

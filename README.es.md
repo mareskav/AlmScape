@@ -12,7 +12,7 @@ Un fondo de pantalla animado para Windows: los Alpes, el Alto Tatra y los montes
 
 1. Abre [Releases](https://github.com/mareskav/AlmScape/releases/latest) y descarga `AlmScape-Setup-<versión>-x64.exe` (la mayoría de los equipos) o `...-arm64.exe` (Snapdragon).
 2. Ejecútalo. Se instala solo para tu usuario y no necesita permisos de administrador ni .NET.
-3. AlmScape aparece en la bandeja del sistema.
+3. AlmScape aparece en la bandeja del sistema y, en el primer inicio, un breve asistente pregunta qué te gusta, dónde estás y si quieres la tarjeta del pronóstico. Puedes volver a iniciarlo en la pestaña **Programa** de la configuración. Allí también puedes arrastrar la tarjeta con el ratón.
 
 Los archivos no están firmados, así que Windows SmartScreen puede avisar la primera vez (**Más información → Ejecutar de todas formas**).
 La firma aún se está gestionando: los archivos publicados hasta ahora no están firmados: [Code signing policy](README.md#code-signing-policy).

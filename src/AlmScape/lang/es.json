@@ -228,5 +228,19 @@
   "Czechia only. The location, rounded to about a kilometre, is sent to ČÚZK to find its district.": "Solo para Chequia. La ubicación, redondeada a un kilómetro aproximadamente, se envía al ČÚZK para hallar su distrito.",
   "Warnings are only for places in Czechia so far.": "Por ahora solo hay avisos para lugares de Chequia.",
   "No warning now for {0}.": "Ahora no hay avisos para {0}.",
-  "ČHMÚ warning for {0}: {1}": "Aviso del ČHMÚ para {0}: {1}"
+  "ČHMÚ warning for {0}: {1}": "Aviso del ČHMÚ para {0}: {1}",
+  "Setup guide": "Asistente de configuración",
+  "What do you like?": "¿Qué te gusta?",
+  "The chosen backgrounds get a star: the tray menu offers them and they can take turns.": "Los fondos elegidos reciben una estrella: el menú de la bandeja los ofrece y pueden turnarse.",
+  "The sun, the moon and the weather follow this place.": "El sol, la luna y el tiempo siguen este lugar.",
+  "The weather forecast on the wallpaper. Choose a corner, or drag the card where you want it.": "El pronóstico del tiempo en el fondo de pantalla. Elige una esquina o arrastra la tarjeta adonde quieras.",
+  "Drag the card with the mouse, or choose a corner.": "Arrastra la tarjeta con el ratón o elige una esquina.",
+  "Last step: how the program behaves.": "Último paso: cómo se comporta el programa.",
+  "Run the setup guide": "Iniciar el asistente de configuración",
+  "Skip the guide": "Omitir el asistente",
+  "Back": "Atrás",
+  "Step {0} of {1}": "Paso {0} de {1}",
+  "Finish": "Terminar",
+  "Next": "Siguiente",
+  "Everything": "Todo"
 }
