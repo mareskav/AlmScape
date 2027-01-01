@@ -10,6 +10,7 @@ import {
   ACROSS, birdFragment, birdVertex, boatFragment, boatVertex, DEER_BOX, deerFragment, deerVertex, fragment, HIGH, lakeFragment, lakeVertex, lampFragment, DROPS, sailFragment, sailVertex, SMOKE_VERTICES, smokeFragment, smokeVertex, splashFragment, splashVertex, starFragment, starVertex, TREE_VERTICES, treeFragment, treeVertex, vertex,
 } from './shader.js';
 import { heightAbove, skylineOf } from './skyline.js';
+import { swing } from './sway.js';
 import { dressTrees, placeTrees, snowOnTrees, treesOf } from './trees.js';
 import { crosswind, deck, FAIR, fromMessage, fromOpenMeteo, frozen, heating, PRESETS, rags, sailSpeed, swell } from './weather.js';
 
@@ -60,6 +61,8 @@ const air = [0, 0];       // metres it has moved, to the right and away from the
 // How far what hurries with the wind has come: the waves of a lake, and the sway and the flutter of palms.
 // Added up: the time times a speed would race while the wind changes.
 const run = [0, 0, 0];
+let waveway = null;       // which way the waves run, degrees from north
+let sways = null;         // how the trees in front swing, see sway.js
 let puffed = 0;           // and the smoke
 let blowing = null;       // [right, away, gusts above that], in km/h
 
@@ -386,7 +389,11 @@ function draw(now) {
   });
   puffed = (puffed + since * (Math.hypot(...breeze) / 3.6 + 0.9)) % 36000; // the speed of the smoke in smokeVertex
   const force = Math.min(Math.abs(wind) + 0.5 * Math.abs(breeze[1]) + 0.6 * blowing[2], 70) / 70; // as bent() in the shader
-  [Math.hypot(...breeze), (0.25 + 0.9 * force) * (wind < 0 ? -1 : 1), 0.8 + 2.4 * force].forEach((speed, i) => { run[i] = (run[i] + since * speed) % 36000; });
+  [Math.hypot(...breeze), (0.25 + 0.9 * force) * (wind < 0 ? -1 : 1), (0.8 + 2.4 * force) * (wind < 0 ? -1 : 1)].forEach((speed, i) => { run[i] = (run[i] + since * speed) % 36000; });
+  // Waves go on the way they run long after the wind has turned. Turned with it, those far off would sweep over the water.
+  const downwind = weather.from + 180;
+  if (paused || waveway === null) waveway = downwind;
+  else if (weather.wind > 2) waveway += ((((downwind - waveway + 540) % 360) + 360) % 360 - 180) * (1 - Math.exp(-since / 600));
   // Up there a wind along the view still moves the clouds, only less across the picture.
   const carried = (wind < 0 ? -1 : 1) * Math.max(Math.abs(wind), 0.5 * Math.hypot(...breeze));
   drift += since * ((0.006 * carried) / (Math.abs(carried) + 2) + carried * 0.001);
@@ -399,6 +406,7 @@ function draw(now) {
   drawnAt = now;
   const above = skyWeather();
   const tropic = Boolean(camera.sea?.sand);
+  const across = ((waveway - camera.heading) * Math.PI) / 180;
   const values = {
     uSize: [width, height],
     uTime: (now / 1000) % 3600,
@@ -453,6 +461,7 @@ function draw(now) {
     uBreeze: breeze,
     uGusts: gusts,
     uAir: air,
+    uFetch: [Math.sin(across), Math.cos(across)],
     uRun: run,
     uDrift: drift,
     uFallen: fallen,
@@ -494,7 +503,7 @@ function draw(now) {
   drawSmoke(values, now);     // the houses, too, stand behind the nearest mill
   drawSails(values);
   drawBirds(values, birds.filter(bird => !beyond(bird)));
-  drawTrees(values, now);
+  drawTrees(values, now, since);
   drawDeer(values, now);
   gl.disable(gl.BLEND);
 }
@@ -603,7 +612,7 @@ function drawBirds(values, found) {
 }
 
 /** The trees stand in front of everything but the nearest snowflakes, which their shader draws itself. */
-function drawTrees(values, now) {
+function drawTrees(values, now, since) {
   const next = treesOf(scene.view, sky.season);
   if (!next) return;
   // When the year moves on, the trees before stay until the next ones have come up in front of them.
@@ -617,6 +626,7 @@ function drawTrees(values, now) {
     leaving = null;
     keepSheet(standing.sheet);
   }
+  if (standing) sways = swing(paused ? null : sways, standing.stand, { breeze: blowing, air, time: now / 1000 }, since);
   if (leaving) drawStand(leaving, values, 2 - 2 * change);
   if (standing) drawStand(standing, values, 2 * change);
 }
@@ -675,6 +685,7 @@ function drawStand(trees, values, shown) {
   gl.uniform4fv(woods.uniforms['uCells[0]'], cells);
   gl.uniform1fv(woods.uniforms['uBends[0]'], bends);
   gl.uniform1fv(woods.uniforms['uHubs[0]'], hubs);
+  gl.uniform2fv(woods.uniforms['uSways[0]'], sways.trees.flatMap(({ lean, torn }) => [lean, torn]));
   gl.uniform3fv(woods.uniforms['uColours[0]'], colours);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TREE_VERTICES, trees.stand.length);
