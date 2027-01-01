@@ -1,4 +1,5 @@
 {
+  "AlmScape has been updated to {0}. Loading the background may take a while.": "AlmScape a été mis à jour vers la version {0}. Le chargement du fond peut prendre un moment.",
   "Install automatically": "Installer automatiquement",
   "Only tell me": "Me prévenir seulement",
   "Install new versions automatically?": "Installer automatiquement les nouvelles versions ?",
@@ -60,6 +61,9 @@
   "Afternoon": "Après-midi",
   "Sunset": "Coucher du soleil",
   "Night": "Nuit",
+  "Move the card": "Déplacer la carte",
+  "Drag the card where you want it": "Faites glisser la carte où vous voulez",
+  "Done": "Terminé",
   "Off": "Désactivé",
   "Top left": "En haut à gauche",
   "Top right": "En haut à droite",

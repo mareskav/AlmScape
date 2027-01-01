@@ -188,7 +188,7 @@ function read(forecast, now, language, layout) {
 
 function draw() {
   const card = document.getElementById('card');
-  const { corner, place, inset = {}, forecast, sensors = [], shows, language, layout, transparency = 15, size = 85 } = shown;
+  const { corner, at, place, inset = {}, forecast, sensors = [], shows, language, layout, transparency = 15, size = 85 } = shown;
   const coming = read(forecast, Date.now(), language, layout);
   card.hidden = (!coming && !sensors.length) || corner === 'off';
   if (card.hidden) return;
@@ -201,6 +201,11 @@ function draw() {
   for (const side of [vertical, horizontal]) {
     card.style[side] = `calc(2.5vh + ${(inset[side] ?? 0) / devicePixelRatio}px)`;
   }
+  // Dragged: that far from the edges of the corner, as shares of the screen.
+  if (at) {
+    card.style[horizontal] = `${at[0] * 100}vw`;
+    card.style[vertical] = `${at[1] * 100}vh`;
+  }
   card.replaceChildren(
     ...(coming ? buildForecast(coming, place, language) : place ? [element('div', 'place', place)] : []),
     ...(sensors.length ? [buildSensors(sensorsOf(sensors, Date.now(), language, shows), language)] : []),
@@ -208,7 +213,7 @@ function draw() {
     ...(coming && SOURCES[forecast.provider] ? [element('div', 'source', SOURCES[forecast.provider])] : []));
 }
 
-/** {corner: "off" or "top-right" and the like, place, inset: {top, right, bottom, left},
+/** {corner: "off" or "top-right" and the like, at: null or [x, y], place, inset: {top, right, bottom, left},
  * forecast: {provider, body}, sensors, shows: {temperature, humidity, pressure, co2}, language, layout, transparency, size}. */
 export function showCard(message) {
   shown = message;

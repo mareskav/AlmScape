@@ -164,7 +164,8 @@ internal sealed partial class SettingsForm : Form
             sunAndMoon = _settings.SunAndMoonOnEveryView,
             iceAtTheView = _settings.IceAtTheView,
             cloudsAtTheView = _settings.CloudsAtTheView,
-            forecastCard = _settings.ForecastCard,
+            // Dragged elsewhere, none of the corners is chosen, so that any of them can be.
+            forecastCard = _settings.CardOffset is null || _settings.ForecastCard == "off" ? _settings.ForecastCard : "",
             forecastView = _settings.ForecastView,
             cardTransparency = _settings.CardTransparency,
             cardSize = _settings.CardSize,
@@ -323,7 +324,7 @@ internal sealed partial class SettingsForm : Form
             case "provider":
                 return One(WeatherService.Providers, value, id => _settings.Provider = id);
             case "forecastCard":
-                return One(Settings.Corners, value, id => _settings.ForecastCard = id);
+                return One(Settings.Corners, value, id => (_settings.ForecastCard, _settings.CardOffset) = (id, null));
             case "forecastView":
                 return One(Settings.ForecastViews, value, id => _settings.ForecastView = id);
             case "cardSize":
