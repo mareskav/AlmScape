@@ -8,6 +8,8 @@ of a lighthouse, a single point, "chimney" the top of one, which smokes in the c
 import math
 from random import Random
 
+import numpy as np
+
 import oirase
 import plitvice
 import spis
@@ -957,6 +959,73 @@ CASTLE = (472, 8, 20, 32.0, 16.0)
 CREST = ((-150, -4, 826), (0, 0, 830), (70, 8, 828), (150, -6, 833), (260, -30, 829), (380, -18, 838), (470, 6, 854), (560, 30, 846), (800, 90, 712), (1200, 140, 700))
 
 
+def consuegra_castle():
+    """Curtain walls and round towers about a square keep, restored only in part, on a crag of dark rock."""
+    def front(line, way, across, up):
+        return int(np.argmin(np.abs(line[:, 0] - across) + 1e3 * (way[:, 1] > -0.3))), up
+
+    def wall(line, thick, seed, openings=(), **more):
+        return spis.masonry(line, thick, seed, openings, sight=front, role="ochre", **more)
+
+    def run(points, high, bend=0.4):
+        return spis.lay(np.array([(x, y, high, 0.0) for x, y in points], float), bend)
+
+    def square(x0, x1, y0, y1, high, seed, openings=()):
+        mid = (x0 + x1) / 2
+        line = run([(mid, y1), (x0, y1), (x0, y0), (x1, y0), (x1, y1), (mid, y1)], high)
+        return wall(line, 1.4, seed, openings, lean=0.03, slots=2.4, worn=0.5)
+
+    def tower(x, y, high, radius, seed, openings=()):
+        turns = np.linspace(0.5 * math.pi, 2.5 * math.pi, int(math.tau * radius / spis.CELL) + 1)
+        line = np.column_stack([x + radius * np.cos(turns), y + radius * np.sin(turns), np.full(turns.shape, high), np.zeros(turns.shape)])
+        return wall(line, 1.2, seed, openings, lean=0.07, slots=2.0, worn=0.45)
+
+    def slit(across, up):
+        return (across, up, 0.7, 1.9, "dark")
+
+    # The outer wall, low and half fallen, with a bastion at either end.
+    parts = wall(run([(-33, -11), (-19, -15), (1, -13.5), (20, -15.5), (32, -10)], 3.8, 1.0), 1.6, 40, slots=2.6, worn=1.5)
+    parts += tower(-33, -11, 5.0, 2.6, 41) + tower(32, -10, 5.5, 2.8, 42)
+    parts += wall(run([(-24, -8), (24, -8)], 11.0), 2.4, 43, [(-14, 2.4, 2.4, 4.6, "dark", "arch"), slit(-7.2, 7.2), slit(7.6, 7.2), slit(14.5, 7.2)], slots=2.5, worn=0.7)
+    parts += wall(run([(-24, 8), (-24, -8)], 10.0), 2.0, 44) + wall(run([(24, -8), (24, 8)], 10.0), 2.0, 45)
+    parts += square(-27, -18, -10, -1, 14.0, 46, [slit(-22.5, 9.0)])
+    parts += square(-9, 9, -6, 7, 18.5, 47, [slit(-4.0, 14.5), slit(4.0, 14.5), (0.0, 12.6, 1.3, 2.2, "dark", "arch")])
+    parts += tower(-9, -6, 20.5, 2.0, 48) + tower(9, -6, 20.5, 2.0, 49)
+    for x, y, high, radius, seed in ((-24, -8, 13.0, 4.4, 50), (24, -8, 14.0, 4.8, 51), (24, 8, 13.0, 4.4, 52), (-2, -9, 15.0, 3.6, 53), (10, 5, 23.0, 4.2, 54)):
+        parts += tower(x, y, high, radius, seed, [slit(x - 0.4 * radius, 0.45 * high), slit(x + 0.5 * radius, 0.72 * high)])
+    # Rock breaks out of the slope under its walls, and scrub holds on to it.
+    for points, seed in (([(-39, 5), (-37, -13), (-22, -18.5), (-12, -17)], 61), ([(-4, -18), (10, -20), (24, -18), (36, -15), (41, -2), (39, 16)], 62)):
+        line = spis.lay(np.array([(x, y, -0.6, -11.0) for x, y in points], float), 2.0)
+        parts.append(spis.scarp(line, seed, 0.6, 7.0, 0.8, "quartzite"))
+    return parts
+
+
+def boulder(radius, high, seed):
+    """A knob of the ridge's own rock standing out of the grass."""
+    turns = np.linspace(0.5 * math.pi, 2.5 * math.pi, int(math.tau * radius / spis.CELL) + 1)
+    line = np.column_stack([radius * np.cos(turns), 0.7 * radius * np.sin(turns), np.full(turns.shape, 1.0 + high), np.full(turns.shape, 1.0)])
+    return spis.scarp(line, seed, 0.25, 0.7 * radius, 0.35, "quartzite")
+
+
+def scree(random):
+    """Boulders and thorny scrub in patches down both flanks of the ridge, where nobody mows between them."""
+    at, to_right, _ = zip(*CREST)
+
+    def places(count, near, far, patch):
+        while count:
+            ahead, off = random.uniform(30, 490), random.choice((-1, 1)) * random.uniform(near, far)
+            if spis.rough(off / 13, ahead / 17, patch, 2) > 0.15:
+                count -= 1
+                yield ahead, float(np.interp(ahead, at, to_right)) + off
+
+    found = []
+    for i, (ahead, aside) in enumerate(places(90, 9, 75, 71)):
+        radius = random.uniform(0.8, 2.6)
+        found.append(on_bearing(150.0, ahead, aside, [boulder(radius, radius * random.uniform(0.4, 0.8), 100 + i)], random.uniform(-60, 60)))
+    bushes = [(aside, ahead - 200.0, random.uniform(0.35, 1.3)) for ahead, aside in places(1500, 7, 80, 72)]
+    return found + [on_bearing(150.0, 200.0, 0.0, [("shrub", bushes, [])])]
+
+
 def consuegra():
     """White mills in a file along the ridge, the castle at its end and the town below."""
     def stand(ahead, aside, parts, yaw=0.0):
@@ -964,38 +1033,8 @@ def consuegra():
 
     found = [stand(ahead, aside, round_mill(), yaw) for ahead, aside, yaw in (
         (62, 13, 34), (112, -9, 26), (160, 3, 40), (214, -30, 30), (268, -26, 36), (322, -27, 28))]
-    # The castle: a long wall with round towers and the keep, its crown broken by the years.
-    random = Random(12)
-
-    def broken(role, x0, x1, y0, y1, high, step=1.6, bite=1.1):
-        """The top of a wall, of which every piece has lost another share."""
-        crest, out = 0.0, []
-        for i in range(round((x1 - x0) / step)):
-            crest = 0.6 * crest + random.uniform(-bite, 0.35 * bite)
-            out.append(box(role, x0 + i * step, x0 + (i + 1) * step, y0, y1, high - 4.0, high + max(crest, -3.0)))
-        return out
-
-    def tower(x, y, high, radius=5.0):
-        """A round tower on a spreading foot, with what is left of its battlements."""
-        rings = [(radius + 1.6, -9.0), (radius + 1.0, -5.0), (radius + 0.25, 1.5), (radius, high)]
-        slits = [(turn, 0.45, z, z + 1.7, "dark") for turn, z in ((-20, 0.45 * high), (30, 0.7 * high)) if high > 9]
-        out = [(role, [(a + x, b + y, c) for a, b, c in v], f) for role, v, f in shell("ochre", rings, slits, 64, deep=0.7)]
-        out.append(loft("ochre", [(x, y, radius + 0.02, radius + 0.02, high - 1.6), (x, y, radius + 0.3, radius + 0.3, high - 1.3), (x, y, radius + 0.3, radius + 0.3, high - 0.1)], 64))
-        for i in range(14):
-            a = math.tau * i / 14
-            if random.random() < 0.7:
-                bx, by, w = x + (radius - 0.15) * math.cos(a), y + (radius - 0.15) * math.sin(a), 0.65
-                out.append(box("ochre", bx - w, bx + w, by - w, by + w, high - 0.4, high + random.uniform(0.4, 1.5)))
-        return out
-
-    slots = [(x, x + 0.7, 6.0, 7.8) for x in (-14.0, -7.5, 8.0, 14.5)]
-    castle = [pierced("ochre", -24, 24, -9.0, 9.0, -8.0, slots, 0.8), box("ochre", -24, 24, -7.1, 8, -9.0, 9.0), box("ochre", -9, 9, -7, 7, 9.0, 16.0),
-              box("ochre", -26, -18, -10, -1, -9.0, 12.0)]
-    castle += [box("dark", a, b, -7.2, -7.12, low, high) for a, b, low, high in slots]
-    castle += broken("ochre", -24, 24, -8.0, -6.6, 11.0) + broken("ochre", -9, 9, -7.0, -5.8, 19.0) + broken("ochre", -26, -18, -10.0, -8.8, 15.0)
-    for x, y, high in ((-24, -8, 13.0), (24, -8, 14.0), (24, 8, 13.0), (-2, -9, 15.0), (10, 5, 23.0)):
-        castle += tower(x, y, high)
-    found.append(stand(*CASTLE[:2], castle, CASTLE[2]))
+    found += scree(Random(12))
+    found.append(stand(*CASTLE[:2], consuegra_castle(), CASTLE[2]))
     for bearing, away, radius, seed in ((128.0, 590.0, 150.0, 21), (112.0, 850.0, 210.0, 22), (176.0, 900.0, 150.0, 23)):
         found += pueblo(bearing, away, radius, seed)
     return found

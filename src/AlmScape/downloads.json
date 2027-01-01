@@ -51,28 +51,28 @@
   "consuegra": [
     {
       "file": "consuegra-data.webp",
-      "size": 705394,
-      "sha256": "6273642a7d3c2b951c55b89aa70e4d07908d9ec6611c59ac65fccff6906dc1d8"
+      "size": 727226,
+      "sha256": "c293611afc252a24ffcc6a59e3cb20404b7c1b2e2659b7acd5aad11866345389"
     },
     {
       "file": "consuegra-normal.webp",
-      "size": 330794,
-      "sha256": "b62524e4588f7bd637d1364a80f8a6aad9515d7d4d1cd8246f946b2d90c1483d"
+      "size": 341322,
+      "sha256": "f52a2f4857cbcd9920ae83d9c8f61c9b08f714a88513eef288eb04f79d51d974"
     },
     {
       "file": "consuegra-paint.webp",
-      "size": 55586,
-      "sha256": "e8f2571bab1e3dd0c59ea6508b3dcb734b6d4d26025d589e85e2646c11b7f0b0"
+      "size": 55050,
+      "sha256": "4bcbc415f2ff900dd25171d005093ea5cf4fd43982043186b3539a42d4e78ee8"
     },
     {
       "file": "consuegra-relief.webp",
-      "size": 316004,
-      "sha256": "807be939d79ba8eb9d7dc397adf557e5fd734525ecebbe36139e82d45d380702"
+      "size": 329442,
+      "sha256": "3083b149dee174e50704760fddedd4a8eb6fece81eee4e28f77a84c2ec1e30cd"
     },
     {
       "file": "consuegra-shadow.webp",
-      "size": 394242,
-      "sha256": "5e34ca6a7b30518a6371276317680818e99c63f8c9d3cbd21f16388c2a24f26f"
+      "size": 401294,
+      "sha256": "5ecc46499ba535cf3567e8d5668e218d6a3f786cda861a4a6bfcc5847e776efd"
     }
   ],
   "fuji": [

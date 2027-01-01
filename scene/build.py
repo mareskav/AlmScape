@@ -282,14 +282,19 @@ def ridge(x, y):
     """A bare ridge over a plain of fields: heights, and the shares of trees and of bare rock."""
     aside, ahead = buildings.before_camera(x, y, HEADING)
     at, to_right, level = zip(*buildings.CREST)
-    off = np.abs(aside - np.interp(ahead, at, to_right) + 22 * (fractal(x, y, 90, 3, 141) - 0.5))
+    signed = aside - np.interp(ahead, at, to_right) + 22 * (fractal(x, y, 90, 3, 141) - 0.5)
+    # One flank falls away more steeply than the other, and gullies have cut into both.
+    off = np.abs(signed) * np.where(signed < 0, 1.1, 0.88)
+    off = np.maximum(off + 30 * (fractal(x, y, 34, 3, 149) - 0.5) * smooth(9, 35, off), 0)
     crest = np.interp(ahead, at, level)
     plain = 700 + 7 * (fractal(x, y, 700, 3, 142) - 0.5)
     # Rounded on top, then falling steeply and running out into the plain.
     down = np.interp(off, (0, 14, 30, 90, 170, 280, 450), (0, 0.01, 0.07, 0.55, 0.85, 0.97, 1.0))
     z = crest + (plain - crest) * down
     z = z + (1.6 * (fractal(x, y, 14, 4, 143) - 0.5) + 6 * (fractal(x, y, 60, 3, 144) - 0.5)) * smooth(8, 40, off) * (1 - smooth(280, 450, off))
-    bare = smooth(0.54, 0.66, fractal(x, y, 16, 4, 145)) * smooth(10, 30, off) * smooth(260, 130, off)
+    # Knobs and old terraces, from just beside the path on, so that it is no razor edge.
+    z = z + 2.6 * (fractal(x, y, 9, 3, 150) - 0.5) * smooth(5, 14, off) * (1 - smooth(150, 300, off))
+    bare = smooth(0.51, 0.63, fractal(x, y, 16, 4, 145)) * smooth(9, 24, off) * smooth(260, 130, off)
     # Olive groves and stone pines in patches on the plain.
     trees = 0.45 * smooth(0.60, 0.66, fractal(x, y, 120, 4, 146)) * smooth(230, 420, off)
     # The crest is narrower than the castle, which stands on a crag of its own, level under all its walls.
@@ -298,7 +303,8 @@ def ridge(x, y):
     u, w = (aside - right) * c + (ahead - there) * s, (ahead - there) * c - (aside - right) * s
     outside = np.hypot(np.maximum(np.abs(u) - long, 0), np.maximum(np.abs(w) - deep, 0))
     level = z.flat[np.argmin(np.hypot(u, w))]
-    crag = level - 1.7 * np.maximum(outside - 1.5, 0) + 9 * (fractal(x, y, 16, 4, 147) - 0.5) * smooth(1, 9, outside)
+    crag = level - 1.7 * np.maximum(outside - 1.5, 0) + (9 * (fractal(x, y, 16, 4, 147) - 0.5)
+                                                          + 4 * (fractal(x, y, 6, 3, 151) - 0.5)) * smooth(1, 6, outside)
     bare = np.maximum(bare, smooth(-1.0, 1.5, crag - z) * smooth(1.5, 5, outside + 5 * (fractal(x, y, 9, 3, 148) - 0.5)))
     return np.maximum(z, crag), trees, bare
 
@@ -1225,7 +1231,8 @@ PAINTS = {
     "cliff": ((0.690, 0.665, 0.600), (0.400, 0.385, 0.345), ("crag", 1.3, 3.0, 0.3, 0.5), 0.0),       # the rock it is quarried from
     "limestone": ((0.850, 0.815, 0.715), (0.665, 0.635, 0.540), ("crag", 1.3, 3.0, 0.3, 0.35), 0.0),  # the sea cliffs of Bali
     "limed": ((0.800, 0.785, 0.745), (0.760, 0.745, 0.705), ("coat", 0.32, 0.48, 0.10, 0.034), 0.6),       # and limed again every spring
-    "ochre": ((0.660, 0.520, 0.330), (0.520, 0.415, 0.275), ("ruin", 0.38, 0.62, 0.34, 0.060), 0.9),      # the sandstone of La Mancha
+    "ochre": ((0.575, 0.520, 0.420), (0.430, 0.390, 0.320), ("ruin", 0.38, 0.62, 0.34, 0.060), 0.9),      # the weathered stone of La Mancha
+    "quartzite": ((0.520, 0.475, 0.405), (0.345, 0.315, 0.270), ("crag", 1.3, 3.0, 0.3, 0.5), 0.0),      # the rock of the ridge it stands on
     "clay": ((0.390, 0.240, 0.150), (0.290, 0.195, 0.135), ("pan", 0.33, 0.25, 0.5, 0.045), 1.0),        # and its sunburnt tiles
     "gravel": ((0.330, 0.300, 0.250), (0.280, 0.260, 0.225), None, 0.6),
     "pool": ((0.012, 0.125, 0.128), (0.150, 0.400, 0.330), None, 0.0),      # deep and shallow
