@@ -149,23 +149,28 @@
   "kelingking": [
     {
       "file": "kelingking-data.webp",
-      "size": 288510,
-      "sha256": "99c6b8c53ca31dd05444f5a4a1ba988be3b788d1f872588b5e51f36077451147"
+      "size": 293918,
+      "sha256": "4e18d040fc32d5c1756154f59f419e92143697f5409875c94c131e2df25abbda"
     },
     {
       "file": "kelingking-normal.webp",
-      "size": 237564,
-      "sha256": "94cd4cef58e35de0e2c9008cdbb11e37179f3f4875d34b84deee9ecafea87f70"
+      "size": 314804,
+      "sha256": "15dcf690fde22a2e603e421f520daf0a5941913a364027fcb0442ce70680693e"
+    },
+    {
+      "file": "kelingking-paint.webp",
+      "size": 186698,
+      "sha256": "695b7d437536749fc1a1bcb95307b3b278d82a7b239a3a93330399f260aa6a7e"
     },
     {
       "file": "kelingking-relief.webp",
-      "size": 254598,
-      "sha256": "eeed50f703c78fd407990a476ef081c6ba7b7ca4a12e7cbcac17cda548756263"
+      "size": 256818,
+      "sha256": "fd35535e49415aec5c28d087054c6843ee4265baf465a1696ebe254f83cbc9c2"
     },
     {
       "file": "kelingking-shadow.webp",
-      "size": 351144,
-      "sha256": "2302a57594f125c519f025b01a62f2ee2dd86c4c87de22f3e74c841de73e21a4"
+      "size": 445304,
+      "sha256": "5c0cc4a7dcec6042769c5aded6e492d8cc1625f7692dd318ba2535441dd89f59"
     }
   ],
   "kinderdijk": [

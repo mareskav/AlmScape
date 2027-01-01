@@ -851,7 +851,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float leafy = smoothstep(0.595, 0.625, material + (uSea.x > 0.0 && uTropic == 0.0 ? 0.0 : 0.35) * (1.0 - grown)) * grown;
   // At one's feet in the lowlands grow blades of grass, too thin to be told from needles, and no wood floor is there.
   float blades = uFields * (1.0 - smoothstep(90.0, 150.0, away));
-  leafy = max(leafy, blades * grown);
+  // Palm coasts have no conifers: a crown's thin edge would pass for needles and draw a dark line round it.
+  leafy = max(leafy, max(blades, uTropic) * grown);
   floor_ = min(floor_, mix(0.4, 0.2, blades));
   if (grown > 0.0) {
     // Distant crowns are a few pixels wide and differ so little in the pictures that, in the soft light the needles
@@ -877,11 +878,15 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   float above = height - uLake;
   float sand = uTropic * smoothstep(0.35, 0.65, relief.b + 0.25 * (grain - 0.5)) * (1.0 - built) * (1.0 - smoothstep(0.0, 0.3, grown));
-  if (sand > 0.0) {
+  // A crown covers only a share of the pixels at its edge, and the sand goes on under it, else every palm has a
+  // grey rim. Trees write a full third channel, so their share is taken out of it first.
+  float shore = clamp((relief.b - grown) / max(1.0 - grown, 0.05), 0.0, 1.0);
+  float under = grown > 0.0 ? uTropic * smoothstep(0.35, 0.65, shore + 0.25 * (grain - 0.5)) * (1.0 - built) : sand;
+  if (under > 0.0) {
     // The tone of sand says how high it lies, smoothed, for the waves would show the blocks of the picture's packing.
-    tone = textureLod(uRelief, t, 3.0).g;
-    above = mix(above, 3.0 * (1.0 - tone) * (1.0 - tone), sand);
-    tone = mix(tone, 0.5, sand);
+    float lie = textureLod(uRelief, t, 3.0).g;
+    above = mix(above, 3.0 * (1.0 - lie) * (1.0 - lie), under);
+    if (sand > 0.0) tone = mix(lie, 0.5, sand);
   }
   // Rock, from wet and dark to bleached, and yellowish here and there.
   vec3 rock = mix(vec3(0.235, 0.235, 0.24), vec3(0.525, 0.51, 0.48), tone) * mix(vec3(0.97, 0.99, 1.02), vec3(1.04, 1.0, 0.94), wide);
@@ -927,11 +932,11 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   }
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_ + 0.09 * (blade - 0.5) * sward));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
-  if (sand > 0.0) {
+  if (under > 0.0) {
     // Trodden and blown about where it is dry, firm and dark where the last waves have been.
     float wet = smoothstep(0.55 + 1.2 * uSea.x * uSea.z, 0.12, above + 0.25 * (wide - 0.5));
     vec3 dryer = uSand * (0.80 + 0.16 * wide + 0.16 * close * (grain - 0.5));
-    albedo = mix(albedo, dryer * mix(vec3(1.0), vec3(0.62, 0.60, 0.56), max(wet, 0.8 * uRain)), sand);
+    albedo = mix(albedo, dryer * mix(vec3(1.0), vec3(0.62, 0.60, 0.56), max(wet, 0.8 * uRain)), under);
   }
   if (uFields > 0.0) {
     // The tone says what grows on a field: ploughed earth, young crops, grass or ripe grain.
@@ -1519,11 +1524,12 @@ void main() {
 export const fragment = scenery(false);
 export const lakeFragment = scenery(true);
 
-// The same triangle, cut off at the horizon, above which there is no water.
+// The same triangle, cut off just above the horizon; its shader discards what is no water. Cut right at it, rounding can
+// leave a row of pixels that neither it nor the scenery draws: a black line along the sea.
 export const lakeVertex = `${common}
 void main() {
   vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
-  gl_Position = vec4(p, p.y - (2.0 * uHorizon / pictureScale().y - 1.0) + 1.0, 1.0);
+  gl_Position = vec4(p, p.y - (2.0 * (uHorizon / pictureScale().y + 2.0 / uSize.y) - 1.0) + 1.0, 1.0);
 }`;
 
 // The stars of the catalogue as points added to the finished picture, so that they cost next to nothing.

@@ -36,12 +36,16 @@ def trace(points, bend=0.0):
     """The line of a wall through points (across, top, foot, deep), as columns of (x, y, top, foot) a cell apart. Its
     corners are rounded off over that many metres."""
     found = [(*spis_at(across, top, deep), spis_at(across, foot, deep)[2]) for across, top, foot, deep in points]
-    line = np.array([(x, y, top, foot) for x, y, top, foot in found])
+    return lay(np.array([(x, y, top, foot) for x, y, top, foot in found]), bend)
+
+
+def lay(line, bend=0.0, cell=CELL):
+    """A line through rows of metres (x, y and whatever goes along) as columns a cell apart."""
     along = np.append(0.0, np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T)))
-    at = np.linspace(0.0, along[-1], max(int(along[-1] / CELL), 2) + 1)
+    at = np.linspace(0.0, along[-1], max(int(along[-1] / cell), 2) + 1)
     dense = np.column_stack([np.interp(at, along, v) for v in line.T])
     if bend:
-        reach = int(bend / CELL)
+        reach = int(bend / cell)
         wide = np.pad(dense, ((reach, reach), (0, 0)), mode="reflect", reflect_type="odd")
         kernel = np.hanning(2 * reach + 3)[1:-1]
         dense = np.column_stack([np.convolve(v, kernel / kernel.sum(), "valid") for v in wide.T])
@@ -84,10 +88,17 @@ def outward(line):
     return np.column_stack([ahead[:, 1], -ahead[:, 0]])
 
 
-def masonry(line, thick, seed, openings=(), lean=0.0, slots=0.0, worn=1.0):
+def picture(line, way, across, down):
+    """Where the line of sight through a place in the picture meets a wall on its near side: the column and height."""
+    seen = np.abs(line[:, 0] / ((AWAY + line[:, 1]) * UNIT) + 348.5 - across) + 1e3 * (way[:, 1] > 0.1)
+    column = int(np.argmin(seen))
+    return column, spis_at(across, down, line[column, 1])[2]
+
+
+def masonry(line, thick, seed, openings=(), lean=0.0, slots=0.0, worn=1.0, sight=picture, role="travertine"):
     """A wall of rubble on a line of columns.
 
-    An opening is (across, down, metres wide, metres tall, kind): "sky" goes right through, "dark" into a room,
+    An opening is (across, down, metres wide, metres tall, kind), its place read by sight: "sky" goes right through, "dark" into a room,
     "window" is one that somebody lit; with a round head when "arch" follows, and with broken edges when "torn" does.
     lean is how far its foot stands out per metre, slots the step of the gaps between its battlements."""
     random = Random(seed)
@@ -117,10 +128,7 @@ def masonry(line, thick, seed, openings=(), lean=0.0, slots=0.0, worn=1.0):
     there = solid.copy()
     middle, level = (along[1:] + along[:-1])[:, None] / 2, (rows[1:] + rows[:-1])[None] / 2
     for across, down, wide, tall, kind, *shape in openings:
-        # Where the line of sight through that place meets the wall, on its near side.
-        seen = np.abs(line[:, 0] / ((AWAY + line[:, 1]) * UNIT) + 348.5 - across) + 1e3 * (way[:, 1] > 0.1)
-        column = int(np.argmin(seen))
-        high = spis_at(across, down, line[column, 1])[2]
+        column, high = sight(line, way, across, down)
         du, dv = middle - along[column], level - high
         if "torn" in shape:
             du, dv = du + 0.45 * rough(middle / 0.8, level / 0.6, seed + 7, 2), dv + 0.5 * rough(middle / 0.7, level / 0.7, seed + 8, 2)
@@ -145,29 +153,38 @@ def masonry(line, thick, seed, openings=(), lean=0.0, slots=0.0, worn=1.0):
                                 for side, move in ((front, 0 * depth), (back, depth)) for e in ends])
         n = len(i)
         nets.append((place, np.arange(n)[:, None] + np.array([0, n, 3 * n, 2 * n])))
-    return [packed("travertine", *nets), *parts]
+    return [packed(role, *nets), *parts]
 
 
 def rock(points, seed, lean=0.35, thick=5.0, knobs=1.0):
-    """A cliff of travertine through points as for trace(): beds that dip to one side, each broken back by itself,
-    with clefts down through them."""
-    line = trace(points, 3.0)
+    """A cliff of travertine through points as for trace()."""
+    return scarp(trace(points, 3.0), seed, lean, thick, knobs)
+
+
+def scarp(line, seed, lean=0.35, thick=5.0, knobs=1.0, role="cliff"):
+    """A face of rock on a line of columns: beds that dip to one side, each broken back by itself, with clefts down
+    through them."""
     along = np.append(0.0, np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T)))
     u = along[:, None]
     top = line[:, 2] + 1.3 * rough(along / 4.0, 0.5, seed, 4)
     rows = np.linspace(0.0, 1.0, int((top.max() - line[:, 3].min() + 6.0) / 0.3) + 1)[None]
     z = (line[:, 3] - 6.0)[:, None] * (1 - rows) + top[:, None] * rows
-    bed = z + 0.45 * u + 1.2 * rough(u / 9, z / 9, seed + 1, 2)
-    ledge = rough(np.floor(bed / 1.3) * 0.77, u / 7, seed + 2) + 0.5 * rough(np.floor(bed / 0.5) * 0.61, u / 3, seed + 3)
-    cleft = np.maximum(1 - np.abs(rough((u + 0.2 * z) / 3.2, z / 16, seed + 4, 2)) / 0.16, 0)
-    out = lean * (top[:, None] - z) + knobs * (1.9 * rough(u / 8, z / 7, seed + 5, 4) + 0.50 * ledge - 0.9 * cleft)
+    out = lean * (top[:, None] - z) + knobs * broken(u, z, seed)
     out = out - 2.5 * smooth_end(along)[:, None] - 1.6 * np.maximum(rows - 0.86, 0) / 0.14
     way = outward(line)
     front = np.dstack([line[:, None, 0] + way[:, None, 0] * out, line[:, None, 1] + way[:, None, 1] * out, z])
     lid = np.stack([front[:, -1], np.column_stack([line[:, 0] - way[:, 0] * thick, line[:, 1] - way[:, 1] * thick, top - 1.0])], axis=1)
     facade = np.dstack([np.broadcast_to(u, z.shape), z, z - line[:, 3][:, None]])
-    return packed("cliff", net(front, np.ones((len(along) - 1, rows.shape[1] - 1), bool), facade),
+    return packed(role, net(front, np.ones((len(along) - 1, rows.shape[1] - 1), bool), facade),
                   net(lid, np.ones((len(along) - 1, 1), bool), np.stack([facade[:, -1], facade[:, -1] + np.array([0.0, thick, 0.0])], axis=1)))
+
+
+def broken(u, z, seed):
+    """How far a face of limestone stands out of its own line, u metres along it and z up."""
+    bed = z + 0.45 * u + 1.2 * rough(u / 9, z / 9, seed + 1, 2)
+    ledge = rough(np.floor(bed / 1.3) * 0.77, u / 7, seed + 2) + 0.5 * rough(np.floor(bed / 0.5) * 0.61, u / 3, seed + 3)
+    cleft = np.maximum(1 - np.abs(rough((u + 0.2 * z) / 3.2, z / 16, seed + 4, 2)) / 0.16, 0)
+    return 1.9 * rough(u / 8, z / 7, seed + 5, 4) + 0.50 * ledge - 0.9 * cleft
 
 
 def smooth_end(along):
