@@ -54,6 +54,8 @@ uniform float uMist;
 uniform float uRags;      // how much torn cloud drifts around the mountains, 0..1
 uniform float uLightning;
 uniform float uSway;         // only the trees in front move
+uniform vec4 uGrove;       // trees too small in the picture to be drawn apart, which stir: an ellipse's middle and half axes
+uniform float uShelter;      // how much calmer a lake among hills lies, 0..1
 
 // Season, see seasons.js.
 uniform vec3 uSeason;     // spring, autumn, winter, 0..1
@@ -77,6 +79,7 @@ uniform vec2 uAir;        // metres the air has moved, to the right and away: wh
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
 uniform float uCloudBase; // where the clouds reach the land: the horizon, or lower where the far land ends under it
 uniform vec4 uRooms;      // the grid of a building's windows, see LIGHTS in scene/buildings.py
+uniform vec4 uVigil;      // the middle and half sizes of the part of the picture where every window is lit
 uniform vec2 uLean;
 uniform vec4 uGlowAt[4];
 uniform vec3 uGlowColor[4];
@@ -387,16 +390,22 @@ float sunlight(vec3 shadows) {
     : mix(shadows.g, shadows.b, smoothstep(180.0, 255.0, uShade));
 }
 
+// How much of a thing the low cloud on the land hides.
+float inCloud(vec2 t, float away, float height) {
+  if (uDeck.y <= 0.0) return 0.0;
+  float torn = 320.0 * (fbm(vec2(t.x * 6.0 - uDrift * 2.0, t.y * 11.0), 4) - 0.5);
+  float within = smoothstep(-60.0, 220.0, height - uDeck.x + torn)
+    * (uCameraZ > uDeck.x ? 1.0 - smoothstep(500.0, 900.0, height - uDeck.x - torn) : 1.0);
+  return uDeck.y * within * smoothstep(300.0, 1400.0, away);
+}
+
 // Air, mist and fog in front of something.
 vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
   // Low cloud on the land: what stands above its base is lost in it. Seen from above the base it is a belt, with
-  // the summits clear over it.
-  if (uDeck.y > 0.0) {
-    float torn = 320.0 * (fbm(vec2(t.x * 6.0 - uDrift * 2.0, t.y * 11.0), 4) - 0.5);
-    float within = smoothstep(-60.0, 220.0, height - uDeck.x + torn)
-      * (uCameraZ > uDeck.x ? 1.0 - smoothstep(500.0, 900.0, height - uDeck.x - torn) : 1.0);
+  // the summits clear over it, and from below land() lets the sky itself take the place of what is lost.
+  if (uCameraZ > uDeck.x) {
     vec3 inside = mix(horizonColor(day, dusk), greyColor(day) * 1.15, 0.7);
-    lit = mix(lit, inside, uDeck.y * within * smoothstep(300.0, 1400.0, away));
+    lit = mix(lit, inside, inCloud(t, away, height));
   }
   // The air scatters blue light the most: distant shadows turn blue before the sunlit parts fade.
   float off = abs(mod(uHeading + (t.x - 0.5) * 62.0 - uSunAz + 540.0, 360.0) - 180.0);
@@ -429,7 +438,9 @@ vec4 ripples(vec2 place, float tall) {
   // Gusts wander over it with the wind and leave calm places between them.
   float speed = length(uBreeze);
   vec2 q = downwind(place);
-  float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 + 31.0);
+  // Among hills the wind reaches the water weakened: its patches and waves wander more slowly.
+  float pace = 1.0 - 0.8 * uShelter;
+  float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006 * pace) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 * pace + 31.0);
   // Where a gust is, the water feels its full speed.
   float felt = speed + uSquall * smoothstep(0.45, 0.75, gust);
   float rough = smoothstep(0.25, 0.75, gust + 0.030 * (min(felt, 30.0) - 7.0) + 0.35 * uRain);
@@ -438,7 +449,7 @@ vec4 ripples(vec2 place, float tall) {
   for (int i = 0; i < 3; i++) {
     float size = 3.0 * pow(2.4, float(i));
     float shown = smoothstep(0.7, 2.5, size / tall) * (0.5 - 0.1 * float(i));
-    if (shown > 0.0) waves += shown * (noise(vec2(q.x - uTime * (0.6 + 0.05 * size + 0.05 * speed), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
+    if (shown > 0.0) waves += shown * (noise(vec2(q.x - uTime * pace * (0.6 + 0.05 * size + 0.05 * speed), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
     seen += shown;
   }
   return vec4(waves, seen, mix(0.010, 0.055, rough), rough);
@@ -685,6 +696,19 @@ float building(vec2 t) {
   return share;
 }
 
+// The crowns of a grove far off stir as a whole, a pixel or two, each at its own time; buildings among them stand still.
+vec2 stirred(vec2 t) {
+  if (uGrove.z <= 0.0 || length((t - uGrove.xy) / uGrove.zw) > 1.0 || building(t) > 0.01) return t;
+  vec2 crown = t * vec2(260.0, 200.0);
+  float gust = noise(crown * 0.25 - vec2(uTime * 0.5, 0.0));
+  float blown = uSway * min(length(uBreeze) + uSquall * gust, 50.0) / 25.0;
+  vec2 nod = vec2(noise(crown + vec2(uTime * 0.9, 0.0)), 0.5 * noise(crown + vec2(7.0, uTime * 1.1))) - vec2(0.5, 0.25);
+  vec2 from = t - blown * (0.0022 * nod + vec2(0.0006 * sign(uWind) * gust, 0.0));
+  // Only a tree may come here, or the water beside it would be dragged along.
+  vec3 data = textureLod(uData, from, 0.0).rgb;
+  return data.b > 0.5 && data.g > 0.5 * data.b && building(from) <= 0.01 ? from : t;
+}
+
 // Where the water of a stream comes from, see flow_picture() in scene/oirase.py: metres across the stream and seconds
 // down to the eye. A number is spread over the bytes, which the hardware would not filter. to: how much both change over one pixel.
 vec2 flowing(vec2 t, vec2 dx, vec2 dy, out vec2 to) {
@@ -730,6 +754,12 @@ vec3 roomLight(vec2 t, float away) {
   // Of a house close by all are lit, as the squares that choose would cut its windows up.
   float on = away < 90.0 ? 1.0 : step(0.55, hash(floor(t * (uSea.x > 0.0 ? vec2(70.0, 23.0) : vec2(300.0, 190.0))))), power = 0.55;
   vec3 lamp = vec3(1.0, 0.70, 0.34);
+  // A church that is lit up has all of its windows alight.
+  if (all(lessThan(abs(t - uVigil.xy), uVigil.zw))) {
+    on = 1.0;
+    lamp = vec3(1.0, 0.62, 0.22);
+    power = 1.1;
+  }
   if (uRooms.z > 0.0) {
     // Each window of its own: on or off, how bright and how deep an orange.
     vec2 p = vec2(t.x * 2560.0, (1.0 - t.y) * 1600.0) - uRooms.xy;
@@ -765,6 +795,7 @@ vec3 windowGlow(vec2 t, float away) {
 vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   if (uTropic > 0.0) t = swayed(t);
   else if (uSway > 0.0 && (uFields > 0.0 || uReeds > 0.0)) t = waved(t);
+  t = stirred(t);
   vec3 data = textureGrad(uData, t, dx, dy).rgb;
   if (data.b < 0.004) return vec4(0.0);
   float cover = data.b, edge = 0.0;
@@ -1174,6 +1205,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   if (built > 0.0 && day < 1.0) lit += 1.3 * windowGlow(t, away) * (1.0 - window) * (1.0 - day);
 
+  // Under the cloud the sky behind is that very cloud: no colour of its own could match it everywhere.
+  if (uCameraZ <= uDeck.x) cover *= 1.0 - inCloud(t, away, height);
+
   return vec4(veil(lit, t, away, height, day, dusk), cover);
 }
 
@@ -1231,6 +1265,10 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   float crest = 0.0;
   vec4 wind = uSea.x > 0.0 ? swells(place, pixel / down, crest) : ripples(place, pixel / down);
   float waves = wind.x, seen = wind.y, tilt = wind.z, rough = wind.w;
+  // A strong wind ruffles a sheltered lake as well.
+  float calm = uShelter * smoothstep(30.0, 10.0, length(uBreeze));
+  tilt *= 1.0 - calm;
+  waves *= 1.0 - 0.4 * calm;
 
   // Ice grows from the shallows out.
   float ice = uFrozen > 0.0 ? smoothstep(-0.07, 0.07, 1.5 * uFrozen - 0.15 - 0.75 * depth + 0.5 * (noise(place / 150.0 + 3.0) - 0.5) + 0.2 * (noise(place / 31.0) - 0.5)) : 0.0;
@@ -1397,7 +1435,10 @@ void main() {
   vec3 halo = LAKES ? 0.45 * (1.0 - 0.9 * smoothstep(0.3, 0.7, uFrozen)) * glows(vec2(t.x, 2.0 * uHorizon - t.y)) : glows(t);
   col += halo * (1.0 - day) * (1.0 + uFog);
   col = precipitation(col, 3, 6, day, 3.0 * halo * (1.0 - day));
-  color = vec4(finish(col, max(near.a, water), day), 1.0);
+  // The night grade opens the shadows of the land and not of the sky. Far land lost in cloud or fog belongs to the sky,
+  // or it would stand out of it as a pale cut-out.
+  float murk = max(overcast(), uFog) * smoothstep(1500.0, 9000.0, away) * (1.0 - day);
+  color = vec4(finish(col, max(near.a * (1.0 - murk), water), day), 1.0);
 }`;
 export const fragment = scenery(false);
 export const lakeFragment = scenery(true);
@@ -2207,4 +2248,175 @@ void main() {
   vec3 sum = vec3(1.0, 0.90, 0.70) * (beams * dense * 2.2 + lantern * reaches + water * under) * lit;
   if (max(sum.r, sum.b) < 0.003) discard;
   color = vec4(1.0 - exp(-sum) + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+}`;
+
+// The boats of Lake Bled, see boats.js. Each is a few solids that the eye's ray is tried against, and again upside down
+// for their mirror images; behind a moving one lies its wake.
+export const boatVertex = `${common}
+uniform vec4 uBoats[4];     // metres to the right and ahead of the camera, and where the bow points
+uniform vec4 uCrews[4];     // stroke of the oar, way through the water, how much it shows, which one
+flat out vec4 boat;
+flat out vec4 crew;
+
+void main() {
+  boat = uBoats[gl_InstanceID];
+  crew = uCrews[gl_InstanceID];
+  float height = uCameraZ - uLake;
+  vec2 f = boat.zw, low = vec2(1e3), high = vec2(-1e3);
+  // Around the boat, its image and, while it moves, its wake.
+  for (int i = 0; i < 8; i++) {
+    float along = (i & 1) == 0 ? -6.0 - 26.0 * crew.y : 6.0, side = (i & 2) == 0 ? -1.0 : 1.0;
+    float up = (i & 4) == 0 ? -4.0 : 3.5;
+    vec2 p = boat.xy + along * f + side * (3.0 + 8.0 * crew.y * step(along, 0.0)) * vec2(-f.y, f.x);
+    vec2 t = vec2(0.5 + p.x / (2.0 * uTanHalf * p.y), uHorizon + (up - height) * PICTURE / (2.0 * uTanHalf * p.y));
+    low = min(low, t);
+    high = max(high, t);
+  }
+  vec2 t = mix(low, high, vec2(gl_VertexID & 1, gl_VertexID >> 1));
+  vec2 scale = pictureScale();
+  gl_Position = vec4((t.x - 0.5) / scale.x * 2.0, t.y / scale.y * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const boatFragment = `${common}${lighting}${air}
+flat in vec4 boat;
+flat in vec4 crew;
+out vec4 color;
+
+// What the ray hits first, in the boat's own metres: ahead, to the left, up from the water.
+float nearest;
+vec3 normal, albedo;
+
+// A solid bounded by planes: n.p <= d. The ray from o along r.
+#define CUT(n, d) { float into = dot(n, r), off = d - dot(n, o); \
+  if (abs(into) < 1e-6) { if (off < 0.0) leave = -1.0; } \
+  else if (into < 0.0) { if (off / into > enter) { enter = off / into; face = n; } } \
+  else leave = min(leave, off / into); }
+
+void box(vec3 o, vec3 r, vec3 from, vec3 to, vec3 paint) {
+  float enter = 0.0, leave = 1e5;
+  vec3 face = vec3(0.0, 0.0, 1.0);
+  CUT(vec3(1, 0, 0), to.x) CUT(vec3(-1, 0, 0), -from.x)
+  CUT(vec3(0, 1, 0), to.y) CUT(vec3(0, -1, 0), -from.y)
+  CUT(vec3(0, 0, 1), to.z) CUT(vec3(0, 0, -1), -from.z)
+  if (enter < leave && enter < nearest) { nearest = enter; normal = face; albedo = paint; }
+}
+
+// Pointed at both ends, its sides leaning out and its ends rising.
+void hull(vec3 o, vec3 r) {
+  float enter = 0.0, leave = 1e5;
+  vec3 face = vec3(0.0, 0.0, 1.0);
+  CUT(vec3(0, 0, 1), 0.85) CUT(vec3(0, 0, -1), 0.0)
+  CUT(vec3(0, 1, -0.35), 0.9) CUT(vec3(0, -1, -0.35), 0.9)
+  CUT(vec3(0.42, 1, 0), 2.0) CUT(vec3(0.42, -1, 0), 2.0) CUT(vec3(-0.42, 1, 0), 2.0) CUT(vec3(-0.42, -1, 0), 2.0)
+  CUT(vec3(0.6, 0, -1), 2.4) CUT(vec3(-0.6, 0, -1), 2.4)
+  if (enter < leave && enter < nearest) {
+    nearest = enter;
+    normal = normalize(face);
+    float z = o.z + enter * r.z;
+    // A light rail above dark planks.
+    albedo = z > 0.66 ? vec3(0.55, 0.38, 0.20) : vec3(0.23, 0.13, 0.07);
+    if (normal.z > 0.9) albedo = vec3(0.30, 0.21, 0.12);
+  }
+}
+
+void solids(vec3 o, vec3 r) {
+  nearest = 1e5;
+  hull(o, r);
+  int which = int(crew.w);
+  vec3 cloth = which == 0 ? vec3(0.72, 0.10, 0.08) : which == 1 ? vec3(0.10, 0.36, 0.22) : which == 2 ? vec3(0.86, 0.62, 0.10) : vec3(0.12, 0.24, 0.55);
+  // The awning, striped, on four posts.
+  vec3 was = albedo;
+  float before = nearest;
+  box(o, r, vec3(-1.5, -1.05, 2.15), vec3(1.9, 1.05, 2.4), cloth);
+  if (nearest < before && step(0.5, fract((o.x + nearest * r.x) * 1.4)) > 0.5) albedo = mix(cloth, vec3(0.85, 0.83, 0.76), 0.75);
+  for (int i = 0; i < 4; i++) {
+    vec2 at = vec2((i & 1) == 0 ? -1.4 : 1.8, (i & 2) == 0 ? -0.95 : 0.95);
+    box(o, r, vec3(at - 0.07, 0.8), vec3(at + 0.07, 2.15), vec3(0.20, 0.12, 0.07));
+  }
+  // Passengers on the benches.
+  for (int i = 0; i < 6; i++) {
+    float x = -1.0 + 1.1 * float(i / 2), y = (i & 1) == 0 ? -0.45 : 0.45;
+    float k = hash(vec2(float(i), crew.w + 3.0));
+    box(o, r, vec3(x - 0.22, y - 0.25, 0.8), vec3(x + 0.22, y + 0.25, 1.45), k < 0.33 ? vec3(0.08, 0.14, 0.30) : k < 0.66 ? vec3(0.45, 0.12, 0.10) : vec3(0.62, 0.62, 0.58));
+    box(o, r, vec3(x - 0.15, y - 0.15, 1.48), vec3(x + 0.15, y + 0.15, 1.8), vec3(0.50, 0.33, 0.24));
+  }
+  // The oarsman leans into every stroke.
+  float lean = 0.28 * sin(6.2832 * crew.x) * step(0.05, crew.y);
+  box(o, r, vec3(-3.2, -0.2, 0.7), vec3(-2.85, 0.2, 1.55), vec3(0.05, 0.06, 0.08));
+  box(o, r, vec3(-3.25 + lean, -0.3, 1.55), vec3(-2.8 + lean, 0.3, 2.35), vec3(0.78, 0.78, 0.74));
+  box(o, r, vec3(-3.15 + 1.3 * lean, -0.17, 2.38), vec3(-2.85 + 1.3 * lean, 0.17, 2.72), vec3(0.50, 0.33, 0.24));
+}
+
+// How near the ray passes the oars, two for the one who rows.
+float oars(vec3 o, vec3 r) {
+  float swing = 0.9 * cos(6.2832 * crew.x) * step(0.05, crew.y);
+  float least = 1e3;
+  for (int i = 0; i < 2; i++) {
+    float side = i == 0 ? -1.0 : 1.0;
+    vec3 a = vec3(-2.85, 0.15 * side, 1.9), b = vec3(-3.6 + swing, 2.7 * side, 0.02);
+    vec3 u = b - a, w = a - o;
+    float uu = dot(u, u), ur = dot(u, r), rr = dot(r, r);
+    float s = clamp((ur * dot(r, w) - rr * dot(u, w)) / (uu * rr - ur * ur), 0.0, 1.0);
+    vec3 p = a + s * u - o;
+    least = min(least, length(p - r * dot(p, r) / rr));
+  }
+  return least;
+}
+
+void main() {
+  vec2 scale = pictureScale();
+  vec2 step_ = vec2(scale.x, scale.y) / uSize;
+  vec2 t = vec2(0.5 + (gl_FragCoord.x / uSize.x - 0.5) * scale.x, gl_FragCoord.y / uSize.y * scale.y);
+  float height = uCameraZ - uLake, away = boat.y;
+  // Hidden by what is nearer.
+  vec3 data = textureLod(uData, t, 0.0).rgb;
+  float seen = 1.0 - (t.y < uShore ? 1.0 : data.b) * smoothstep(0.93, 0.87, metres(data.r / (t.y < uShore ? 1.0 : max(data.b, 0.004))) / away);
+  seen *= crew.z;
+  if (seen < 0.004) discard;
+
+  vec2 f = boat.zw, l = vec2(-f.y, f.x);
+  vec3 o = vec3(-dot(boat.xy, f), -dot(boat.xy, l), height);
+  float day = smoothstep(-8.0, 8.0, uSunAlt), dusk = exp(-pow((uSunAlt - 1.0) / 6.0, 2.0));
+
+  // Four rays a pixel, or the thin parts would flicker.
+  vec3 sum = vec3(0.0);
+  float covered = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec3 d = ray(t + (vec2(i & 1, i >> 1) * 0.5 - 0.25) * step_);
+    vec3 r = vec3(dot(d.xy, f), dot(d.xy, l), d.z);
+    solids(o, r);
+    float wide = 0.6 * away * uTanHalf * step_.x;
+    if (oars(o, r) < max(0.06, 0.4 * wide)) { normal = vec3(0.0, 0.0, 1.0); albedo = vec3(0.42, 0.28, 0.14); nearest = 1.0; }
+    float shade = 1.0;
+    if (nearest > 9e4 && d.z < 0.0) {
+      // Its image in the water, broken by the ripples.
+      vec2 at = d.xy * (height / -d.z);
+      float ripple = noise(vec2(at.x * 0.6, at.y * 0.25 - uTime * 0.7)) - 0.5;
+      solids(vec3(o.xy, -height), vec3(r.xy, -r.z * (1.0 + 0.05 * ripple)));
+      shade = 0.38;
+    }
+    if (nearest < 9e4) {
+      vec3 n = vec3(normal.x * f + normal.y * l, normal.z);
+      vec3 lit = albedo * illumination(n, sunFacing(n, 0.0), 0.75, 0.0, day, dusk);
+      if (shade < 1.0) lit = lit * 0.6 + uWater * 0.3 * day;
+      sum += lit * shade;
+      covered += shade;
+    } else if (d.z < 0.0) {
+      // The wake: two lines that open behind it, and smooth water between them.
+      vec3 hit = o + r * (height / -r.z);
+      float behind = -hit.x - 3.0;
+      float arm = abs(abs(hit.y) - 0.7 - 0.28 * behind);
+      float line = smoothstep(0.75 + 0.03 * behind, 0.0, arm) * smoothstep(-0.5, 2.0, behind) * smoothstep(26.0, 4.0, behind);
+      line *= crew.y * (0.6 + 0.8 * noise(vec2(behind * 0.9 + uTime, hit.y)));
+      // The dark line where the hull meets the water.
+      float under = smoothstep(1.4, 0.7, length(vec2(max(abs(hit.x) - 3.2, 0.0), hit.y))) * 0.35;
+      float a = max(0.30 * clamp(line, 0.0, 1.0), under);
+      sum += mix(vec3(0.0), horizonColor(day, dusk) * 0.9, step(under, 0.30 * line)) * a;
+      covered += a;
+    }
+  }
+  float alpha = 0.25 * covered * seen;
+  if (alpha < 0.004) discard;
+  vec3 lit = veil(sum / covered, t, away, uLake + 1.0, day, dusk);
+  color = vec4(finish(precipitation(lit, 3, 4, day, vec3(0.0)), 1.0, day), 1.0) * alpha;
 }`;

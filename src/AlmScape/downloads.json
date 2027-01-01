@@ -24,28 +24,28 @@
   "bled": [
     {
       "file": "bled-data.webp",
-      "size": 904136,
-      "sha256": "b14ebaff25af27709d7ff1b45300f923f229882f3c0d78ee480ba59a11b7bd94"
+      "size": 899472,
+      "sha256": "01b1107f14fd2c7cbf2ea51b2cada44f934787998657c9fcdf4bf12a3a1b513e"
     },
     {
       "file": "bled-normal.webp",
-      "size": 327888,
-      "sha256": "cb322577538753e2aecac7920516b860abd7d20383031991743a5089b57e76d8"
+      "size": 325540,
+      "sha256": "e3970456bc64dccf900821b55fbb5a5f390f7809c5de252a2172a779ba222fa4"
     },
     {
       "file": "bled-paint.webp",
-      "size": 24298,
-      "sha256": "f528adad1019cbdcf071a190455746400e11b11edece618e8df163e216c950ba"
+      "size": 24564,
+      "sha256": "9e782e723c604025430ba18efc731c13f29c831b4037b5a64a167c58f7b69dfd"
     },
     {
       "file": "bled-relief.webp",
-      "size": 321484,
-      "sha256": "1900c941fb6ed36aee91fb87594e7853c43396a0cf3a82dfe02b75fd58ebf588"
+      "size": 321524,
+      "sha256": "c034768af1f8a07f106fdc356e31f80733989aa8bedceccc0b40c7d2087bae5d"
     },
     {
       "file": "bled-shadow.webp",
-      "size": 437414,
-      "sha256": "26db107ebeffff0d7a85ef2d80be98d04b76a355592fcfb0b5d36227a1bbdfa7"
+      "size": 436176,
+      "sha256": "7bff64ba35d2de27335049377b1df6e39649e5cace2ca20c2852e8999c68fed1"
     }
   ],
   "consuegra": [
