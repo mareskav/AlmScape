@@ -170,23 +170,27 @@
 
     <section role="tabpanel" id="p-app" aria-labelledby="t-app" hidden>
       <h1 data-t="Program"></h1>
+      <h2 data-t="Updates"></h2>
+      <div class="rows" id="updates">
+        <div class="row">
+          <span><span id="updateTitle"></span><small id="updateSaid" role="status"></small></span>
+          <button class="button" id="checkUpdates" data-t="Check now"></button>
+          <button class="button main" id="installUpdate" data-has="canInstall" hidden></button>
+          <button class="button main" id="download" data-open="download" hidden></button>
+        </div>
+        <label class="row"><span><span data-t="Check for updates"></span><small data-t="Once a day on GitHub."></small></span><input class="switch" type="checkbox" role="switch" data-set="checkForUpdates"></label>
+        <label class="row" data-has="canInstall"><span><span data-t="Install updates automatically"></span><small data-t="Downloads the new version and restarts the wallpaper."></small></span><input class="switch" type="checkbox" role="switch" data-set="autoUpdate"></label>
+      </div>
+      <h2 data-t="General"></h2>
       <div class="rows">
         <label class="row"><span data-t="Start with Windows"></span><input class="switch" type="checkbox" role="switch" data-set="autostart"></label>
         <label class="row"><span data-t="Language"></span><select data-list="language" data-set="language"></select></label>
-        <label class="row"><span><span data-t="Check for updates"></span><small data-t="Once a day on GitHub."></small></span><input class="switch" type="checkbox" role="switch" data-set="checkForUpdates"></label>
-        <label class="row" data-has="canInstall"><span><span data-t="Install updates automatically"></span><small data-t="Downloads the new version and restarts the wallpaper."></small></span><input class="switch" type="checkbox" role="switch" data-set="autoUpdate"></label>
         <label class="row" data-has="canReport"><span><span data-t="Send usage and error reports"></span><small data-t="Once a day, without your name, location or any identifier."></small></span><input class="switch" type="checkbox" role="switch" data-set="reports"></label>
       </div>
       <div class="chips" data-has="canReport">
         <button class="button" data-open="privacy" data-t="What is sent"></button>
         <button class="button" data-open="lastReport" data-has="hasReport" data-t="Show the last report"></button>
       </div>
-      <div class="chips">
-        <button class="button" id="checkUpdates" data-t="Check now"></button>
-        <button class="button main" id="installUpdate" data-has="canInstall" hidden></button>
-        <button class="button" id="download" data-open="download" hidden></button>
-      </div>
-      <p id="updateSaid" role="status"></p>
       <h2 data-t="Files"></h2>
       <div class="chips">
         <button class="button" data-open="settingsFile" data-t="Edit settings file"></button>

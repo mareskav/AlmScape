@@ -219,5 +219,8 @@
   "Could not check. See the log.": "No se pudo comprobar. Consulta el registro.",
   "Installing…": "Instalando…",
   "Could not download the update. See the log.": "No se pudo descargar la actualización. Consulta el registro.",
-  "Install AlmScape {0}": "Instalar AlmScape {0}"
+  "Install AlmScape {0}": "Instalar AlmScape {0}",
+  "Updates": "Actualizaciones",
+  "General": "General",
+  "AlmScape {0} is available.": "AlmScape {0} está disponible."
 }

@@ -219,5 +219,8 @@
   "Could not check. See the log.": "Die Suche ist fehlgeschlagen. Siehe Protokoll.",
   "Installing…": "Wird installiert…",
   "Could not download the update. See the log.": "Das Update konnte nicht heruntergeladen werden. Siehe Protokoll.",
-  "Install AlmScape {0}": "AlmScape {0} installieren"
+  "Install AlmScape {0}": "AlmScape {0} installieren",
+  "Updates": "Aktualisierungen",
+  "General": "Allgemein",
+  "AlmScape {0} is available.": "AlmScape {0} ist verfügbar."
 }

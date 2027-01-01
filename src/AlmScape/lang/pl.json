@@ -219,5 +219,8 @@
   "Could not check. See the log.": "Nie udało się sprawdzić. Szczegóły w dzienniku.",
   "Installing…": "Instalowanie…",
   "Could not download the update. See the log.": "Nie udało się pobrać aktualizacji. Szczegóły w dzienniku.",
-  "Install AlmScape {0}": "Zainstaluj AlmScape {0}"
+  "Install AlmScape {0}": "Zainstaluj AlmScape {0}",
+  "Updates": "Aktualizacje",
+  "General": "Ogólne",
+  "AlmScape {0} is available.": "Dostępny jest AlmScape {0}."
 }

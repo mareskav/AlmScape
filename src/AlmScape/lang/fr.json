@@ -219,5 +219,8 @@
   "Could not check. See the log.": "Vérification impossible. Voir le journal.",
   "Installing…": "Installation…",
   "Could not download the update. See the log.": "Impossible de télécharger la mise à jour. Voir le journal.",
-  "Install AlmScape {0}": "Installer AlmScape {0}"
+  "Install AlmScape {0}": "Installer AlmScape {0}",
+  "Updates": "Mises à jour",
+  "General": "Général",
+  "AlmScape {0} is available.": "AlmScape {0} est disponible."
 }

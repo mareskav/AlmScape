@@ -219,5 +219,8 @@
   "Could not check. See the log.": "Kontrola se nepovedla. Podrobnosti jsou v záznamu.",
   "Installing…": "Instaluji…",
   "Could not download the update. See the log.": "Aktualizaci se nepodařilo stáhnout. Podrobnosti jsou v záznamu.",
-  "Install AlmScape {0}": "Nainstalovat AlmScape {0}"
+  "Install AlmScape {0}": "Nainstalovat AlmScape {0}",
+  "Updates": "Aktualizace",
+  "General": "Obecné",
+  "AlmScape {0} is available.": "Je k dispozici AlmScape {0}."
 }
