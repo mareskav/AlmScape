@@ -14,6 +14,9 @@ internal static class Views
 
     private static readonly Dictionary<string, string[]> Kinds = [];
 
+    /// <summary>Not good enough to be offered yet; shown only where a file named "debug" lies beside the settings.</summary>
+    private static readonly string[] Unfinished = ["oirase", "plitvice"];
+
     /// <summary>What the view shows, for choosing among them.</summary>
     public static IReadOnlyList<string> KindsOf(string id)
     {
@@ -34,8 +37,10 @@ internal static class Views
     private static List<(string Id, string Name, string Country)> Read()
     {
         var views = new List<(string Id, string Name, string Country)>();
+        var debug = File.Exists(Path.Combine(Settings.Folder, "debug"));
         foreach (var file in Directory.EnumerateFiles(WebAssets.Folder, "*.json"))
         {
+            if (!debug && Unfinished.Contains(Path.GetFileNameWithoutExtension(file))) continue;
             try
             {
                 using var document = JsonDocument.Parse(File.ReadAllText(file));
