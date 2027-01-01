@@ -12,7 +12,7 @@
 
 1. Otwórz [Releases](https://github.com/mareskav/AlmScape/releases/latest) i pobierz `AlmScape-Setup-<wersja>-x64.exe` (większość komputerów) albo `...-arm64.exe` (Snapdragon).
 2. Uruchom plik. Instaluje się tylko dla twojego konta, nie wymaga uprawnień administratora ani .NET.
-3. AlmScape pojawi się w zasobniku systemowym.
+3. AlmScape pojawi się w zasobniku systemowym, a przy pierwszym uruchomieniu krótki kreator zapyta, co ci się podoba, gdzie jesteś i czy pokazywać kartę z prognozą. Możesz go uruchomić ponownie na karcie **Program** w ustawieniach. Kartę można tam też przeciągnąć myszą.
 
 Pliki nie są podpisane, więc Windows SmartScreen może ostrzec przy pierwszym uruchomieniu (**Więcej informacji → Uruchom mimo to**).
 Podpisywanie jest dopiero załatwiane; dotąd wydane pliki nie są podpisane: [Code signing policy](README.md#code-signing-policy).

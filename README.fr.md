@@ -12,7 +12,7 @@ Un fond d’écran animé pour Windows : les Alpes, les Hautes Tatras et les col
 
 1. Ouvrez [Releases](https://github.com/mareskav/AlmScape/releases/latest) et téléchargez `AlmScape-Setup-<version>-x64.exe` (la plupart des PC) ou `...-arm64.exe` (Snapdragon).
 2. Lancez-le. L’installation ne concerne que votre compte et ne demande ni droits d’administrateur ni .NET.
-3. AlmScape apparaît dans la zone de notification.
+3. AlmScape apparaît dans la zone de notification et, au premier démarrage, un court assistant demande ce qui te plaît, où tu es et s'il faut afficher la carte météo. Tu peux le relancer depuis l'onglet **Programme** des paramètres. Tu peux aussi y faire glisser la carte avec la souris.
 
 Les fichiers ne sont pas signés ; Windows SmartScreen peut avertir au premier lancement (**Informations complémentaires → Exécuter quand même**).
 La signature est en cours de mise en place : les fichiers publiés à ce jour ne sont pas signés: [Code signing policy](README.md#code-signing-policy).

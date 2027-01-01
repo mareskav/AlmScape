@@ -12,7 +12,7 @@
 
 1. Otevři [Releases](https://github.com/mareskav/AlmScape/releases/latest) a stáhni `AlmScape-Setup-<verze>-x64.exe` (většina počítačů) nebo `...-arm64.exe` (Snapdragon).
 2. Spusť ho. Instaluje jen pro tvůj účet, nepotřebuje práva správce ani .NET.
-3. AlmScape se objeví v oznamovací oblasti u hodin.
+3. AlmScape se objeví v oznamovací oblasti u hodin a po prvním spuštění se otevře krátký průvodce: co se ti líbí, kde jsi a zda ukazovat kartu s předpovědí. Znovu ho spustíš na kartě **Program** v Nastavení. Kartu s předpovědí tam můžeš i přetáhnout myší.
 
 Soubory nejsou digitálně podepsané, takže Windows SmartScreen může při prvním spuštění varovat (**Další informace → Přesto spustit**).
 Podepisování se teprve zařizuje, dosud vydané soubory podepsané nejsou: [Code signing policy](README.md#code-signing-policy).

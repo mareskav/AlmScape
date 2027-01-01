@@ -12,7 +12,7 @@ Ein lebendiges Hintergrundbild für Windows: die Alpen, die Hohe Tatra und das B
 
 1. Öffne [Releases](https://github.com/mareskav/AlmScape/releases/latest) und lade `AlmScape-Setup-<Version>-x64.exe` (die meisten PCs) oder `...-arm64.exe` (Snapdragon) herunter.
 2. Starte die Datei. Sie installiert nur für dein Konto und braucht weder Administratorrechte noch .NET.
-3. AlmScape erscheint im Infobereich der Taskleiste.
+3. AlmScape erscheint im Infobereich der Taskleiste, und beim ersten Start fragt ein kurzer Assistent, was dir gefällt, wo du bist und ob die Wetterkarte angezeigt werden soll. Du kannst ihn im Reiter **Programm** der Einstellungen erneut starten. Die Karte lässt sich dort auch mit der Maus verschieben.
 
 Die Dateien sind nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen (**Weitere Informationen → Trotzdem ausführen**).
 Das Signieren wird noch eingerichtet; die bisher veröffentlichten Dateien sind nicht signiert: [Code signing policy](README.md#code-signing-policy).

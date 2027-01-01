@@ -105,7 +105,8 @@ function showGroups() {
     // A clock time is chosen by its own button, which shows the field for it.
     const clock = key === 'timeOfDay' && /^\d/.test(state.timeOfDay);
     if (key === 'timeOfDay') items = [...items, { id: 'clock', name: t('Clock time') }];
-    choices(box, items, ({ id, name }) => choice('chip', key, id, name, value => {
+    // A second box for the same setting needs radios of its own.
+    choices(box, items, ({ id, name }) => choice('chip', box.dataset.name ?? key, id, name, value => {
       set(key, value === 'clock' ? $('clock').value || '12:00' : value);
     }));
     check(box, clock ? 'clock' : state[key]);
@@ -123,8 +124,11 @@ function show() {
   $('paused').hidden = !state.paused;
   $('version').textContent = `AlmScape ${state.version}`;
   showViews();
+  showLikes();
+  showGuide();
 
   showGroups();
+  showMini(); // after the corners are made, as it hides the one it covers
   const lists = { ...state.lists, language: state.languages };
   const chosen = { provider: state.provider, language: state.languageChoice };
   for (const select of document.querySelectorAll('select[data-list]')) {
@@ -156,6 +160,116 @@ function show() {
   $('updates').classList.toggle('newer', Boolean(state.newer));
   $('t-app').classList.toggle('newer', Boolean(state.newer));
 }
+
+// The guide is the settings themselves, one panel at a time, without what can wait.
+const steps = ['likes', 'place', 'card', 'app'];
+let step = -1; // not guiding
+
+function guide(to) {
+  step = to;
+  const on = step >= 0;
+  document.body.classList.toggle('guiding', on);
+  $('guideHead').hidden = $('guideFoot').hidden = !on;
+  $('p-likes').hidden = true;
+  if (!on) {
+    open(0);
+    return;
+  }
+  for (const panel of document.querySelectorAll('main section')) panel.hidden = panel.id !== `p-${steps[step]}`;
+  document.querySelector('main').scrollTop = 0;
+  showGuide();
+}
+
+function showGuide() {
+  if (step < 0 || !state) return;
+  $('guideStep').textContent = filled('Step {0} of {1}', step + 1, steps.length);
+  $('guideBack').hidden = step === 0;
+  $('guideNext').textContent = t(step === steps.length - 1 ? 'Finish' : 'Next');
+}
+
+/** Each kind of background as a switch; none of them on means all backgrounds. */
+function showLikes() {
+  const kinds = [...new Set(state.views.flatMap(view => view.kinds))].sort((a, b) => a.localeCompare(b, state.language));
+  const starred = state.views.filter(view => view.favourite);
+  const liked = kinds.filter(kind => {
+    const of = state.views.filter(view => view.kinds.includes(kind));
+    return starred.length && of.every(view => view.favourite);
+  });
+  const like = chosen => {
+    const ids = state.views.filter(view => view.kinds.some(kind => chosen.includes(kind))).map(view => view.id);
+    host.postMessage({ type: 'likes', views: ids });
+  };
+  choices($('likes'), [['', t('Everything')], ...kinds.map(kind => [kind, kind])], ([kind, name]) => {
+    const button = document.createElement('button');
+    Object.assign(button, { type: 'button', className: 'chip', value: kind, textContent: name });
+    return button;
+  });
+  for (const button of $('likes').children) {
+    const kind = button.value;
+    button.ariaPressed = kind ? liked.includes(kind) : !starred.length;
+    button.onclick = () => like(!kind ? [] : liked.includes(kind) ? liked.filter(one => one !== kind) : [...liked, kind]);
+  }
+  choices($('liked'), (starred.length ? starred : state.views).map(({ id, name }) => [id, name]), ([id, name]) => {
+    const picture = document.createElement('img');
+    Object.assign(picture, { src: `${id}-preview.webp`, alt: name, title: name, onerror: () => picture.remove() });
+    return picture;
+  });
+}
+
+// A small card on the picture of the screen, dragged to where the card on the wallpaper is to stand. Places are
+// shares of the screen from a corner's edges, as the wallpaper takes them.
+const mini = $('mini');
+const margin = 0.025; // the corners' own distance, as a share of the screen's height
+let held; // where the pointer took the small card, while it is held
+
+const screenShape = () => {
+  const main = state.monitors.find(monitor => monitor.main) ?? state.monitors[0];
+  return main ? main.width / main.height : 1.6;
+};
+
+function showMini() {
+  const shape = screenShape();
+  mini.parentElement.style.setProperty('--shape', shape);
+  mini.hidden = state.cardCorner === 'off';
+  for (const input of mini.parentElement.querySelectorAll('input')) {
+    input.parentElement.classList.toggle('covered', !state.cardAt && input.value === state.cardCorner);
+  }
+  if (mini.hidden || held) return;
+  const [vertical, horizontal] = state.cardCorner.split('-');
+  const [x, y] = state.cardAt ?? [margin / shape, margin];
+  Object.assign(mini.style, { left: '', right: '', top: '', bottom: '' });
+  mini.style[horizontal] = `${x * 100}%`;
+  mini.style[vertical] = `${y * 100}%`;
+}
+
+mini.onpointerdown = event => {
+  const card = mini.getBoundingClientRect();
+  held = { x: event.clientX - card.left, y: event.clientY - card.top };
+  mini.setPointerCapture(event.pointerId);
+};
+mini.onpointermove = event => {
+  if (!held) return;
+  const picture = mini.parentElement.getBoundingClientRect();
+  const within = (at, most) => Math.min(Math.max(at, 0), most);
+  Object.assign(mini.style, { right: '', bottom: '',
+    left: `${within(event.clientX - held.x - picture.left, picture.width - mini.offsetWidth) / picture.width * 100}%`,
+    top: `${within(event.clientY - held.y - picture.top, picture.height - mini.offsetHeight) / picture.height * 100}%` });
+};
+mini.onpointerup = () => {
+  if (!held) return;
+  held = undefined;
+  const picture = mini.parentElement.getBoundingClientRect();
+  const card = mini.getBoundingClientRect();
+  const left = card.left + card.width / 2 < picture.left + picture.width / 2;
+  const top = card.top + card.height / 2 < picture.top + picture.height / 2;
+  const x = Math.max(0, left ? card.left - picture.left : picture.right - card.right) / picture.width;
+  const y = Math.max(0, top ? card.top - picture.top : picture.bottom - card.bottom) / picture.height;
+  const corner = `${top ? 'top' : 'bottom'}-${left ? 'left' : 'right'}`;
+  // Near a corner's own place it is that corner again, and grows from there.
+  if (Math.abs(x - margin / screenShape()) < 0.03 && Math.abs(y - margin) < 0.05) set('forecastCard', corner);
+  else set('cardPlace', { corner, at: [x, y] });
+};
+mini.onpointercancel = () => { held = undefined; showMini(); };
 
 const fields = [...document.querySelectorAll('[data-save]')];
 const field = key => fields.find(input => input.dataset.save === key);
@@ -199,7 +313,13 @@ function showFound(places) {
 
 /** What the program says about one request, apart from how things stand. */
 function answer({ answer: kind, at, text, places, tab }) {
-  if (kind === 'tab') open(tabs.findIndex(one => one.id === `t-${tab}`), true);
+  if (kind === 'tab') {
+    if (tab === 'guide') guide(0);
+    else {
+      if (step >= 0) guide(-1);
+      open(tabs.findIndex(one => one.id === `t-${tab}`), true);
+    }
+  }
   if (kind === 'error') complain(at, text);
   if (kind === 'found') showFound(places);
   if (kind !== 'done') return;
@@ -271,6 +391,10 @@ addEventListener('keydown', event => {
   open(selected() + (event.shiftKey ? -1 : 1), true);
 });
 
+$('runGuide').onclick = () => guide(0);
+$('guideBack').onclick = () => guide(step - 1);
+$('guideSkip').onclick = () => guide(-1);
+$('guideNext').onclick = () => guide(step === steps.length - 1 ? -1 : step + 1);
 $('continue').onclick = () => set('paused', false);
 for (const control of document.querySelectorAll('[data-set]')) {
   // A slider says its number while it moves and is saved when it is let go.

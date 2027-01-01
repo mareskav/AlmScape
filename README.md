@@ -20,7 +20,8 @@ A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills b
 1. Open [Releases](https://github.com/mareskav/AlmScape/releases/latest) and download
    `AlmScape-Setup-<version>-x64.exe` (most PCs) or `...-arm64.exe` (Snapdragon).
 2. Run it. It installs for your user only and needs no administrator rights and no .NET.
-3. AlmScape appears in the system tray. Click its icon to choose a view and set your location.
+3. AlmScape appears in the system tray, and on the first start a short setup guide asks what you like, where you
+   are and whether to show the forecast card. Run it again from the **Program** tab in Settings.
 
 The files are not code-signed, so Windows SmartScreen may warn on the first run (**More info → Run anyway**). See the
 [Code signing policy](#code-signing-policy).
@@ -54,7 +55,8 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 
 ## How to
 
-Everything is in **Settings…** in the menu of the tray icon. Changes apply at once. The menu itself also
+Everything is in **Settings…** in the menu of the tray icon. The forecast card can be dragged with the mouse on the
+picture of the screen in its tab. Changes apply at once. The menu itself also
 switches the background, time of day, weather and quality, and pauses the wallpaper.
 
 - **Choose a background:** the **Background** tab, country first. With more monitors, pick the monitor first. Star the ones you like and the tray menu offers only those and the one shown. **Change background** there can move on to the next one every hour or every day.
