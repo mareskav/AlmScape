@@ -91,6 +91,7 @@ internal sealed class WallpaperContext : ApplicationContext
         _ = NamePlaceAsync();
         if (_settings.FirstRun)
             Tell(T("The menu of this icon has the backgrounds and settings. Click here to set your location."), ToolTipIcon.Info, () => _ = ShowSettingsAsync("place"));
+        TellIfUpdated();
         TellIfBroken();
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -103,6 +104,17 @@ internal sealed class WallpaperContext : ApplicationContext
     {
         _balloonClicked = clicked;
         _tray.ShowBalloonTip(5000, "AlmScape", text, icon);
+    }
+
+    // A new version may have new pictures to download and a renderer to compile: the screen stays black meanwhile.
+    private void TellIfUpdated()
+    {
+        if (_settings.Broken || _settings.LastVersion == AppInfo.Version) return;
+        if (!_settings.FirstRun)
+            Tell(T("AlmScape has been updated to {0}. Loading the background may take a while.", AppInfo.Version),
+                ToolTipIcon.Info, () => { });
+        _settings.LastVersion = AppInfo.Version;
+        _settings.Save();
     }
 
     private void TellIfBroken()

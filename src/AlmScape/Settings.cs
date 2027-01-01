@@ -25,6 +25,7 @@ internal sealed partial class Settings
     public bool? Reports { get; set; }                // usage and failure reports: null until the user has answered
     public int ReportsTerms { get; set; }             // what of them was agreed to, see Reports.Terms
     public string? UpdateTried { get; set; }          // the version last installed by itself
+    public string? LastVersion { get; set; }          // the version that ran last, to tell of an update
     public string View { get; set; } = "eibsee";
     public string Weather { get; set; } = "live";
     public string TimeOfDay { get; set; } = "auto"; // or another of TimesOfDay, or "HH:mm"
