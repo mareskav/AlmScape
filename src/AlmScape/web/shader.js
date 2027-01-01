@@ -75,7 +75,8 @@ uniform vec3 uWater;      // how much of the light deep water sends back
 uniform float uLake;      // metres above sea level
 uniform vec2 uBreeze;     // the wind in km/h, to the right and away from the camera
 uniform vec3 uRun;       // see run in main.js
-uniform vec2 uGusts;      // the way its gusts have come over the lakes
+uniform vec2 uGusts;      // the way the shadows of the clouds have come
+uniform vec2 uFetch;      // which way the waves run, 1 long: they turn long after the wind
 uniform vec2 uAir;        // metres the air has moved, to the right and away: what it carries is found that far back
 uniform float uHorizon;   // height of the horizon in the pictures, 0..1
 uniform float uCloudBase; // where the clouds reach the land: the horizon, or lower where the far land ends under it
@@ -429,8 +430,12 @@ vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
 
 // Turned so that the wind blows along x.
 vec2 downwind(vec2 place) {
-  vec2 along = (uBreeze + vec2(0.01, 0.0)) / (length(uBreeze) + 0.01);
-  return vec2(dot(place, along), dot(place, vec2(-along.y, along.x)));
+  return vec2(dot(place, uFetch), dot(place, vec2(-uFetch.y, uFetch.x)));
+}
+
+// Where a gust is over the water, 0..1. The air carries them along, the small ones, which drag over the water, more slowly.
+float flaws(vec2 place, float pace) {
+  return 0.6 * noise((place - pace * uAir) / vec2(420.0, 640.0)) + 0.4 * noise((place - 0.7 * pace * uAir) / vec2(90.0, 210.0) + 31.0);
 }
 
 // The water at a place, in metres to the right and ahead: the waves there as slopes, how much of them is not lost
@@ -441,16 +446,18 @@ vec4 ripples(vec2 place, float tall) {
   vec2 q = downwind(place);
   // Among hills the wind reaches the water weakened: its patches and waves wander more slowly.
   float pace = 1.0 - 0.8 * uShelter;
-  float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006 * pace) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 * pace + 31.0);
+  float gust = flaws(place, pace);
   // Where a gust is, the water feels its full speed.
   float felt = speed + uSquall * smoothstep(0.45, 0.75, gust);
   float rough = smoothstep(0.25, 0.75, gust + 0.030 * (min(felt, 30.0) - 7.0) + 0.35 * uRain);
   // Waves of three lengths, as slopes. Those smaller than a pixel only blur the mirror image.
-  float waves = 0.0, seen = 0.0;
+  // The long ones run faster, as on any deep water, and it takes a wind to raise them.
+  float waves = 0.0, seen = 0.0, raised = 0.24 * smoothstep(8.0, 40.0, felt) - 0.11;
+  float way = pace * (0.45 * uTime + 0.03 * uRun.x);
   for (int i = 0; i < 3; i++) {
     float size = 3.0 * pow(2.4, float(i));
-    float shown = smoothstep(0.7, 2.5, size / tall) * (0.5 - 0.1 * float(i));
-    if (shown > 0.0) waves += shown * (noise(vec2(q.x - pace * (uTime * (0.6 + 0.05 * size) + 0.05 * uRun.x), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
+    float shown = smoothstep(0.7, 2.5, size / tall) * (0.4 + raised * float(i - 1));
+    if (shown > 0.0) waves += shown * (noise(vec2(q.x - way * sqrt(size), q.y * 0.5) / size + 9.0 * float(i)) - 0.5);
     seen += shown;
   }
   return vec4(waves, seen, mix(0.010, 0.055, rough), rough);
@@ -461,7 +468,7 @@ vec4 ripples(vec2 place, float tall) {
 vec4 swells(vec2 place, float tall, out float crest) {
   float speed = length(uBreeze), swell = uSea.x;
   vec2 q = downwind(place), s = vec2(dot(place, vec2(-0.34, -0.94)), dot(place, vec2(0.94, -0.34)));
-  float gust = 0.6 * noise(place / vec2(420.0, 640.0) - uGusts * 0.006) + 0.4 * noise(place / vec2(90.0, 210.0) - uGusts * 0.02 + 31.0);
+  float gust = flaws(place, 1.0);
   // Their lines waver, and none runs all along the coast.
   s.x += 9.0 * noise(s / vec2(60.0, 38.0) + uTime * 0.02) + 2.5 * noise(s / 9.0 - uTime * 0.05);
   q.x += 2.0 * noise(q / 5.0 + 3.0);
@@ -604,9 +611,10 @@ vec2 bent(vec2 t, float away) {
   float force = min(abs(uWind) + 0.5 * abs(uBreeze.y) + 0.6 * uSquall, 70.0) / 70.0;
   vec2 cell = t * vec2(1.6, 1.0) * min(away, 400.0) * uTanHalf;
   float gust = noise(vec2(cell.x / 9.0 - uRun.y, uTime * 0.2));
-  float flutter = noise(cell / 1.6 + vec2(uRun.z, 3.0)) - 0.5;
+  float flutter = noise(cell / 1.6 - vec2(uRun.z, 3.0)) - 0.5;
   float reach = 0.05 + 0.25 * force;   // metres
-  vec2 off = vec2(sign(uWind) * force * (0.15 + 0.55 * gust) + reach * flutter * 1.6, reach * flutter - 0.35 * force * force * gust);
+  // Between the gusts they swing back, and past where they stand.
+  vec2 off = vec2(force * (sign(uWind) * (0.15 + 0.55 * gust) + 0.10 * sin(uTime * 1.9 + 7.0 * gust)) + reach * flutter * 1.6, reach * flutter - 0.35 * force * force * gust);
   off.x *= smoothstep(0.0, 0.06, t.x) * smoothstep(1.0, 0.94, t.x);   // there is no picture beyond its edges
   return t - off * uSway / (2.0 * uTanHalf) * vec2(1.0, PICTURE) / max(away, 25.0);
 }
@@ -637,11 +645,13 @@ float building(vec2 t);
 // the point of the picture that has come to t, if it is so far away. Gusts of all sizes are carried over them by the air,
 // and between them the stalks spring back.
 vec2 leaned(vec2 t, float away) {
-  vec2 cell = vec2(t.x * 2.0 * uTanHalf * away, away * 0.25 + t.y * 6.0);
-  float gust = 0.6 * noise((cell - 0.5 * uAir) / vec2(5.0, 4.0)) + 0.4 * noise((cell - uAir) / vec2(23.0, 40.0) + 9.0);
+  vec2 cell = vec2(t.x * 2.0 * uTanHalf * away, away * 0.25 + t.y * 6.0), wafted = vec2(uAir.x, 0.25 * uAir.y);
+  float gust = 0.6 * noise((cell - 0.5 * wafted) / vec2(5.0, 4.0)) + 0.4 * noise((cell - wafted) / vec2(23.0, 40.0) + 9.0);
   float blown = push(length(uBreeze) + uSquall * gust * gust);
-  // Metres: at one's feet it is grass that nods, farther on trees.
-  float off = blown * min(0.007 * away, 0.6) * (1.4 * push(uWind) * (gust - 0.15) + 0.12 * sin(uTime * 2.6 + 11.0 * gust + 0.9 * cell.x));
+  // At one's feet it is grass that nods, farther on trees, which swing more slowly.
+  float swing = mix(sin(uTime * 2.9 + 11.0 * gust + 0.9 * cell.x), sin(uTime * 1.3 + 8.0 * gust + 0.3 * cell.x), smoothstep(20.0, 80.0, away));
+  // Metres, ever less more of them: what is farther off moves less on the screen.
+  float off = blown * 0.9 * away / (away + 90.0) * (1.4 * push(uWind) * (gust - 0.15) + 0.14 * swing);
   // Even a light air stirs the stalks and the tips of the twigs: each patch as it happens to, or a regular
   // beat would run over the meadow in waves. Far off the patches are wider, or the shift would change within a
   // crown and smear it.
@@ -701,7 +711,7 @@ float building(vec2 t) {
 vec2 stirred(vec2 t) {
   if (uGrove.z <= 0.0 || length((t - uGrove.xy) / uGrove.zw) > 1.0 || building(t) > 0.01) return t;
   vec2 crown = t * vec2(260.0, 200.0);
-  float gust = noise(crown * 0.25 - vec2(uTime * 0.5, 0.0));
+  float gust = noise(crown * 0.25 - vec2(0.04 * uAir.x, 0.0));     // a cell is some 25 m
   float blown = uSway * min(length(uBreeze) + uSquall * gust, 50.0) / 25.0;
   vec2 nod = vec2(noise(crown + vec2(uTime * 0.9, 0.0)), 0.5 * noise(crown + vec2(7.0, uTime * 1.1))) - vec2(0.5, 0.25);
   vec2 from = t - blown * (0.0022 * nod + vec2(0.0006 * sign(uWind) * gust, 0.0));
@@ -902,10 +912,11 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float sward = uTropic > 0.0 ? 0.0 : 1.0 - smoothstep(80.0, 700.0, away);
   float blade = 0.5;
   if (sward > 0.0) {
-    // Gusts run through the grass the way the wind blows.
-    float gust = noise(vec2(ground.x * 0.012 - uAir.x * 0.03, ground.y * 0.03 - uAir.y * 0.03));
+    // Gusts run through the grass with the wind. It stays where it grows and only bends, and what has bent shines.
+    float gust = noise((ground - uAir) * vec2(0.025, 0.03));
     float blown = uSway * push(length(uBreeze) + uSquall * gust);
-    float nod = blown * (4.0 * push(uWind) * gust + 1.2 * sin(uTime * 2.1 + 6.0 * noise(ground * 0.08)));
+    float nod = blown * (1.2 * push(uWind) * gust + 0.35 * sin(uTime * 2.9 + 6.0 * noise(ground * 0.08)));
+    meadow *= 1.0 + 0.30 * sward * blown * (gust - 0.5);
     vec2 q = ground + vec2(nod, 0.0);
     blade = smoothstep(0.2, 0.8, 0.5 * noise(vec2(q.x * 0.85 + q.y * 0.14, q.y * 0.15)) + 0.5 * noise(vec2(q.x * 0.6 - q.y * 0.17, q.y * 0.21) + 37.0));
     float plot = smoothstep(0.3, 0.75, noise(ground * vec2(0.03, 0.075) + 1.6 * noise(ground * 0.05) + 61.0));
@@ -1135,11 +1146,11 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   albedo *= 1.0 - 0.2 * uRain;   // wet ground is darker
 
   if (sand > 0.5 && above < 2.0) {
-    // Each wave runs up the beach as a thin sheet, and leaves a line of foam where it turns back.
+    // Each wave runs up the beach as a thin sheet, drains off more slowly than it came, and leaves a line of foam where it turns back.
     // The place comes from the eye's height: the distance in the picture goes by steps, which would show here.
     vec2 at = view.xy * min((uCameraZ - uLake - 0.3) / max(-view.z, 0.0001), 1.5 * away);
     float beat = uTime / 7.0 + 1.3 * noise(at / 14.0), high = 0.10 + 0.6 * uSea.x * uSea.z;
-    float reach = high * (0.35 + 0.65 * noise(vec2(floor(beat) * 3.7, at.y / 25.0))) * sin(3.1416 * fract(beat)) + 0.05 * noise(at / 1.5) + 0.04 * noise(at * 2.5);
+    float reach = high * (0.35 + 0.65 * noise(vec2(floor(beat) * 3.7, at.y / 25.0))) * sin(3.1416 * pow(fract(beat), 0.65)) + 0.05 * noise(at / 1.5) + 0.04 * noise(at * 2.5);
     float sheet = smoothstep(0.05, -0.04, above - reach);
     float edge = smoothstep(0.16, 0.0, abs(above - reach + 0.03) / high) * smoothstep(1.0, 0.5, fract(beat));
     albedo = mix(albedo, uSand * vec3(0.60, 0.72, 0.74), 0.65 * sheet);
@@ -1549,6 +1560,7 @@ uniform vec4 uPlaces[${MOST_TREES}];   // left, bottom, width, height on the scr
 uniform vec4 uCells[${MOST_TREES}];    // the same on the sheet
 uniform float uBends[${MOST_TREES}];   // how much the wind moves them; ground and rocks stay
 uniform float uHubs[${MOST_TREES}];    // of palms: how high the heart of the crown is, 0..1, otherwise 0
+uniform vec2 uSways[${MOST_TREES}];    // how far each leans and how hard the air tears at it, see sway.js
 uniform vec3 uColours[${3 * MOST_TREES}];  // three for the leaves of each
 out vec2 at;              // in the sprite, 0..1
 flat out vec4 cell;
@@ -1566,20 +1578,10 @@ void main() {
   bends = uBends[gl_InstanceID];
   hub = vec2(uHubs[gl_InstanceID], place.z * uSize.x / (place.w * uSize.y));
   colours = mat3(uColours[gl_InstanceID * 3], uColours[gl_InstanceID * 3 + 1], uColours[gl_InstanceID * 3 + 2]);
-  // Gusts are carried over them by the air; the wind bends them, the more the harder a gust blows, and they swing around
-  // that in their own time, tall ones more slowly. In a calm the trees stand still.
-  float gust = noise(vec2(place.x * 3.0 - 0.05 * uAir.x, 0.05 * uAir.y + phase));
-  float blown = push(length(uBreeze) + uSquall * gust);
-  swaying = bends * uSway * (2.4 * blown + 0.35 * smoothstep(1.0, 6.0, length(uBreeze)));
+  vec2 sway = bends * uSway * uSways[gl_InstanceID];
+  swaying = sway.y;
   vec2 p = place.xy + at * place.zw;
-  float pace = mix(1.9, 0.9, clamp(place.w, 0.0, 1.0));
-  float bend = push(uWind) * (0.35 + 1.0 * gust) + (0.15 + 0.35 * gust) * (sin(uTime * pace + phase) + 0.35 * sin(uTime * pace * 2.3 + phase * 1.7));
-  if (hub.x > 0.0) {
-    // Palms are slender and give way to any breeze.
-    swaying = bends * uSway * min(length(uBreeze) + uSquall * gust, 75.0) / 24.0;
-    bend = 0.9 * uWind / (length(uBreeze) + 8.0) + 0.45 * bend;
-  }
-  p.x += swaying * bend * 0.035 * at.y * at.y * place.w * uSize.y / uSize.x;
+  p.x += sway.x * 0.035 * at.y * at.y * place.w * uSize.y / uSize.x;
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
