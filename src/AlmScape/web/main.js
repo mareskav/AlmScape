@@ -224,6 +224,12 @@ function upload(images, formats, firstUnit, wrap = gl.CLAMP_TO_EDGE) {
 function showView() {
   textures.forEach(texture => gl.deleteTexture(texture));
   textures = [...upload(pictures.slice(0, 4), ['RGB', 'RGB', 'RGB', 'RGB'], 0), ...upload(pictures.slice(4), ['RGB', 'RGB', 'RGB'], PAINT_UNIT)];
+  // The water looks up the land down a column of the data picture: filtered along it only, tree tips keep their shape.
+  const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (anisotropy) {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 16);
+  }
 }
 
 /** Fetches a sheet of sprites, once. Without it the view shows no trees. */

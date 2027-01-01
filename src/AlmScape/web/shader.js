@@ -525,6 +525,9 @@ float milkyWay(vec2 uv) {
   return band * (0.35 + 1.5 * clumps * clumps) * smoothstep(0.0, 25.0, altitude);
 }
 
+// How much of the disc of the Moon shows: less than all of it where the water mirrors the sky.
+float moonInWater = 1.0;
+
 vec3 skyAt(vec2 uv, float day, float dusk) {
   float aspect = uSize.x / uSize.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
@@ -574,7 +577,7 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
     float maria = 0.75 + 0.35 * fbm(md * 2.3 + 4.0);
     vec3 face = vec3(0.92, 0.93, 0.90) * maria;
     float alpha = moonUp * smoothstep(1.0, 0.85, r2) * (1.0 - 0.95 * overcast());
-    sky = mix(sky, mix(sky + face * 0.04 * (1.0 - day), face, lit), alpha * mix(1.0, 0.75, day));
+    sky = mix(sky, mix(sky + face * 0.04 * (1.0 - day), face, lit), alpha * mix(1.0, 0.75, day) * moonInWater);
   }
   sky += vec3(0.35, 0.42, 0.55) * moonUp * uMoonLit * (1.0 - day) * 0.18 * exp(-distance(p, moon) * 9.0);
 
@@ -1237,19 +1240,19 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   return vec4(veil(lit, t, away, height, day, dusk), cover);
 }
 
-// Random from pixel to pixel, but spread evenly among neighbours, which leaves less grain than hash().
-float even(vec2 pixel) {
-  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
-}
-
-// Whether a ray mirrored in the water, away metres off and seen down the given slope, has run into the land at a point.
-// The distances are stored in steps, which would draw contour lines on the water; loose differs from pixel to pixel and breaks them up.
-bool meets(vec2 at, float away, float slope, float loose) {
-  vec3 other = textureLod(uData, at, 0.0).rgb;
-  if (other.b < 0.5) return false;
-  float there = metres(other.r / (at.y < uShore ? 1.0 : other.b)) * loose;
+// How much land a ray mirrored in the water, away metres off and seen down the given slope, has run into at a point:
+// the coverage there, 0 to 1. The look is a texel or two across and as long down the picture as a step of the ray, so that
+// the tips of trees keep their shape and are not stepped over. The distance is taken coarser: where it leaps from near trees
+// to the shore behind them, the mirrored height would leap with it and cut the reflection into hard-edged teeth.
+float meets(vec2 at, float away, float slope, float down) {
+  float across = 4.0 / float(textureSize(uData, 0).x);
+  float covered = textureGrad(uData, at, vec2(across, 0.0), vec2(0.0, down)).b;
+  if (covered < 0.02) return 0.0;
+  vec3 around = textureGrad(uData, at, vec2(4.0 * across, 0.0), vec2(0.0, 2.0 * down)).rgb;
+  float there = metres(around.r / (at.y < uShore ? 1.0 : max(around.b, 0.02)));
   vec3 up = ray(at);
-  return there > away && up.z / length(up.xy) >= slope * (there - 2.0 * away) / there;
+  float soft = down * uTanHalf / PICTURE;
+  return there > away ? covered * smoothstep(-soft, soft, up.z / length(up.xy) - slope * (there - 2.0 * away) / there) : 0.0;
 }
 
 // The lake at a point of the pictures: a mirror that the wind ruffles, over water with a colour of its own; ice in winter.
@@ -1351,39 +1354,55 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   if (ice < 0.999) {
     // Mirror: walk up the picture until the reflected ray runs into something, then close in on it.
     vec2 hit = vec2(t.x, 2.0 * uHorizon - t.y);
-    bool found = false;
     // Only a lake or a canal with reed banks is still enough for that: by the sea, whose palms count as reed too, the waves hide it.
     bool still = uReeds > 0.0 && uSea.x == 0.0;
-    float loose = 1.0 + (still ? 0.0 : 0.012) * (even(gl_FragCoord.yx + 31.0) - 0.5);
     // Below a bank that is only as high as its reed the first steps have to be short ones, and on a still canal all of
-    // them: where a ray only just clears an edge, long steps hit or miss it from pixel to pixel, which shows as grain.
-    // Elsewhere nothing is hit much above the mirror point, and a step of some eight pixels is short enough, so water close
-    // under a shore costs no more than it has to.
+    // them. Elsewhere nothing is hit much above the mirror point, and a step of some eight pixels is short enough, so water
+    // close under a shore costs no more than it has to.
     float stride = hit.y + (still ? 0.35 : 0.03) - t.y, bend = still ? 2.0 : 1.0;
     float steps = still ? 110.0 : clamp(ceil(stride * uSize.y / (scale.y * 8.0)), 16.0, 32.0);
-    float offset = even(gl_FragCoord.xy);
+    // Every pixel walks the same steps and gathers how much land lies on the way: steps or a verdict of its own for each
+    // would stipple every edge of the reflection.
+    float cover = 0.0, low = t.y;
+    bool solid = false;
     for (float i = 1.0; uReflections > 0.0 && i <= steps; i++) {
-      float s = i - offset, y = t.y + stride * pow(s / steps, bend);
-      if (!meets(vec2(t.x, y), away, slope, loose)) continue;
-      float low = t.y + stride * pow(max(s - 1.0, 0.0) / steps, bend);
-      for (int k = 0; k < 5; k++) {
-        float middle = 0.5 * (low + y);
-        if (meets(vec2(t.x, middle), away, slope, loose)) y = middle; else low = middle;
+      float y = t.y + stride * pow((i - 0.5) / steps, bend);
+      float down = y - low, there = meets(vec2(t.x, y), away, slope, down);
+      if (there > cover) {
+        cover = there;
+        if (!solid) hit.y = y;
       }
-      hit.y = y;
-      found = true;
-      break;
+      if (!solid && there >= 0.5) {
+        solid = true;
+        float under = low;
+        for (int k = 0; k < 5; k++) {
+          float middle = 0.5 * (under + hit.y);
+          if (meets(vec2(t.x, middle), away, slope, down) >= 0.5) hit.y = middle; else under = middle;
+        }
+      }
+      if (cover >= 0.8) break;
+      low = y;
     }
     // A slope turns the ray by twice its angle. Mostly the sides of the waves that face the camera are seen, which mirror what is higher up.
     float swing = PICTURE / uTanHalf;
     float lift = (waves * 2.4 + 0.35 * (1.0 - seen)) * tilt * swing;
     vec2 one = vec2(hit.x + 0.25 * waves * tilt * swing, max(hit.y + lift, t.y + 0.55 * (hit.y - t.y)));
-    vec3 mirrored = skyAt(vec2(0.5 + (one.x - 0.5) / scale.x, max(one.y + 0.5 * tilt * swing, uHorizon) / scale.y), day, dusk);
-    if (found) {
-      // Waves draw reflections out. One look, halfway up the stretch and blurred along it: a second one costs a third of the lake.
-      float blur = (1.5 + 140.0 * tilt * (1.0 - seen)) * uSize.y / 1200.0;
-      vec4 shore = land(one + vec2(0.0, 0.4 * tilt * swing), dx * min(blur, 6.0), dy * blur * (still ? 1.0 : 3.5), day, dusk);
-      mirrored = mix(shore.rgb * shore.a + mirrored * (1.0 - shore.a), mirrored, 0.35 * rough);
+    // The waves of the sea break up the disc of the Moon, which by day is faint: mirrored it would be an odd white blob.
+    moonInWater = uSea.x > 0.0 ? 0.0 : 1.0 - day;
+    // The sky is mirrored where it is whatever stands before it: looked up where the ray stopped, it would edge the land with a brighter strip.
+    float image = 2.0 * uHorizon - t.y, above = max(image + lift, t.y + 0.55 * (image - t.y)) + 0.5 * tilt * swing;
+    vec3 mirrored = skyAt(vec2(0.5 + (one.x - 0.5) / scale.x, max(above, uHorizon) / scale.y), day, dusk);
+    moonInWater = 1.0;
+    if (cover > 0.0) {
+      // Waves draw reflections out, and the farther the ray has come, the more they blur them. One look, halfway up the
+      // stretch and blurred along it: a second one costs a third of the lake.
+      float blur = (1.5 + 140.0 * tilt * (1.0 - seen)) * uSize.y / 1200.0 + 0.004 * (hit.y - t.y) * uSize.y / scale.y;
+      // Right under a ridge the colour is taken a little lower: at the very edge against the sky it is washed out and
+      // would outline the reflection.
+      vec2 at = one + vec2(0.0, 0.4 * tilt * swing), reach = vec2(0.0, 3.0 * length(dy) * blur);
+      at.y += reach.y * min(textureGrad(uData, at + reach, dx, dy).b - textureGrad(uData, at - reach, dx, dy).b, 0.0);
+      vec4 shore = land(at, dx * min(blur, 6.0), dy * blur * (still ? 1.0 : 3.5), day, dusk);
+      mirrored = mix(mix(mirrored, shore.rgb, min(shore.a, smoothstep(0.0, 0.8, cover))), mirrored, 0.35 * rough);
     }
     // What light comes back out of the water: over the shallows that of the ground, and then ever deeper blue and green.
     float murk = 1.0 - exp(-3.0 * depth);
