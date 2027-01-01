@@ -1154,6 +1154,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     float sheet = smoothstep(0.05, -0.04, above - reach);
     float edge = smoothstep(0.16, 0.0, abs(above - reach + 0.03) / high) * smoothstep(1.0, 0.5, fract(beat));
     albedo = mix(albedo, uSand * vec3(0.60, 0.72, 0.74), 0.65 * sheet);
+    // Down at the water it is the bottom seen through it, as on the other side of the line.
+    albedo = mix(albedo, uSand * vec3(0.66, 0.74, 0.70), smoothstep(0.05 + 0.12 * noise(at / 1.8), 0.0, above));
     albedo = mix(albedo, vec3(0.74, 0.76, 0.76), lace(at, 0.72 * max(edge, 0.4 * sheet), length(vec2(dx.x, dy.y)) * away * uTanHalf));
   } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && built + grown < 0.5) {
     // Waves run up the rocks, one after another, and drain off them.
@@ -1315,11 +1317,13 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     bool found = false;
     // Only a lake or a canal with reed banks is still enough for that: by the sea, whose palms count as reed too, the waves hide it.
     bool still = uReeds > 0.0 && uSea.x == 0.0;
-    float loose = 1.0 + (still ? 0.0 : 0.045) * (even(gl_FragCoord.yx + 31.0) - 0.5);
+    float loose = 1.0 + (still ? 0.0 : 0.012) * (even(gl_FragCoord.yx + 31.0) - 0.5);
     // Below a bank that is only as high as its reed the first steps have to be short ones, and on a still canal all of
     // them: where a ray only just clears an edge, long steps hit or miss it from pixel to pixel, which shows as grain.
-    // Elsewhere 20 steps and five halvings look the same as far more steps, and cost a weak card much less.
-    float stride = hit.y + 0.35 - t.y, bend = still ? 2.0 : 1.0, steps = still ? 110.0 : 20.0;
+    // Elsewhere nothing is hit much above the mirror point, and a step of some eight pixels is short enough, so water close
+    // under a shore costs no more than it has to.
+    float stride = hit.y + (still ? 0.35 : 0.03) - t.y, bend = still ? 2.0 : 1.0;
+    float steps = still ? 110.0 : clamp(ceil(stride * uSize.y / (scale.y * 8.0)), 16.0, 32.0);
     float offset = even(gl_FragCoord.xy);
     for (float i = 1.0; uReflections > 0.0 && i <= steps; i++) {
       float s = i - offset, y = t.y + stride * pow(s / steps, bend);
@@ -1366,6 +1370,9 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
     own *= illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 1.0, 0.0, day, dusk);
     // The sides of the waves of the sea that face the camera are dark, their backs shine.
     float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(down + 0.9 * tilt * (1.0 + (uSea.x > 0.0 ? 7.0 - 3.5 * rough : 4.0) * waves), 0.0, 1.0), 5.0);
+    // Along a beach the water thins out to nothing: at its very edge the sand shows with no mirror over it, farther out
+    // in one place than in another, so that no ruled line parts the two.
+    if (uTropic > 0.0) fresnel *= smoothstep(0.0, 1.0, (off - 2.2 * noise(place / 2.3 + uTime * 0.12) - 0.6 * noise(place / 0.7 - uTime * 0.2)) / 2.5 + 0.35);
     col = mix(own, mirrored, fresnel);
     if (uSea.x > 0.0) {
       // Lines of surf come in over the shallows, and foam stays along the shore; farther out the wind tears white crests off the waves.
