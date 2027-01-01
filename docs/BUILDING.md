@@ -96,3 +96,8 @@ rendered.
 py scene/stars.py hygdata_v40.csv.gz
 ```
 
+
+## Unfinished views
+
+Oirase and the Plitvice Lakes are not offered yet. An empty file named `debug` in `%LOCALAPPDATA%\AlmScape` shows them
+after a restart of the program.

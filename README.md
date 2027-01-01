@@ -11,9 +11,9 @@ A live wallpaper for Windows: the Alps, the High Tatras and the Bohemian hills b
 | | |
 |---|---|
 | ![Evening at the Eibsee](docs/images/eibsee-sunset.jpg) Zugspitze, evening | ![The Matterhorn on a winter night](docs/images/matterhorn-night.jpg) Matterhorn, night |
-| ![Mount Fuji in spring](docs/images/fuji-spring.jpg) Fuji, spring | ![The Oirase stream in autumn](docs/images/oirase-autumn.jpg) Oirase, autumn |
+| ![Mount Fuji in spring](docs/images/fuji-spring.jpg) Fuji, spring | ![The Watzmann in falling snow](docs/images/watzmann-snow.jpg) Watzmann, snow |
 | ![Kelingking beach](docs/images/kelingking-summer.jpg) Kelingking, summer | ![Portland Head lighthouse at dusk](docs/images/portlandhead-evening.jpg) Portland Head, dusk |
-| ![Windmills at Kinderdijk](docs/images/kinderdijk-wind.jpg) Kinderdijk, wind | ![The Watzmann in falling snow](docs/images/watzmann-snow.jpg) Watzmann, snow |
+| ![Windmills at Kinderdijk](docs/images/kinderdijk-wind.jpg) Kinderdijk, wind | |
 
 ## Install
 
@@ -34,11 +34,11 @@ There is also a portable build, `AlmScape-<version>-<arch>.exe`: keep the file w
 
 ## What it does
 
-- **Twenty-one backgrounds** by country, the mountains made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
+- **Nineteen backgrounds** by country, the mountains made from real elevation data: the Zugspitze, the Matterhorn, Mont Blanc,
   Eiger, Mönch and Jungfrau, the Watzmann, the Oeschinensee, Hallstatt, Štrbské pleso in the High Tatras and
   the view from Milešovka, Spiš Castle, Lake Bled, Mount Fuji, the windmills of Kinderdijk,
   the lighthouse of Portland Head on the Atlantic, and the tropical beaches Anse Source d'Argent and Kelingking. Also the Westerheversand lighthouse on the Wadden Sea,
-  the windmills of Consuegra, the one at Vrátno, the waterfalls of the Plitvice Lakes and the Oirase stream in Japan.
+  the windmills of Consuegra, and the one at Vrátno.
   The Eibsee comes with the program; each of the others is downloaded from GitHub (1 to 2.5 MB) when you choose it.
 - **Real sky:** Sun, Moon with its phase, stars and the Milky Way where they stand above you.
 - **Live weather:** clouds, fog, rain, snow, thunderstorms and wind, torn clouds drifting through the valleys,
@@ -111,7 +111,7 @@ For those who edit the settings file or the code.
 
 ### Details
 
-- **Twenty-one backgrounds**, chosen by country, the mountains built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
+- **Nineteen backgrounds**, chosen by country, the mountains built from real elevation data: the Zugspitze from the Eibsee, the Matterhorn from the
   Riffelsee, Mont Blanc from Lac Blanc, Eiger, Mönch and Jungfrau from the Männlichen, the Watzmann, the
   Blüemlisalp above the Oeschinensee, the Dachstein above the Hallstätter See and the High Tatras above Štrbské
   pleso with the Hotel Patria and the ski jumps, České středohoří from Milešovka with the castle of Házmburk, and
@@ -121,7 +121,7 @@ For those who edit the settings file or the code.
   snows: Anse Source d'Argent in the Seychelles with its granite boulders and shallow lagoon, and Kelingking on
   Nusa Penida from the top of the cliffs. Their palms sway and stream with the wind.
   Also the Westerheversand lighthouse in its salt marsh, the white windmills and the castle of Consuegra, the
-  windmill of Vrátno with Bezděz behind it, the Plitvice Lakes with their falling water, and the mossy boulders of the Oirase stream.
+  windmill of Vrátno with Bezděz behind it.
 - **Real sky:** Sun, Moon with its phase, the visible stars and the Milky Way where they stand at your location.
   **Sun and Moon on every background** shows them everywhere instead: each crosses the picture from left to
   right, the Sun by day and the Moon by night.

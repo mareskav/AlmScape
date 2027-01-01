@@ -9,6 +9,8 @@ const OFTEN = [0.6, 0.2];  // share of the slots with a visit, in either channel
 export const MOST_PIECES = 32;
 // They keep their distance: smaller than their size says, and so also slower across the screen and paler in the haze.
 const SIZE_FAR = 0.6, SPEED_FAR = 0.7;
+// Every other visit is farther off still, unless that would leave a small bird a speck.
+const FARTHER = 0.65, SMALLEST = 0.022;
 
 const WHITE = [0.74, 0.74, 0.72], BLACK = [0.022, 0.021, 0.022], DARK = [0.060, 0.045, 0.034], BROWN = [0.130, 0.090, 0.058];
 const RUSTY = [0.250, 0.110, 0.045], BUFF = [0.420, 0.310, 0.190], GREY = [0.300, 0.320, 0.340], SLATE = [0.130, 0.145, 0.160];
@@ -149,6 +151,8 @@ function placeAt(bird, slot, i, t, aspect, [bottom, top], across) {
   if (bird.style === 'cross') {
     // To and fro, a while apart.
     const every = bird.every, pass = Math.floor(t / every);
+    // One more pass that the visit would cut off halfway does not set out at all.
+    if (pass && (pass + 0.95) * every > SLOT) return null;
     const way = ((pass + (pick(2) < 0.5 ? 0 : 1)) % 2) * 2 - 1;
     const gap = bird.size * (bird.flock ? 1.05 : 0);
     // Side by side they would hide one another: on the screen the lines slope.
@@ -309,7 +313,12 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
       if (!names.length || (!forced && chance(slot, 40) > OFTEN[channel])) continue;
       const name = names[Math.floor(chance(slot, 41) * names.length)];
       const near = SPECIES[name];
-      const bird = { ...near, size: near.size * SIZE_FAR, speed: (near.speed ?? 0) * SPEED_FAR, bounds: (near.bounds ?? 0) * SIZE_FAR };
+      const far = (Math.floor(slot / CHANNELS) + channel) % 2 ? Math.max(FARTHER, Math.min(SMALLEST / (near.size * SIZE_FAR), 1)) : 1;
+      // Farther off, all of it looks smaller and slower.
+      const bird = {
+        ...near, size: near.size * SIZE_FAR * far, speed: (near.speed ?? 0) * SPEED_FAR * far,
+        bounds: (near.bounds ?? 0) * SIZE_FAR * far,
+      };
       const t = forced ? forced.t : clock - Math.floor(clock / SLOT) * SLOT;
       // In poor weather fewer visits, not paler birds: each has its own patience.
       const patience = 0.9 * chance(slot, 43);
@@ -351,7 +360,7 @@ export function birdsAt(seconds, view, conditions, aspect = 1.6, horizon = 0.4, 
         const effort = glide ? smooth(glide - 0.12, glide + 0.12, 0.5 + 0.5 * Math.sin(0.55 * (bird.fast ?? 1) * t + 2 * phase)) : 1;
         found.push({
           name, i, x, y, size, shown,
-          metres: band[2] ?? Math.max(bird.away ?? 0, bird.span * 1.6 / (4 * size / fit)),
+          metres: band[2] ? band[2] / far : Math.max(bird.away ?? 0, bird.span * 1.6 / (4 * size / fit)),
           pieces: poseBird(bird, {
             heading,
             bank: clamp(-veer * 2, -0.75, 0.75),

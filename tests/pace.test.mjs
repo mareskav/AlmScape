@@ -33,3 +33,17 @@ test('after a pause there is no burst of frames to catch up', () => {
   assert.notEqual(due(60_001, last, interval), null);
   assert.equal(due(60_002, due(60_001, last, interval), interval), null);
 });
+
+test('a display a hair off its round rate gives frames of one length', () => {
+  for (const hz of [59.94, 60.05]) {
+    let last = 0, shown = 0, uneven = 0;
+    for (let tick = 1; tick <= hz * 60; tick++) {
+      const now = tick * 1000 / hz + (tick % 3 - 1) * 1.2;
+      const next = due(now, last, 1000 / 30);
+      if (next === null) continue;
+      if (shown && Math.round((now - shown) * hz / 1000) !== 2) uneven++;
+      [last, shown] = [next, now];
+    }
+    assert.equal(uneven, 0, `${hz} Hz`);
+  }
+});
