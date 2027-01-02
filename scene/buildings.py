@@ -39,39 +39,49 @@ def hotel():
     parts = [("light", v, [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (0, 3, 5, 2)])]
     # The roof comes forward over the balconies.
     for x, out in ((left, -1.0), (right, 1.0)):
-        v = [(a + o, y, z + 0.8 * o * out) for y in (-1.9, deep + 1) for a, z in ((x, 0.0), (top, tall)) for o in (0.0, out)]
+        v = [(a + o, y, z + 0.8 * o * out) for y in (-3.4, deep + 1) for a, z in ((x, 0.0), (top, tall)) for o in (0.0, out)]
         parts += [("slate", v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]),
-                  beam("trim", (x + out * 0.5, -2.0, 0.0), (top + out * 0.5, -2.0, tall + 0.4), 0.2, 1.1)]
-    # Rows of rooms that get shorter with every floor, behind balconies.
+                  beam("trim", (x + out * 0.5, -3.5, 0.0), (top + out * 0.5, -3.5, tall + 0.4), 0.2, 1.4)]
+    # Rows of rooms that get shorter with every floor, behind balconies. Seen from across the lake a metre is some three
+    # pixels, so what is to be made out is made that big: deep slabs, their shade, and a wall out between every third room.
     for floor in range(16):
         z = 3.0 + floor * 3.6
         share = (z + 2.0) / tall
         x0, x1 = left + (top - left) * share + 2.5, right + (top - right) * share - 2.5
-        x = x0
+        x, room = x0, 0
         while x + 2.2 <= x1:
-            parts += [box("window", x, x + 2.2, -0.1, 0.0, z, z + 2.0), box("trim", x + 1.05, x + 1.15, -0.16, -0.1, z, z + 2.0),
-                      box("light", x + 2.6, x + 2.9, -1.4, 0.0, z - 1.0, z + 2.4)]
-            x += 3.4
+            parts += [box("window", x, x + 2.2, -0.1, 0.0, z, z + 2.0), box("trim", x + 1.05, x + 1.15, -0.16, -0.1, z, z + 2.0)]
+            if room % 3 == 2:
+                parts.append(box("light", x + 2.4, x + 3.2, -3.0, 0.0, z - 1.4, z + 2.2))
+            x, room = x + 3.4, room + 1
         if x > x0 and floor:
-            parts += [box("light", x0 - 0.5, x - 0.7, -1.6, 0.0, z - 1.25, z - 1.0), box("wood", x0 - 0.5, x - 0.7, -1.62, -1.5, z - 1.0, z - 0.1)]
+            parts += [box("trim", x0 - 0.5, x - 0.7, -2.6, 0.0, z - 1.4, z - 0.8), box("wood", x0 - 0.5, x - 0.7, -2.62, -2.4, z - 0.8, z + 0.1)]
+    # Dormers in the long roof, and on its ridge the chimneys and the head of the lift.
+    for row, z in enumerate((10.0, 22.0, 34.0)):
+        x = right + (top - right) * z / tall
+        for i in range(4 - row // 2):
+            y = 7.0 + 12.0 * i + 3.0 * row
+            parts += [box("wood", x - 1.0, x + 3.6, y - 2.4, y + 2.4, z, z + 3.4), box("window", x + 3.6, x + 3.7, y - 1.9, y + 1.9, z + 0.7, z + 2.8),
+                      box("trim", x - 2.4, x + 4.4, y - 2.9, y + 2.9, z + 3.4, z + 4.1)]
+    parts += [box("light", top - 4.0, top + 4.0, 16.0, 26.0, tall - 9.0, tall + 3.0), box("slate", top - 4.6, top + 4.6, 15.4, 26.6, tall + 3.0, tall + 4.0)]
+    parts += [box("stone", top - 1.2, top + 1.2, y, y + 2.4, tall - 4.0, tall + 2.6) for y in (36.0, 47.0)]
     return parts
 
 
 def ski_jump(height, run):
     """A jumping hill: the tower and the ramp that comes down from it towards the right."""
     top, lip = (0.0, 0.0, height), (run, -0.3 * run, 0.28 * height)
-    parts = [box("light", -1.6, 1.6, -2.0, 2.0, 0.0, height), box("light", -3.4, -2.4, -1.0, 1.0, 0.0, height),
+    parts = [box("light", -1.6, 1.6, -2.0, 2.0, 0.0, height), box("light", -3.6, -1.6, -1.2, 1.2, 0.0, height),
              box("light", -4.2, 4.2, -3.6, 3.6, height, height + 0.5), box("wood", -3.6, 3.6, -3.0, 3.0, height + 0.5, height + 1.6),
              box("window", -3.4, 3.4, -2.8, 2.8, height + 1.6, height + 3.4), box("slate", -4.4, 4.4, -3.8, 3.8, height + 3.4, height + 4.0)]
     at = [(top[0] + run * u, top[1] - 0.3 * run * u, height - 0.72 * height * u - 0.40 * height * u * (1 - u)) for u in (i / 8 for i in range(9))]
     for a, b in zip(at, at[1:]):
-        # The track, its railing and the truss below.
+        # The track and the truss below, grey and stout: thin white rails would only flicker through the trees.
         low = [(p[0], p[1], p[2] - 2.6) for p in (a, b)]
-        parts += [beam("light", a, b, 4.4, 0.4), beam("trim", (a[0], a[1], a[2] + 1.0), (b[0], b[1], b[2] + 1.0), 4.4, 0.18),
-                  beam("light", *low, 0.7, 0.4), beam("light", low[0], b, 0.5, 0.35)]
+        parts += [beam("stone", a, b, 4.4, 1.2), beam("stone", *low, 1.4, 0.9), beam("stone", low[0], b, 1.1, 0.8)]
     for i in (3, 6):
         x, y, z = at[i]
-        parts.append(box("light", x - 0.8, x + 0.8, y - 1.4, y + 1.4, -4.0, z))
+        parts.append(box("light", x - 1.2, x + 1.2, y - 1.4, y + 1.4, -4.0, z))
     return parts
 
 

@@ -404,28 +404,28 @@
   "strbskepleso": [
     {
       "file": "strbskepleso-data.webp",
-      "size": 783974,
-      "sha256": "e4b1ed593683243347ac97634643739d00c279b22ddd7c068635a1bb352cbbf9"
+      "size": 773940,
+      "sha256": "7618f6d04651b7b814c11523e2cb915dfdf38a8bd2974a4865af240e71076b4c"
     },
     {
       "file": "strbskepleso-normal.webp",
-      "size": 320100,
-      "sha256": "587ac4eabbeb561a7645945819eb2659c5e8f0b475db227318ce51eebbb0b622"
+      "size": 319174,
+      "sha256": "de4d53c4d0b50d7b841e26cfe820cf5cc7238722cc2792600022b415e234748f"
     },
     {
       "file": "strbskepleso-paint.webp",
-      "size": 31074,
-      "sha256": "d1e914500450ebbe8369203c512b5c27eca25d7e7ab17d00c8434b7779c66fca"
+      "size": 31346,
+      "sha256": "bf80285ca7aa0418049f822c078201ee27431050f983b9729cffc30246716813"
     },
     {
       "file": "strbskepleso-relief.webp",
-      "size": 264238,
-      "sha256": "d5054ece565745c6be16289bab3874562f3e7227f74705a5e2aa08c87c0f256f"
+      "size": 265458,
+      "sha256": "c5ca742779bdac4630ab99a18837333d679f9f973348b85576a2cd7ad5719cdd"
     },
     {
       "file": "strbskepleso-shadow.webp",
-      "size": 419568,
-      "sha256": "58c75ef03f3fad0a845556d175d79dbc8531cd6f9a1bd6b01fa36267cf2cda45"
+      "size": 419344,
+      "sha256": "b228687e70dd5a01d2affe3b538dd841aeb414d8d1319675cb7eba1da309d49e"
     }
   ],
   "vratno": [
