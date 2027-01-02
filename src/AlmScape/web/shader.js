@@ -1277,7 +1277,10 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 // the tips of trees keep their shape and are not stepped over. The distance is taken coarser: where it leaps from near trees
 // to the shore behind them, the mirrored height would leap with it and cut the reflection into hard-edged teeth.
 float meets(vec2 at, float away, float slope, float down) {
-  float across = 4.0 / float(textureSize(uData, 0).x);
+  // On the sea, seen from high above, the steps are so long that a narrow strip of a far wall is mirrored as a row of
+  // squares. There the look is at least half as wide as it is long, in texels.
+  vec2 texels = vec2(textureSize(uData, 0));
+  float across = (uSea.x > 0.0 ? max(4.0, 0.5 * down * texels.y) : 4.0) / texels.x;
   float covered = textureGrad(uData, at, vec2(across, 0.0), vec2(0.0, down)).b;
   if (covered < 0.02) return 0.0;
   vec3 around = textureGrad(uData, at, vec2(4.0 * across, 0.0), vec2(0.0, 2.0 * down)).rgb;
