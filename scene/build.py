@@ -98,7 +98,7 @@ SEAS = {"portlandhead": {"shallow": (0.045, 0.125, 0.105), "shelf": 60.0, "surf"
         "kelingking": {"shallow": (0.22, 0.64, 0.58), "shelf": 210.0, "surf": 1.8, "rock": (0.84, 0.785, 0.67), "sand": (0.82, 0.76, 0.65)}}
 # Where the swell bursts against a rock, as [right, ahead, height] in metres from the eye, then the reach and the height
 # of the burst in metres; drawn live (splashVertex in web/shader.js).
-SURF = {"portlandhead": [[31.5, 122.5, -16.0, 1.8, 3.0], [41.5, 125.7, -16.0, 2.4, 2.5], [58.0, 132.3, -16.0, 1.6, 2.0], [52.4, 121.1, -16.0, 1.4, 2.5], [5.6, 105.6, -16.0, 1.2, 3.5], [-6.3, 100.1, -16.0, 0.9, 3.0]],
+SURF = {"portlandhead": [[29.7, 115.5, -16.0, 1.8, 3.0], [41.5, 125.7, -16.0, 2.4, 2.5], [58.0, 132.3, -16.0, 1.6, 2.0], [52.4, 121.1, -16.0, 1.4, 2.5], [5.6, 105.6, -16.0, 1.2, 3.5], [-6.1, 96.8, -16.0, 0.9, 3.0]],
         "kelingking": [[298.0, 825.0, -125.0, 3.5, 10.0], [239.0, 636.0, -125.0, 3.0, 8.0], [-121.0, 401.0, -125.0, 3.5, 14.0], [-138.0, 380.0, -125.0, 3.0, 10.0], [-3.0, 434.0, -125.0, 3.0, 9.0], [213.0, 496.0, -125.0, 2.5, 14.0]]}
 # How much calmer than the wind says a lake lies among its hills, 0..1: clearer mirror images.
 SHELTER = {"bled": 0.65}
