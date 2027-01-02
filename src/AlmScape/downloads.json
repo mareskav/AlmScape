@@ -105,45 +105,45 @@
   "hallstatt": [
     {
       "file": "hallstatt-data.webp",
-      "size": 920022,
-      "sha256": "f3f8998d6915d5353babc0ff7dbad4ffd92440ae99c2474ffb5ef28f76cff038"
+      "size": 916712,
+      "sha256": "bb38a6931d917bba490c30f065ec8d41133cd66770f27c76488ad8af4b8a2c69"
     },
     {
       "file": "hallstatt-normal.webp",
-      "size": 620694,
-      "sha256": "9d84b5370c8669bed7068c57c8dcc9efa3714a80a5fdc1910b958ae4b5a2b3bb"
+      "size": 645164,
+      "sha256": "3397b90d1611addd350df519f90e02c1334b7cb5d5cfbcf28a4c2797b05e83c1"
     },
     {
       "file": "hallstatt-relief.webp",
-      "size": 397080,
-      "sha256": "82828a60441d8d8317b25e4b82ea36b9b2b53a4ae27695914a01e94381c16610"
+      "size": 437196,
+      "sha256": "f2fa83b627dc4143fa191dd96c89ab6d1df10dc561d0aa69e51370471e0eac21"
     },
     {
       "file": "hallstatt-shadow.webp",
-      "size": 255634,
-      "sha256": "e93cb28a1465fd8104bd584ad365e6695f87808d0c393852a137c9f50e5771fa"
+      "size": 252428,
+      "sha256": "befa12be894254a4e3d29b250f2c6796c1543ce25c7aca55b07fb8ec182e105d"
     }
   ],
   "jungfrau": [
     {
       "file": "jungfrau-data.webp",
-      "size": 206548,
-      "sha256": "6c4040e70bb154ef85c1763966586970cf611c3d3c148aea6731d67c84f20d4a"
+      "size": 207144,
+      "sha256": "00b347a3687b1f6eeaa2315758d4e2a29f3e845feac85051121a615d42aaa55a"
     },
     {
       "file": "jungfrau-normal.webp",
-      "size": 740794,
-      "sha256": "9d628a630d92fb71d504d268fa3757d1ed67b8700e1664a3592c0d4462c390f8"
+      "size": 759888,
+      "sha256": "6d3bcade9871934a0bbecd3b5a0afd82bbdfb19612e6bd10c9d3534c31694030"
     },
     {
       "file": "jungfrau-relief.webp",
-      "size": 385034,
-      "sha256": "49d08a0e6b63ed0ec2838765bc35be17e2108b25a604919354f265c199828297"
+      "size": 459696,
+      "sha256": "4286208dc296e723c1211dafce26ffae6224ab356cad65000c188ea9881290d8"
     },
     {
       "file": "jungfrau-shadow.webp",
-      "size": 195222,
-      "sha256": "ff5c89ca6ea85db23a980c250c93809dbebacdf52bc5f074f2a5159513bb089c"
+      "size": 189806,
+      "sha256": "1fb7eb5fff1d8e06b068114b9b2bd74ebbda147f0b736ad789bc0eca4fcdabef"
     }
   ],
   "kelingking": [
@@ -203,23 +203,23 @@
   "matterhorn": [
     {
       "file": "matterhorn-data.webp",
-      "size": 94560,
-      "sha256": "a6aa0d603505bf570a0f68819941d4d19d3e8c4da8bcf5261e760dca173d79e2"
+      "size": 93948,
+      "sha256": "47e2623260777fa4b3de86bb88159dc60dff1b1034ded5bb9d698d639c9a8e2e"
     },
     {
       "file": "matterhorn-normal.webp",
-      "size": 808780,
-      "sha256": "d6c7b650574ea88c70119d40fa24c74c87c9c7b6a5516d89c87f5d83fcba5d20"
+      "size": 762854,
+      "sha256": "633d7b372a369edf7c716679646e1b36cf7c1c1268e64f471d601f13033778d7"
     },
     {
       "file": "matterhorn-relief.webp",
-      "size": 251220,
-      "sha256": "f0269f0d4eeaa0366d190436513d2b551952af237cc8f607a32a21335afe979e"
+      "size": 299788,
+      "sha256": "483630b307a63eb6b52f30d16f8fa0f1e0947ae7dfe98a1f9a1f29753d673d82"
     },
     {
       "file": "matterhorn-shadow.webp",
-      "size": 138612,
-      "sha256": "9cc3018a2b5868cdfb8dd969638b36f05772e0ddcd2fd19dabdd5a5ab87f1d42"
+      "size": 135194,
+      "sha256": "79ea21527cf3369d73d5115f24c3e274288a4528a31741f410d9fed4937c84df"
     }
   ],
   "milesovka": [
@@ -274,23 +274,23 @@
   "oeschinensee": [
     {
       "file": "oeschinensee-data.webp",
-      "size": 628208,
-      "sha256": "cd13215e180b0c50e38ee41d8fd20b5fff26ae4c4d00a0fec0bc358d6f04e36b"
+      "size": 635476,
+      "sha256": "5917eecabdfa21c062eb55a9547150199501e98c111f3dc8038eb3e4732863da"
     },
     {
       "file": "oeschinensee-normal.webp",
-      "size": 733570,
-      "sha256": "c2474e45d92372b3c7ddf9f4ca2c469c5b19813902ce5074a20b1b00b36f01d4"
+      "size": 739876,
+      "sha256": "aca87388086098f855abacc4607c2b7c25ea1609b07b58168876875dadd41885"
     },
     {
       "file": "oeschinensee-relief.webp",
-      "size": 374326,
-      "sha256": "c87adce6892418355733a118f634767153e9cfa91c8fd209b0c923e377ba7951"
+      "size": 443362,
+      "sha256": "438e3be5a6e820e981f46610b0c604896ce46967eb9e52cfd877ac3ca5104ba6"
     },
     {
       "file": "oeschinensee-shadow.webp",
-      "size": 292646,
-      "sha256": "4f80b5ff75d8a8f9c1baf799be1ba97fdc91dbde189922ddc3b43c357f132524"
+      "size": 295180,
+      "sha256": "b750c1821ec7adff257f7461750972d3329bf6e0da3889cb30a9bbc1d99ca070"
     }
   ],
   "oirase": [
@@ -458,23 +458,23 @@
   "watzmann": [
     {
       "file": "watzmann-data.webp",
-      "size": 1105670,
-      "sha256": "b3d8fa545ee93172e12b107809fdff264919d7110a3a82f30f2356dd483d201b"
+      "size": 1111856,
+      "sha256": "14b45e81b6e102e9a42fe49b5a8c69066cff61f10c5388ba5e16c2f83d5c0b89"
     },
     {
       "file": "watzmann-normal.webp",
-      "size": 498122,
-      "sha256": "f1ae2e122c2a51c419f9f2fa4986bf8f9f1154104cd92a4961fdbec3d16efa9d"
+      "size": 501366,
+      "sha256": "ac5f654087ef9621c116a376c06d951956aefb7822e2b297975136670c818bb3"
     },
     {
       "file": "watzmann-relief.webp",
-      "size": 402832,
-      "sha256": "3429983ab45c30ed67f0a1a667cb6e407810cfd1e241cbce064a3ea7f00682ae"
+      "size": 418822,
+      "sha256": "18e6dbc8a3c830ffffb08dd3b6d003fa7aba92f63c141dea0fee6c90a27128b0"
     },
     {
       "file": "watzmann-shadow.webp",
-      "size": 297646,
-      "sha256": "b298a5c568572365e180ee2979d452c96a445c2e2fc981d783d41449224f4c61"
+      "size": 297202,
+      "sha256": "d378fed0dd58f3d1d23bbe37b439a5decafeab1daf310f66926a2876ebb9a4b5"
     }
   ],
   "westerheversand": [

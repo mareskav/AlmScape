@@ -40,6 +40,7 @@ uniform float uSnow;
 uniform float uStorm;
 uniform float uReeds;     // up to so many metres above the lake there is reed, not trees
 uniform float uFields;    // 1 in farmed country, where the open ground is a patchwork of fields
+uniform float uCrags;     // 1 where snow lies on the ledges and in the gullies of great walls, see scene/build.py
 uniform float uFalls;     // 1 where what is built includes pools and falling water, marked in the relief picture
 uniform float uStream;    // 1 where a stream full of foam runs towards the eye
 uniform float uWind;      // km/h across the picture, positive to the right
@@ -982,7 +983,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float line = mix(uSnowLine, 0.0, uGround);
   if (height > line - 900.0 && uTropic == 0.0) {
     // Lower down on the shaded north sides than on the sunny ones.
-    load = smoothstep(line - 450.0, line + 450.0, height + (wide - 0.5) * 300.0 + n.y * 200.0);
+    // Not by the small bumps of great walls: they would move the line about and stipple the slopes with snow.
+    load = smoothstep(line - 450.0, line + 450.0, height + (wide - 0.5) * 300.0 + n.y * mix(200.0, 30.0, uCrags));
     float need = mix(1.25, 0.36, sqrt(load));
     // Much of it lies on the grass long before it holds on rock.
     float holds = relief.b + 0.16 * (tone - 0.5) + 0.14 * (grain - 0.5) + (0.05 + 0.20 * load) * smoothstep(0.03, 0.15, floor_);

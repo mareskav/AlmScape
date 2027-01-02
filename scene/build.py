@@ -84,6 +84,9 @@ POLDERS = {"kinderdijk", "westerheversand"}
 # A dry ridge over a plain, made by rules in ridge().
 RIDGES = {"consuegra"}
 KARST = {"plitvice", "oirase"}    # water and ground shaped by hand, with falls
+# Great walls of the Alps, where snow keeps to ledges and gullies, and how much their rock shows its beds: most in
+# limestone laid down in layers.
+ALPINE = {"eibsee": 0.6, "watzmann": 0.8, "hallstatt": 0.8, "jungfrau": 0.55, "matterhorn": 0.5, "oeschinensee": 1.0}
 # Rocky headlands made by rules in headland(), and what the wallpaper needs to draw the open sea before a coast:
 # the colour of the shallows, how many metres from the shore the bottom is out of sight, and how much of the swell
 # breaks on the shore. The colour of the deep sea is in WATER, like that of a lake.
@@ -181,11 +184,13 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global BEECH, RAVINE, POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
+    global CRAGS, BLOCKS, BEECH, RAVINE, POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
     FOV, HORIZON = LENSES.get(name, LENS)
     ROCK_FROM = ROCKIER.get(name, ROCKY)
     TREELINE, ROCKLINE = LOWER.get(name, LINES)
+    CRAGS = ALPINE.get(name, 0)
+    BLOCKS = name == "jungfrau"   # its hump stands near enough to show single blocks of rock
     BEECH = name in KARST      # beech woods with a few firs
     RAVINE = name == "oirase"  # looked at from the water, right under the trees
     LOWLAND, POLDER, COAST = name in LOWLANDS, name in POLDERS, name in SEAS
@@ -512,18 +517,35 @@ def erode(x, y, z, water):
     for i, size in enumerate((230, 115, 58, 30)):
         gy, gx = np.gradient(z if i else broad, STEP)
         steep = np.hypot(gx, gy)
-        furrow = gullies(x, y, gx, gy, size, 70 + i)
+        # Wandering, or those of the Alps run side by side like organ pipes.
+        aside = 1.4 * size * (fractal(x, y, 3 * size, 3, 120 + i) - 0.5) if CRAGS else 0.0
+        furrow = gullies(x + aside, y - aside, gx, gy, size, 70 + i)
         # Between them stand ribs with a sharp edge.
         furrow = 0.5 * furrow - np.abs(furrow) + 0.4
         # Uneven along their way, or the face would look like a curtain.
         depth = size * (0.02 + 0.10 * crag) * (0.25 + 1.3 * value_noise(x, y, 1.7 * size, 90 + i))
-        z = z + depth * smooth(0.3, 1.0, steep) * furrow * dry
+        z = z + depth * smooth(0.3, 1.0, steep) * furrow * dry * ((1.0, 0.9, 0.65, 0.45)[i] if CRAGS else 1.0)
+    if CRAGS:
+        # Not so near the camera as to lift or sink it.
+        return ledges(x, y, z, smooth(0.55, 1.0, slope) * smooth(150, 1200, np.hypot(x, y)) * dry)
     # Beds of harder rock make ledges, tilted a bit.
     for thick, seed in ((52, 80), (21, 81)):
         bed = (z + 0.10 * x - 0.06 * y + 150 * fractal(x, y, 420, 6, seed)) / thick
         # They come and go along the face, or it would look ruled.
         there = smooth(0.42, 0.62, fractal(x, y, 260, 4, seed + 4))
         z = z + 0.09 * thick * np.sin(2 * math.pi * bed) * there * crag * smooth(0.5, 1.1, slope) * dry
+    return z
+
+
+def ledges(x, y, z, there):
+    """The strata of a great wall, tilted and gently folded: every bed weathers back into a ledge at its foot and top
+    and stands as a wall between them."""
+    folded = z + 0.12 * x - 0.07 * y + 190 * fractal(x, y, 900, 3, 130) + 60 * (fractal(x, y, 140, 3, 131) - 0.5)
+    for thick, share, seed in ((96, 0.5, 132), (38, 0.4, 133)):
+        bed = folded / thick - np.floor(folded / thick)
+        # Here and there they are broken, or the face would look ruled.
+        whole = smooth(0.40, 0.62, fractal(x, y, 230, 4, seed))
+        z = z + CRAGS * share * thick * (smooth(0.22, 0.78, bed) - bed) * whole * there
     return z
 
 
@@ -624,7 +646,9 @@ def classify(x, y, z, broad, water):
     # Snow slides off steep faces and gathers in hollows, most of all in the gullies that run down them. Single
     # ledges count for less than the face they are in, or the snow would lie in stripes.
     hollow = np.clip((blur(z, 24) - z) / 5, -1, 1) + 0.6 * np.clip((blur(z, 70) - z) / 18, -1, 1)
-    hold = np.clip(0.5 + (47 - 0.55 * fine - 0.45 * slope) / 42 + 0.32 * hollow + 0.5 * (fractal(x, y, 70, 3, 9) - 0.5), 0, 1)
+    # In the Alps gullies and ledges say where it lies, and chance has less of a say.
+    gathers, chance = (0.45, 0.25) if CRAGS else (0.32, 0.5)
+    hold = np.clip(0.5 + (47 - 0.55 * fine - 0.45 * slope) / 42 + gathers * hollow + chance * (fractal(x, y, 70, 3, 9) - 0.5), 0, 1)
     return forest * (1 - smooth(0.05, 0.4, water)) * (1 - 0.8 * beach), rock, hold, sky_view(x, y, z)
 
 
@@ -1097,6 +1121,40 @@ def bedding(m, position):
     return m.noise(turned.outputs[0], 1 / 1.6, 5, 0.62)
 
 
+def bed_height(m, position):
+    """The height across the beds of rock, tilted like the ledges of ledges() and gently folded."""
+    height = m.node("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    m.feed(height.inputs[0], position)
+    height.inputs[1].default_value = (0.12, -0.07, 1.0)
+    return m.math("ADD", height.outputs["Value"], m.math("MULTIPLY", m.noise(position, 1 / 320, 2, 0.5), 110))
+
+
+def strata(m, position, thick, long, detail=1.0):
+    """A value for every bed of rock of about the given thickness, which changes but slowly along it over the given
+    length."""
+    folded = bed_height(m, position)
+    flat = m.node("ShaderNodeSeparateXYZ")
+    m.tree.links.new(position, flat.inputs[0])
+    at = m.node("ShaderNodeCombineXYZ")
+    for socket, value in zip(at.inputs, (m.math("DIVIDE", flat.outputs[0], long), m.math("DIVIDE", flat.outputs[1], long),
+                                         m.math("DIVIDE", folded, thick))):
+        m.feed(socket, value)
+    return m.noise(at.outputs[0], 1.0, detail, 0.6)
+
+
+def off_half(m, value, by):
+    """by times how far a noise is from its middle."""
+    return m.math("MULTIPLY", m.math("SUBTRACT", value, 0.5), by)
+
+
+def closeness(m, position, reach=3200, over=1800):
+    """1 for rock close to the camera, 0 beyond reach metres. The camera stands high above zero, so the distance is the
+    level one."""
+    away = m.node("ShaderNodeVectorMath", operation="LENGTH")
+    m.feed(away.inputs[0], m.vector("MULTIPLY", position, (1, 1, 0)))
+    return m.math("MINIMUM", m.math("MAXIMUM", m.math("DIVIDE", m.math("SUBTRACT", reach, away.outputs["Value"]), over), 0), 1)
+
+
 def materials(kind, classes, lie):
     """The materials of one of the four passes: of the terrain, the conifers, the trees that lose their leaves, the
     crowns of palms, and boulders."""
@@ -1116,6 +1174,16 @@ def materials(kind, classes, lie):
                 bump.inputs["Distance"].default_value = 30
                 m.feed(bump.inputs["Strength"], m.math("MULTIPLY", m.math("SUBTRACT", 1, water), m.math("ADD", 0.05, m.math("MULTIPLY", rock, 0.95))))
                 m.feed(bump.inputs["Height"], m.math("ADD", m.noise(position, 1 / 30, 7, 0.72), m.math("MULTIPLY", cracks(m, position), 0.55)))
+                if CRAGS and m is not stones:
+                    # Shelves of the thin beds, and near the camera edges finer than the coarse grain of the rock.
+                    coarse = m.math("ADD", m.noise(m.vector("MULTIPLY", position, (1, 1, 1.7)), 1 / 38, 7, 0.6), m.math("MULTIPLY", cracks(m, position), 0.55))
+                    shelves = m.math("ADD", coarse, m.math("MULTIPLY", strata(m, position, 15, 260), 0.5 * CRAGS))
+                    near = closeness(m, position)
+                    edges = m.math("ABSOLUTE", m.math("SUBTRACT", m.noise(m.vector("MULTIPLY", position, (1, 1, 2.2)), 1 / 11, 5, 0.6), 0.5))
+                    m.feed(bump.inputs["Height"], m.math("SUBTRACT", shelves, m.math("MULTIPLY", m.math("MULTIPLY", edges, near), 0.7)))
+                    # Close by, the steep sides of the coarse bumps would show as black specks.
+                    gentle = m.math("SUBTRACT", 1, m.math("MULTIPLY", near, 0.3))
+                    m.feed(bump.inputs["Strength"], m.math("MULTIPLY", m.math("MULTIPLY", m.math("SUBTRACT", 1, water), m.math("ADD", 0.05, m.math("MULTIPLY", rock, 0.95))), gentle))
                 if COAST:
                     bump.inputs["Distance"].default_value = 2.4
                     m.feed(bump.inputs["Strength"], m.math("MULTIPLY", m.math("SUBTRACT", 1, water), m.math("ADD", 0.15, m.math("MULTIPLY", rock, 0.85))))
@@ -1169,7 +1237,61 @@ def materials(kind, classes, lie):
                 tone = m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", tone, 0.5), 2.6), 0.5)
                 split = m.math("SUBTRACT", 1, cracks(m, position))
                 tone = m.math("SUBTRACT", tone, m.math("MULTIPLY", m.math("MULTIPLY", split, split), m.math("MULTIPLY", rock, 0.35)))
-                hold = m.math("ADD", hold, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(position, 1 / 16, 5, 0.65), 0.5), 0.7))
+                if CRAGS and m is not stones:
+                    # Rock shows its beds, each of its own grey, the shaded joints between them and the dark streaks
+                    # of water down the walls; grass keeps its patches.
+                    joint = m.math("MINIMUM", m.math("MULTIPLY", m.math("ABSOLUTE", m.math("SUBTRACT", strata(m, position, 22, 300, 0), 0.5)), 16), 1)
+                    streaks = m.noise(m.vector("MULTIPLY", position, (1, 1, 0.07)), 1 / 28, 4, 0.6)
+                    # Broad patches, paler where rock has broken off, keep a wall from being one even grey.
+                    patched = m.noise(position, 1 / 260, 4, 0.6)
+                    stone = m.math("ADD", 0.52, off_half(m, strata(m, position, 44, 420), 1.8 * CRAGS))
+                    for part, by in ((strata(m, position, 11, 160, 2), 0.9 * CRAGS), (streaks, 1.4), (patched, 1.2), (grain, 0.55)):
+                        stone = m.math("ADD", stone, off_half(m, part, by))
+                    stone = m.math("SUBTRACT", stone, m.math("MULTIPLY", m.math("SUBTRACT", 1, joint), 0.22 * CRAGS))
+                    gap = m.math("SUBTRACT", 1, cracks(m, position))
+                    stone = m.math("SUBTRACT", stone, m.math("MULTIPLY", m.math("MULTIPLY", gap, gap), 0.3))
+                    # Close by, where these are too broad to look sharp, thin layers and fissures.
+                    close_by = closeness(m, position)
+                    layers = m.noise(m.vector("MULTIPLY", position, (1, 1, 2.2)), 1 / 14, 5, 0.6)
+                    thin = m.math("ADD", off_half(m, layers, 0.9), off_half(m, strata(m, position, 16, 90, 2), 1.6 * CRAGS))
+                    stone = m.math("ADD", stone, m.math("MULTIPLY", thin, close_by))
+                    fissure = m.noise(m.vector("MULTIPLY", position, (1, 1, 0.5)), 1 / 24, 4, 0.55)
+                    fissure = m.math("MAXIMUM", m.math("SUBTRACT", 1, m.math("MULTIPLY", m.math("ABSOLUTE", m.math("SUBTRACT", fissure, 0.5)), 22)), 0)
+                    stone = m.math("SUBTRACT", stone, m.math("MULTIPLY", m.math("MULTIPLY", fissure, close_by), 0.35))
+                    stone = m.math("ADD", stone, m.math("MULTIPLY", off_half(m, tone, 0.4), close_by))
+                    ledge = 0.0
+                    if BLOCKS:
+                        # Beds with hard edges, broken into blocks by upright joints, each its own grey, with a dark
+                        # gap under it and a pale lip on top; the soft blotches give way to them.
+                        # Warped hard, so that beds swell, pinch out and merge; even ones would look like a stack of boards.
+                        level = m.math("DIVIDE", m.math("ADD", bed_height(m, position), m.math("MULTIPLY", m.noise(position, 1 / 45, 4, 0.6), 28)), 13)
+                        broken = m.math("MINIMUM", m.math("MAXIMUM", m.math("MULTIPLY", m.math("SUBTRACT", m.noise(position, 1 / 35, 3, 0.6), 0.33), 6), 0), 1)
+                        warp = off_half(m, m.noise(position, 1 / 45, 3, 0.6), 2.5)
+                        flat = m.node("ShaderNodeSeparateXYZ")
+                        m.tree.links.new(position, flat.inputs[0])
+                        block = m.node("ShaderNodeCombineXYZ")
+                        for socket, value in zip(block.inputs, (m.math("ADD", m.math("DIVIDE", flat.outputs[0], 24), warp),
+                                                                m.math("ADD", m.math("DIVIDE", flat.outputs[1], 24), warp), level)):
+                            m.feed(socket, value)
+                        whole = m.node("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+                        m.feed(whole.inputs["Vector"], m.vector("FLOOR", block.outputs[0]))
+                        part = m.math("FRACT", level)
+                        ledge = m.math("MULTIPLY", m.math("MULTIPLY", m.math("GREATER_THAN", part, 0.76), broken), close_by)
+                        crisp = m.math("ADD", m.math("MULTIPLY", m.math("SUBTRACT", 0.55, stone), 0.45), off_half(m, whole.outputs["Value"], 0.5))
+                        crisp = m.math("SUBTRACT", crisp, m.math("MULTIPLY", m.math("MULTIPLY", m.math("LESS_THAN", part, 0.2), broken), 0.3))
+                        stone = m.math("ADD", m.math("ADD", stone, m.math("MULTIPLY", crisp, close_by)), m.math("MULTIPLY", ledge, 0.18))
+                    tone = m.math("ADD", m.math("MULTIPLY", tone, m.math("SUBTRACT", 1, rock)), m.math("MULTIPLY", stone, rock))
+                    # Snow in streaks along the beds and down the narrow couloirs, not strewn over the face.
+                    couloir = m.noise(m.vector("MULTIPLY", position, (1, 1, 0.16)), 1 / 55, 3, 0.55)
+                    couloir = m.math("MAXIMUM", m.math("SUBTRACT", 1, m.math("MULTIPLY", m.math("ABSOLUTE", m.math("SUBTRACT", couloir, 0.5)), 14)), 0)
+                    hold = m.math("ADD", hold, off_half(m, strata(m, position, 26, 150), 0.35 * CRAGS))
+                    hold = m.math("ADD", hold, m.math("MULTIPLY", m.math("SUBTRACT", couloir, 0.3), m.math("MULTIPLY", rock, m.math("MULTIPLY", m.math("SUBTRACT", 1, close_by), 0.6))))
+                    hold = m.math("ADD", hold, off_half(m, m.noise(position, 1 / 16, 5, 0.65), 0.3))
+                    hold = m.math("ADD", hold, m.math("MULTIPLY", ledge, 0.08))
+                    # The slopes at one's feet keep their cover, or dark smears of rock show through it.
+                    hold = m.math("ADD", hold, m.math("MULTIPLY", closeness(m, position, 900, 400), 0.2))
+                else:
+                    hold = m.math("ADD", hold, off_half(m, m.noise(position, 1 / 16, 5, 0.65), 0.7))
                 if COAST:
                     # No great walls to be shaded, but every bed has its own grey; the grass is short and even.
                     fine = m.math("ADD", m.math("MULTIPLY", bedding(m, position), 0.6), m.math("MULTIPLY", m.noise(position, 1 / 3, 6, 0.7), 0.4))
@@ -2060,6 +2182,7 @@ def build(name):
         # Its buildings bring a picture of their colours.
         **({"paint": True} if found else {}),
         **({"fields": True} if name in LOWLANDS else {}),
+        **({"crags": True} if name in ALPINE else {}),
         **({"falls": True} if name in KARST else {}),
         # Its water drifts along the lines of a picture of their own.
         **({"flow": True, "splashes": oirase.splashes(camera.location.z - oirase.BASE)} if RAVINE else {}),

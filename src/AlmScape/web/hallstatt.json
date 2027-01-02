@@ -8,6 +8,7 @@
   "fov": 48.0,
   "horizon": 0.42,
   "height": 1061,
+  "crags": true,
   "water": [
     0.013,
     0.058,

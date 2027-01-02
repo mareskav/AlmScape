@@ -460,6 +460,7 @@ function draw(now) {
     uStorm: weather.storm,
     uFields: camera.fields ? 1 : 0,
     uFalls: camera.falls ? 1 : 0,
+    uCrags: camera.crags ? 1 : 0,
     uStream: camera.flow ? 1 : 0,
     uReeds: camera.reeds ?? 0,
     uWind: wind,

@@ -8,5 +8,6 @@
   "fov": 62.0,
   "horizon": 0.364,
   "height": 2805,
+  "crags": true,
   "snowRise": 500
 }
