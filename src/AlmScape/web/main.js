@@ -224,8 +224,7 @@ function upload(images, formats, firstUnit, wrap = gl.CLAMP_TO_EDGE) {
 function showView() {
   textures.forEach(texture => gl.deleteTexture(texture));
   textures = [...upload(pictures.slice(0, 4), ['RGB', 'RGB', 'RGB', 'RGB'], 0), ...upload(pictures.slice(4), ['RGB', 'RGB', 'RGB'], PAINT_UNIT)];
-  // The water looks up the land down a column of the data picture: filtered along it only, tree tips keep their shape.
-  // Four samples give the picture that sixteen do, and on a lake the sixteen cost more than all the rest of the frame.
+  // The land mirrored in the water is blurred mostly down the picture: four samples along that keep its shape across.
   const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
   if (anisotropy) {
     gl.activeTexture(gl.TEXTURE1);

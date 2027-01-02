@@ -1273,17 +1273,16 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 }
 
 // How much land a ray mirrored in the water, away metres off and seen down the given slope, has run into at a point:
-// the coverage there, 0 to 1. The look is a texel or two across and as long down the picture as a step of the ray, so that
-// the tips of trees keep their shape and are not stepped over. The distance is taken coarser: where it leaps from near trees
-// to the shore behind them, the mirrored height would leap with it and cut the reflection into hard-edged teeth.
+// the coverage there, 0 to 1. The look is a few texels across: one drawn out down the picture keeps the tips of trees
+// sharper, but costs a lake half as much again. The distance is taken coarser: where it leaps from near trees to the
+// shore behind them, the mirrored height would leap with it and cut the reflection into hard-edged teeth.
 float meets(vec2 at, float away, float slope, float down) {
   // On the sea, seen from high above, the steps are so long that a narrow strip of a far wall is mirrored as a row of
-  // squares. There the look is at least half as wide as it is long, in texels.
-  vec2 texels = vec2(textureSize(uData, 0));
-  float across = (uSea.x > 0.0 ? max(4.0, 0.5 * down * texels.y) : 4.0) / texels.x;
-  float covered = textureGrad(uData, at, vec2(across, 0.0), vec2(0.0, down)).b;
+  // squares. There the look grows with the step.
+  float lod = uSea.x > 0.0 ? max(2.5, log2(0.5 * down * float(textureSize(uData, 0).y))) : 2.5;
+  float covered = textureLod(uData, at, lod).b;
   if (covered < 0.02) return 0.0;
-  vec3 around = textureGrad(uData, at, vec2(4.0 * across, 0.0), vec2(0.0, 2.0 * down)).rgb;
+  vec3 around = textureLod(uData, at, lod + 1.0).rgb;
   float there = metres(around.r / (at.y < uShore ? 1.0 : max(around.b, 0.02)));
   vec3 up = ray(at);
   float soft = down * uTanHalf / PICTURE;
@@ -1313,12 +1312,12 @@ float glints(vec2 source, float altitude, vec3 r, vec2 scale, float tilt, float 
 // The edge of the ice follows the depth, and one texel of it shows the blocks the picture was packed
 // in: take the mean over the water round about instead.
 float shelf(vec2 t, float depth) {
-  vec2 apart = 8.0 / vec2(textureSize(uRelief, 0));
+  vec2 apart = 4.0 / vec2(textureSize(uRelief, 0));
   float sum = 0.0, weight = 0.0;
-  for (float i = -1.0; i <= 1.0; i++) {
-    for (float j = -1.0; j <= 1.0; j++) {
+  for (float i = -1.0; i <= 1.0; i += 2.0) {
+    for (float j = -1.0; j <= 1.0; j += 2.0) {
       vec2 at = t + vec2(i, j) * apart;
-      float share = (2.0 - abs(i)) * (2.0 - abs(j)) * step(textureLod(uData, at, 0.0).b, 0.02);
+      float share = step(textureLod(uData, at, 0.0).b, 0.02);
       sum += share * textureLod(uRelief, at, 3.0).g;
       weight += share;
     }
@@ -1413,7 +1412,7 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
       if (!solid && there >= 0.5) {
         solid = true;
         float under = low;
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 3; k++) {
           float middle = 0.5 * (under + hit.y);
           if (meets(vec2(t.x, middle), away, slope, down) >= 0.5) hit.y = middle; else under = middle;
         }
