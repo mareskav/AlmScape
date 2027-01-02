@@ -939,7 +939,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     meadow = mix(meadow, bloom, flower * sward * (spring + 0.45 * summer));
   }
   // A wet lowland far off is one greyish green: its dry plots and flowers would glare there as yellow strips.
-  if (uReeds > 0.0 && uSea.x == 0.0) meadow = mix(meadow, lush * 1.1, 0.65 * smoothstep(80.0, 300.0, away));
+  if (uReeds > 0.0 && uSea.x == 0.0) meadow = mix(meadow, lush * 0.75, 0.85 * smoothstep(60.0, 220.0, away));
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_ + 0.09 * (blade - 0.5) * sward));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
   if (under > 0.0) {

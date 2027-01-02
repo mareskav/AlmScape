@@ -255,9 +255,12 @@ def polder(x, y):
     ditch = np.maximum.reduce([3.0 - np.abs(aside + 38), 2.0 - np.abs(aside - 92),
                                np.where((aside < -38) | (aside > 92), 1.5 - np.abs((ahead + 60) % 170 - 85), -99.0)]) + 0.3 * ragged
     inside = np.maximum(wide, ditch)
+    # A low dyke across the pastures on the near side breaks their even run to the horizon. It carries over the ditch.
+    cross = np.abs(ahead - 270) + 1.5 * np.maximum(aside + 20, 0)
+    inside = np.where(cross < 8, np.minimum(inside, cross - 8), inside)
     z = 1.0 * smooth(0.0, -4.0, inside) + 0.5 * (fractal(x, y, 25, 3, 63) - 0.5) * smooth(-2.0, -8.0, inside)
     # The dike with the road, behind the mills.
-    z = z + 2.6 * smooth(9.0, 2.0, np.abs(aside - 116))
+    z = z + 2.6 * smooth(9.0, 2.0, np.abs(aside - 116)) + 2.2 * smooth(8.0, 1.5, cross)
     off = np.hypot(x, y)
     z = z + (1.0 - z) * smooth(12.0, 4.0, off)
     trees = smooth(0.56, 0.62, fractal(x, y, 150, 4, 64) + 0.10 * smooth(700, 1700, off)) * smooth(480, 700, off)
@@ -1070,6 +1073,21 @@ def mound(x, y, z, leafy):
     row, col = (py[keep] - Y_RANGE[0]) / STEP, (px[keep] - X_RANGE[0]) / STEP
     scatter("mound", mesh, np.column_stack([px[keep], py[keep], bilinear(z, row, col) - 0.05]), tall,
             np.maximum(tall, 1.0), rng.random(keep.sum()) * 0.7 + 0.3 * patch[keep])
+
+
+def crest(x, y, z, leafy):
+    """Long grass along the top of the low dyke of polder(), or its line is lost in the flat fields around it."""
+    heading = math.radians(buildings.KINDERDIJK)
+    aside = np.arange(-260.0, -20.0, 0.6)
+    aside, ahead = aside + rng.uniform(-0.3, 0.3, aside.shape), 270 + rng.uniform(-1.8, 1.8, aside.shape)
+    px, py = aside * math.cos(heading) + ahead * math.sin(heading), ahead * math.cos(heading) - aside * math.sin(heading)
+    patch = value_noise(px, py, 9, 139)
+    mesh = reeds("crest", 40, 0.35, 0.040)
+    mesh.materials.append(leafy)
+    tall = (0.3 + 0.7 * patch) * rng.uniform(0.7, 1.2, patch.shape)
+    row, col = (py - Y_RANGE[0]) / STEP, (px - X_RANGE[0]) / STEP
+    scatter("crest", mesh, np.column_stack([px, py, bilinear(z, row, col) - 0.05]), tall, np.maximum(tall, 1.0),
+            rng.random(patch.shape) * 0.7 + 0.3 * patch)
 
 
 class Material:
@@ -2187,6 +2205,8 @@ def build(name):
         banks(x, y, z, inside, leafy, 0.35 if name == "westerheversand" else 1.0)   # a salt marsh stays low
     if name == "westerheversand":
         mound(x, y, z, leafy)
+    if name == "kinderdijk":
+        crest(x, y, z, leafy)
     if name in RIDGES or name == "vratno":      # the field before the mill is rough grass
         banks(x, y, z, np.full(x.shape, -10.0), leafy)      # dry tufts, no water anywhere
     if COAST:

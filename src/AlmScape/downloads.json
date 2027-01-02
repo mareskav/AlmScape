@@ -176,28 +176,28 @@
   "kinderdijk": [
     {
       "file": "kinderdijk-data.webp",
-      "size": 443098,
-      "sha256": "f00d8aa9aa4c421a671648957d165e8ab7bd9a6241840fb6cd81ceb82185a751"
+      "size": 438682,
+      "sha256": "547139471b8d429017c1a3b83eaa117d1fc7b32306ba244de09062f4d7cf3ba0"
     },
     {
       "file": "kinderdijk-normal.webp",
-      "size": 233398,
-      "sha256": "4092878cb929038b854f197904a65fc382c0cd4a674cdeb8575adbcfccb5cefe"
+      "size": 231552,
+      "sha256": "8eb4217c6f87961c9bb0c02f430ae01a2dbb61bae21b1d2268ac2be830a9e806"
     },
     {
       "file": "kinderdijk-paint.webp",
-      "size": 33656,
-      "sha256": "fd529b737078ac39ed93a6d9df73af1d0b36e0cee33c2da08839c3fb36a88dbd"
+      "size": 34392,
+      "sha256": "d24122721ef2852670f181c561666f867432191f5d70284eaf0665d9a20a46c8"
     },
     {
       "file": "kinderdijk-relief.webp",
-      "size": 186022,
-      "sha256": "98101422fea40eafc211dbd80b165afcd4bd3f234c61307f9ace0c5eb044c01c"
+      "size": 185996,
+      "sha256": "f08554ae039ebbfddbe23d545efae3a684f4c865d6813c4a4675543d8d6c627c"
     },
     {
       "file": "kinderdijk-shadow.webp",
-      "size": 292854,
-      "sha256": "a6b2be22a86807bf0bad19db365cebc9326553f4b28ff517ee9327081a2d4d06"
+      "size": 290730,
+      "sha256": "37f65ff3d1ac5332dcf50da032f3d228a8c21748ef3211ac9d95de79de3f27f1"
     }
   ],
   "matterhorn": [

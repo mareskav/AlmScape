@@ -725,6 +725,13 @@ def cottage(long, deep, walls, roof, seed=1):
     return lift(parts, 1.0) + [tufts(seed, [(-x, -y), (0.05 * long, -y)], 2.0), tufts(seed + 1, [(0.25 * long, -y), (x, -y), (x, y)], 2.0)] + garden(Random(seed), long, deep, 9, 0.9, 2.6)
 
 
+def sheep():
+    """A grazing sheep, side on along x: a woolly body, the dark head down at the grass."""
+    body = loft("light", [(0, 0, 0.45, 0.20, 0.42), (0, 0, 0.68, 0.33, 0.56), (0, 0, 0.68, 0.34, 0.88), (0, 0, 0.46, 0.22, 1.05)], 12)
+    head = loft("dark", [(x, 0, 0.17, 0.12, z) for x, z in ((0.88, 0.22), (0.80, 0.42), (0.64, 0.68))], 8)
+    return [body, head] + [box("dark", x - 0.06, x + 0.06, y - 0.06, y + 0.06, -0.1, 0.5) for x in (-0.42, 0.42) for y in (-0.18, 0.18)]
+
+
 def kinderdijk():
     """Two rows of mills along the canal, all turned to the same wind, with the millers' houses."""
     def stand(ahead, aside, parts, facing=None, yaw=0.0):
@@ -736,6 +743,9 @@ def kinderdijk():
         (520, -78, 1.0), (640, -80, 1.02), (770, -79, 1.0), (910, -80, 0.98))]
     found += [stand(150, 66, cottage(11, 6.5, 2.9, 3.6, 1), yaw=-38), stand(262, 68, cottage(10, 6.0, 2.8, 3.4, 2), yaw=30),
               stand(366, 66, cottage(12, 6.5, 3.0, 3.6, 3), yaw=-30), stand(575, -92, cottage(12, 7.0, 3.0, 3.6, 4), yaw=20)]
+    # A small flock on the near pastures, and two up on the dyke.
+    found += [stand(ahead, aside, lift(sheep(), 1.0), yaw=turn) for ahead, aside, turn in (
+        (104, -15, 20), (111, -20, 165), (123, -14, -10), (160, -28, 195), (171, -31, 35), (176, -24, 150), (268, -34, 5), (271, -52, 170))]
     return found
 
 
