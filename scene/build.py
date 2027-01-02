@@ -87,6 +87,8 @@ KARST = {"plitvice", "oirase"}    # water and ground shaped by hand, with falls
 # Great walls of the Alps, where snow keeps to ledges and gullies, and how much their rock shows its beds: most in
 # limestone laid down in layers.
 ALPINE = {"eibsee": 0.6, "watzmann": 0.8, "hallstatt": 0.8, "jungfrau": 0.55, "matterhorn": 0.5, "oeschinensee": 1.0}
+# The high ones, seen from afar: there snow lies in fields, couloirs and along ledges, never in flecks.
+SNOWFIELDS = {"jungfrau", "matterhorn"}
 # Rocky headlands made by rules in headland(), and what the wallpaper needs to draw the open sea before a coast:
 # the colour of the shallows, how many metres from the shore the bottom is out of sight, and how much of the swell
 # breaks on the shore. The colour of the deep sea is in WATER, like that of a lake.
@@ -184,12 +186,13 @@ def bilinear(grid, row, col):
 
 def place(name):
     """Makes a scene current: its camera and the rectangle of ground it can see."""
-    global CRAGS, BLOCKS, BEECH, RAVINE, POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
+    global CRAGS, SNOWY, BLOCKS, BEECH, RAVINE, POLDER, COAST, TROPIC, STEP, LOWLAND, TREELINE, ROCKLINE, SCRUB, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND, M_PER_LON, X_RANGE, Y_RANGE, FOV, HORIZON, ROCK_FROM
     _, CAMERA_LAT, CAMERA_LON, HEADING, CAMERA_ABOVE_GROUND = SCENES[name]
     FOV, HORIZON = LENSES.get(name, LENS)
     ROCK_FROM = ROCKIER.get(name, ROCKY)
     TREELINE, ROCKLINE = LOWER.get(name, LINES)
     CRAGS = ALPINE.get(name, 0)
+    SNOWY = name in SNOWFIELDS
     BLOCKS = name == "jungfrau"   # its hump stands near enough to show single blocks of rock
     BEECH = name in KARST      # beech woods with a few firs
     RAVINE = name == "oirase"  # looked at from the water, right under the trees
@@ -537,10 +540,31 @@ def erode(x, y, z, water):
     return z
 
 
+def beds(x, y, z):
+    """The height across the strata of a great wall, tilted and gently folded."""
+    return z + 0.12 * x - 0.07 * y + 190 * fractal(x, y, 900, 3, 130) + 60 * (fractal(x, y, 140, 3, 131) - 0.5)
+
+
+def snowfields(x, y, z, broad):
+    """How well snow stays on a high mountain, where only shapes big enough to be seen from the valley have a say."""
+    gy, gx = np.gradient(blur(z, 24), STEP)
+    slope = np.degrees(np.arctan(np.hypot(gx, gy)))
+    hollow = np.clip((blur(z, 130) - blur(z, 30)) / 22, -1, 1)
+    # Couloirs, in the very furrows that erode() cuts first.
+    gy, gx = np.gradient(blur(broad, 30), STEP)
+    aside = 1.4 * 230 * (fractal(x, y, 3 * 230, 3, 120) - 0.5)
+    couloir = smooth(-0.25, -0.75, gullies(x + aside, y - aside, gx, gy, 230, 70)) * smooth(0.5, 0.9, np.hypot(gx, gy))
+    # Lines on the ledges of ledges(), broken here and there.
+    part = beds(x, y, z) / 96 % 1
+    ledge = smooth(0.24, 0.10, np.minimum(part, 1 - part)) * smooth(0.42, 0.60, fractal(x, y, 260, 3, 140))
+    drifts = fractal(x, y, 520, 3, 141) - 0.5
+    return np.clip(0.42 + (47 - slope) / 30 + 0.35 * hollow + 0.34 * couloir + 0.30 * ledge + 0.5 * drifts, 0, 1)
+
+
 def ledges(x, y, z, there):
     """The strata of a great wall, tilted and gently folded: every bed weathers back into a ledge at its foot and top
     and stands as a wall between them."""
-    folded = z + 0.12 * x - 0.07 * y + 190 * fractal(x, y, 900, 3, 130) + 60 * (fractal(x, y, 140, 3, 131) - 0.5)
+    folded = beds(x, y, z)
     for thick, share, seed in ((96, 0.5, 132), (38, 0.4, 133)):
         bed = folded / thick - np.floor(folded / thick)
         # Here and there they are broken, or the face would look ruled.
@@ -649,6 +673,8 @@ def classify(x, y, z, broad, water):
     # In the Alps gullies and ledges say where it lies, and chance has less of a say.
     gathers, chance = (0.45, 0.25) if CRAGS else (0.32, 0.5)
     hold = np.clip(0.5 + (47 - 0.55 * fine - 0.45 * slope) / 42 + gathers * hollow + chance * (fractal(x, y, 70, 3, 9) - 0.5), 0, 1)
+    if SNOWY:
+        hold = snowfields(x, y, z, broad)
     return forest * (1 - smooth(0.05, 0.4, water)) * (1 - 0.8 * beach), rock, hold, sky_view(x, y, z)
 
 
@@ -1284,9 +1310,13 @@ def materials(kind, classes, lie):
                     # Snow in streaks along the beds and down the narrow couloirs, not strewn over the face.
                     couloir = m.noise(m.vector("MULTIPLY", position, (1, 1, 0.16)), 1 / 55, 3, 0.55)
                     couloir = m.math("MAXIMUM", m.math("SUBTRACT", 1, m.math("MULTIPLY", m.math("ABSOLUTE", m.math("SUBTRACT", couloir, 0.5)), 14)), 0)
-                    hold = m.math("ADD", hold, off_half(m, strata(m, position, 26, 150), 0.35 * CRAGS))
+                    # The high mountains take their couloirs from snowfields(); these lines and the other fine terms
+                    # are a few pixels wide far off and would only strew flecks. 0.18 keeps the amount of snow.
+                    couloir = 0.18 if SNOWY else couloir
+                    fine_ = close_by if SNOWY else 1.0
+                    hold = m.math("ADD", hold, m.math("MULTIPLY", off_half(m, strata(m, position, 26, 150), 0.35 * CRAGS), fine_))
                     hold = m.math("ADD", hold, m.math("MULTIPLY", m.math("SUBTRACT", couloir, 0.3), m.math("MULTIPLY", rock, m.math("MULTIPLY", m.math("SUBTRACT", 1, close_by), 0.6))))
-                    hold = m.math("ADD", hold, off_half(m, m.noise(position, 1 / 16, 5, 0.65), 0.3))
+                    hold = m.math("ADD", hold, m.math("MULTIPLY", off_half(m, m.noise(position, 1 / 16, 5, 0.65), 0.3), fine_))
                     hold = m.math("ADD", hold, m.math("MULTIPLY", ledge, 0.08))
                     # The slopes at one's feet keep their cover, or dark smears of rock show through it.
                     hold = m.math("ADD", hold, m.math("MULTIPLY", closeness(m, position, 900, 400), 0.2))

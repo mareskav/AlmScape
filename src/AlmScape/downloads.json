@@ -137,8 +137,8 @@
     },
     {
       "file": "jungfrau-relief.webp",
-      "size": 459696,
-      "sha256": "4286208dc296e723c1211dafce26ffae6224ab356cad65000c188ea9881290d8"
+      "size": 416608,
+      "sha256": "89052e94f7960c7fdd80425ff2fc5acd9832477234f7945cf97b60ebfda3446b"
     },
     {
       "file": "jungfrau-shadow.webp",
@@ -213,8 +213,8 @@
     },
     {
       "file": "matterhorn-relief.webp",
-      "size": 299788,
-      "sha256": "483630b307a63eb6b52f30d16f8fa0f1e0947ae7dfe98a1f9a1f29753d673d82"
+      "size": 272874,
+      "sha256": "c406b05e549b64d04d598e843024e0577b001bd8c2e98bbc813524f15f71e8cb"
     },
     {
       "file": "matterhorn-shadow.webp",
