@@ -1198,11 +1198,14 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     albedo = mix(albedo, vec3(0.74, 0.76, 0.76), lace(at, 0.72 * max(edge, 0.4 * sheet), length(vec2(dx.x, dy.y)) * away * uTanHalf));
   } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && (uTropic == 0.0 ? 0.0 : built) + grown < 0.5) {
     // On a cold coast the ledges that the waves break on are built, too.
-    // Waves run up the rocks, one after another, and drain off them.
+    // Waves run up the rocks, one after another, and drain off them. A storm throws the cold surf high over the ledges.
     vec2 at = view.xy * away;
-    float run = (1.1 + 2.6 * uSea.x * uSea.z) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
-    float wash = lace(at + vec2(0.0, 2.0 * above), 0.80 * smoothstep(run + 0.3, run - 0.5, above), length(vec2(dx.x, dy.y)) * away * uTanHalf);
-    albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5) * (uTropic > 0.0 ? 1.0 : 0.6));
+    float heavy = uTropic > 0.0 ? 0.0 : smoothstep(0.3, 0.7, uSea.x * uSea.z);
+    float run = (1.1 + 2.6 * uSea.x * uSea.z + 4.5 * heavy) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
+    // It must fade out below the height where this stops, or it ends in a straight edge.
+    if (uTropic == 0.0) run = min(run, 3.7);
+    float wash = lace(at + vec2(0.0, 2.0 * above), mix(0.80, 1.0, heavy) * smoothstep(run + 0.3, run - 0.5, above), length(vec2(dx.x, dy.y)) * away * uTanHalf);
+    albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5) * (uTropic > 0.0 ? 1.0 : mix(0.6, 1.0, heavy)));
   }
 
   float baked = sunlight(shadows);
@@ -1480,9 +1483,14 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
       // Where a wave runs into a rock it turns white, and in its lee hardly any foam is left.
       share = max(share * (1.0 - 0.7 * lee), facing * smoothstep(3.0 + 6.0 * swell, 0.0, off) * pow(1.0 - fract(line), 3.0) * (0.35 + 0.65 * swell));
       float foam = lace(place, min(share, 1.0), pixel / down);
-      // Cold surf is half dissolved in the milky water round it, not hard white flecks.
-      if (uTropic == 0.0) foam = mix(foam, smoothstep(0.0, 1.2, share) * (0.4 + 0.6 * noise(place * 0.45 + uTime * 0.07)), 0.55);
-      col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), (uTropic > 0.0 ? 0.9 : 0.72) * foam);
+      // Cold surf is half dissolved in the milky water round it, not hard white flecks. A storm lays the milk
+      // between the flecks and takes nothing off them.
+      float heavy = smoothstep(0.3, 0.7, swell);
+      if (uTropic == 0.0) {
+        float milk = smoothstep(0.0, 1.2, share) * (0.4 + 0.6 * noise(place * 0.45 + uTime * 0.07));
+        foam = mix(mix(foam, milk, 0.55), max(foam, milk), heavy);
+      }
+      col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), (uTropic > 0.0 ? 0.9 : mix(0.72, 0.9, heavy)) * foam);
     }
     // The Sun or the Moon on the waves, below where it stands in the sky.
     if (sunny > 0.0) col += sunColor() * sunny * glints(uSun, uSunAlt, r, scale, tilt, waves);
