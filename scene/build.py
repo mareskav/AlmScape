@@ -277,10 +277,11 @@ def marsh(x, y):
     pool = 14 * (fractal(x, y, 28, 3, 135) - 0.68)
     inside = np.maximum.reduce([main, side, pool]) + ragged
     warft = np.hypot(aside - buildings.WARFT[1], (ahead - buildings.WARFT[0]) * 1.3)
-    inside = np.where(warft < 46, np.minimum(inside, warft - 46), inside)
+    inside = np.where(warft < 52, np.minimum(inside, warft - 52), inside)
     inside = np.where(off < 14, np.minimum(inside, off - 14), inside)
     z = 0.5 * smooth(0.0, -1.5, inside) + 0.35 * (fractal(x, y, 22, 3, 136) - 0.5) * smooth(-1.0, -4.0, inside)
-    z = z + 3.4 * smooth(46, 27, warft)
+    # Long, uneven flanks: a ring of one slope stood out as a strip with ruled edges.
+    z = z + 3.4 * smooth(56, 24, warft + 14 * (fractal(x, y, 18, 3, 137) - 0.5))
     z = z + (0.5 - z) * smooth(12.0, 4.0, off)
     trees = np.zeros(x.shape)
     return z, inside, 0.5 * smooth(0.0, 3.0, inside), trees
@@ -1052,6 +1053,23 @@ def banks(x, y, z, inside, leafy, reedy=1.0):
             tall = tall[keep] * rng.uniform(0.7, 1.2, keep.sum())
             scatter(f"{name}{near}", mesh, np.column_stack([px, py, bilinear(z, row, col) - 0.05])[keep], tall,
                     np.maximum(tall, spacing), rng.random(keep.sum()) * 0.7 + 0.3 * patch[keep])
+
+
+def mound(x, y, z, leafy):
+    """Rough grass over the mound, which lies beyond the grass of banks(): bare it is one slab, green or white."""
+    heading = math.radians(HEADING)
+    u, v = np.meshgrid(np.arange(-55.0, 55.0), np.arange(-43.0, 43.0))
+    u, v = (w + rng.uniform(-0.5, 0.5, w.shape) for w in (u, v))
+    aside, ahead = buildings.WARFT[1] + u, buildings.WARFT[0] + v
+    px, py = aside * math.cos(heading) + ahead * math.sin(heading), ahead * math.cos(heading) - aside * math.sin(heading)
+    patch = value_noise(px, py, 9, 138)
+    keep = rng.random(u.shape) < smooth(58, 44, np.hypot(u, v * 1.3)) * smooth(0.2, 0.7, patch)
+    mesh = reeds("mound", 46, 0.30, 0.034)
+    mesh.materials.append(leafy)
+    tall = (0.2 + 0.45 * patch[keep]) * rng.uniform(0.7, 1.2, keep.sum())
+    row, col = (py[keep] - Y_RANGE[0]) / STEP, (px[keep] - X_RANGE[0]) / STEP
+    scatter("mound", mesh, np.column_stack([px[keep], py[keep], bilinear(z, row, col) - 0.05]), tall,
+            np.maximum(tall, 1.0), rng.random(keep.sum()) * 0.7 + 0.3 * patch[keep])
 
 
 class Material:
@@ -2167,6 +2185,8 @@ def build(name):
     shrubs(found, x, y, z, leafy)
     if POLDER:
         banks(x, y, z, inside, leafy, 0.35 if name == "westerheversand" else 1.0)   # a salt marsh stays low
+    if name == "westerheversand":
+        mound(x, y, z, leafy)
     if name in RIDGES or name == "vratno":      # the field before the mill is rough grass
         banks(x, y, z, np.full(x.shape, -10.0), leafy)      # dry tufts, no water anywhere
     if COAST:

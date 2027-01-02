@@ -416,7 +416,9 @@ vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
   vec3 cool = mix(vec3(0.085, 0.135, 0.240), vec3(0.60, 0.69, 0.79), day);
   vec3 haze = mix(horizonColor(day, dusk), cool, max(dusk * (0.85 - 0.6 * toward), 0.6 * day * (1.0 - dusk)) * (1.0 - max(overcast(), uFog))) * 0.95;
   // Most of it lies in the valleys.
-  float air = away * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
+  // Over wet lowland it is thick with moisture, and what is far off pales into the horizon.
+  float damp = uReeds > 0.0 && uSea.x == 0.0 ? 6.0 : 0.0;
+  float air = (away + damp * max(away - 500.0, 0.0)) * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
   lit = mix(lit, haze, 1.0 - exp(-air * mix(vec3(3.8e-5, 5.0e-5, 6.8e-5), vec3(1.9e-4 + 3.8e-4 * uSnow * uSnow), max(uRain, uSnow))));
   float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
   float mist = uMist * smoothstep(0.1, 0.5, uRags) * smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);   // none in dry air
@@ -831,7 +833,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     if (data.b < 0.004) return vec4(0.0);
     edge = smoothstep(0.7, 0.85, data.g / data.b);
   }
-  float all = t.y < uShore ? 1.0 : data.b;     // what is not sky
+  // Polder land ends a hair under the horizon: its rim borders sky, not water, or it is drawn as a dark line.
+  float rim = uReeds > 0.0 && uSea.x == 0.0 ? 0.004 : 0.0;
+  float all = t.y < uShore - rim ? 1.0 : data.b;     // what is not sky
   float away = metres(data.r / all);
   float material = data.g / data.b;
   vec3 n = textureGrad(uNormal, t, dx, dy).rgb / all * 2.0 - 1.0;
@@ -934,6 +938,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     vec3 bloom = mix(vec3(0.85, 0.66, 0.06), vec3(0.80, 0.80, 0.74), smoothstep(0.4, 0.6, noise(ground * 0.04 + 23.0)));
     meadow = mix(meadow, bloom, flower * sward * (spring + 0.45 * summer));
   }
+  // A wet lowland far off is one greyish green: its dry plots and flowers would glare there as yellow strips.
+  if (uReeds > 0.0 && uSea.x == 0.0) meadow = mix(meadow, lush * 1.1, 0.65 * smoothstep(80.0, 300.0, away));
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_ + 0.09 * (blade - 0.5) * sward));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
   if (under > 0.0) {

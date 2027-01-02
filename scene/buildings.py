@@ -886,7 +886,8 @@ def westerheversand():
         parts = house(15.0, 9.0, 3.6, 4.6, 5, "brick", "tile", size=(1.05, 1.45), panes=(2, 3), door=2, chimneys=2, leaf="green")
         parts += [tufts(20 + side, [(-7.7, 4.0), (-7.7, -4.8), (-0.8, -4.8)], 1.6), tufts(30 + side, [(0.8, -4.8), (7.7, -4.8), (7.7, 4.0)], 1.6)]
         parts += garden(Random(40 + side), 15.0, 9.0, 8, 1.0, 2.6)
-        found.append(stand(1.0, side * 17.0, parts, 6.0))
+        # A little before the tower, or its shadow cuts into the roof of one of them under the low winter sun.
+        found.append(stand(-2.5, side * 17.0, parts, 6.0))
     return found
 
 

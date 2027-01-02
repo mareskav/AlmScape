@@ -480,28 +480,28 @@
   "westerheversand": [
     {
       "file": "westerheversand-data.webp",
-      "size": 756034,
-      "sha256": "a1186847ef559781c5afd5cf0278409c06ae8018921ec2fbfcc89298f1fba736"
+      "size": 780974,
+      "sha256": "76eb6eb52a0782d04951bfae6f75500e9690ec74da64bb257645fb053fb6af48"
     },
     {
       "file": "westerheversand-normal.webp",
-      "size": 342646,
-      "sha256": "8582dd7d2b70d6ea5fa2f8cad07b12d113d443eef3da09f618654e075e0fc564"
+      "size": 352170,
+      "sha256": "e2a1dc02ef2fed1b1de245694ae370448fad9e70b42b29f65ed334147b642417"
     },
     {
       "file": "westerheversand-paint.webp",
-      "size": 25460,
-      "sha256": "1a6960b0fa65021a30b7fb381b4ec401f70252beb1db7974c0ef6562f3943ee4"
+      "size": 25292,
+      "sha256": "52eac4a4b67cab25e39a6ed3244393eaf975c53f8281ebac2c9332b5ea1ced02"
     },
     {
       "file": "westerheversand-relief.webp",
-      "size": 272354,
-      "sha256": "41beab877e9f1601555b4b48007d0032e954b3f72f991e51b5f0d7785ecbae3d"
+      "size": 279832,
+      "sha256": "b76e77994e246f551e372a6695b4c84b17072c99c2af42a8ea0517cbde7c9282"
     },
     {
       "file": "westerheversand-shadow.webp",
-      "size": 414374,
-      "sha256": "a69ade313d8c3109e1fc7ac99fdb9496bb5697dff21c4c0a2c4c45f39d432404"
+      "size": 429306,
+      "sha256": "e934eab0dcb25581146e2433e470448ebabc443ba6dd84482e0acd88266860d1"
     }
   ]
 }
