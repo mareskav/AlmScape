@@ -40,6 +40,7 @@ uniform float uSnow;
 uniform float uStorm;
 uniform float uReeds;     // up to so many metres above the lake there is reed, not trees
 uniform float uFields;    // 1 in farmed country, where the open ground is a patchwork of fields
+uniform float uCrags;     // 1 where snow lies on the ledges and in the gullies of great walls, see scene/build.py
 uniform float uFalls;     // 1 where what is built includes pools and falling water, marked in the relief picture
 uniform float uStream;    // 1 where a stream full of foam runs towards the eye
 uniform float uWind;      // km/h across the picture, positive to the right
@@ -415,7 +416,9 @@ vec3 veil(vec3 lit, vec2 t, float away, float height, float day, float dusk) {
   vec3 cool = mix(vec3(0.085, 0.135, 0.240), vec3(0.60, 0.69, 0.79), day);
   vec3 haze = mix(horizonColor(day, dusk), cool, max(dusk * (0.85 - 0.6 * toward), 0.6 * day * (1.0 - dusk)) * (1.0 - max(overcast(), uFog))) * 0.95;
   // Most of it lies in the valleys.
-  float air = away * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
+  // Over wet lowland it is thick with moisture, and what is far off pales into the horizon.
+  float damp = uReeds > 0.0 && uSea.x == 0.0 ? 6.0 : 0.0;
+  float air = (away + damp * max(away - 500.0, 0.0)) * mix(1.25, 0.7, smoothstep(900.0, 2800.0, height));
   lit = mix(lit, haze, 1.0 - exp(-air * mix(vec3(3.8e-5, 5.0e-5, 6.8e-5), vec3(1.9e-4 + 3.8e-4 * uSnow * uSnow), max(uRain, uSnow))));
   float morning = exp(-pow((uSunAlt - 3.0) / 10.0, 2.0)) * step(uSunAz, 180.0);
   float mist = uMist * smoothstep(0.1, 0.5, uRags) * smoothstep(1100.0, 850.0, height) * smoothstep(400.0, 2500.0, away);   // none in dry air
@@ -525,6 +528,9 @@ float milkyWay(vec2 uv) {
   return band * (0.35 + 1.5 * clumps * clumps) * smoothstep(0.0, 25.0, altitude);
 }
 
+// How much of the disc of the Moon shows: less than all of it where the water mirrors the sky.
+float moonInWater = 1.0;
+
 vec3 skyAt(vec2 uv, float day, float dusk) {
   float aspect = uSize.x / uSize.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
@@ -574,7 +580,7 @@ vec3 skyAt(vec2 uv, float day, float dusk) {
     float maria = 0.75 + 0.35 * fbm(md * 2.3 + 4.0);
     vec3 face = vec3(0.92, 0.93, 0.90) * maria;
     float alpha = moonUp * smoothstep(1.0, 0.85, r2) * (1.0 - 0.95 * overcast());
-    sky = mix(sky, mix(sky + face * 0.04 * (1.0 - day), face, lit), alpha * mix(1.0, 0.75, day));
+    sky = mix(sky, mix(sky + face * 0.04 * (1.0 - day), face, lit), alpha * mix(1.0, 0.75, day) * moonInWater);
   }
   sky += vec3(0.35, 0.42, 0.55) * moonUp * uMoonLit * (1.0 - day) * 0.18 * exp(-distance(p, moon) * 9.0);
 
@@ -827,7 +833,9 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     if (data.b < 0.004) return vec4(0.0);
     edge = smoothstep(0.7, 0.85, data.g / data.b);
   }
-  float all = t.y < uShore ? 1.0 : data.b;     // what is not sky
+  // Polder land ends a hair under the horizon: its rim borders sky, not water, or it is drawn as a dark line.
+  float rim = uReeds > 0.0 && uSea.x == 0.0 ? 0.004 : 0.0;
+  float all = t.y < uShore - rim ? 1.0 : data.b;     // what is not sky
   float away = metres(data.r / all);
   float material = data.g / data.b;
   vec3 n = textureGrad(uNormal, t, dx, dy).rgb / all * 2.0 - 1.0;
@@ -851,7 +859,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float leafy = smoothstep(0.595, 0.625, material + (uSea.x > 0.0 && uTropic == 0.0 ? 0.0 : 0.35) * (1.0 - grown)) * grown;
   // At one's feet in the lowlands grow blades of grass, too thin to be told from needles, and no wood floor is there.
   float blades = uFields * (1.0 - smoothstep(90.0, 150.0, away));
-  leafy = max(leafy, blades * grown);
+  // Palm coasts have no conifers: a crown's thin edge would pass for needles and draw a dark line round it.
+  leafy = max(leafy, max(blades, uTropic) * grown);
   floor_ = min(floor_, mix(0.4, 0.2, blades));
   if (grown > 0.0) {
     // Distant crowns are a few pixels wide and differ so little in the pictures that, in the soft light the needles
@@ -877,11 +886,15 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
 
   float above = height - uLake;
   float sand = uTropic * smoothstep(0.35, 0.65, relief.b + 0.25 * (grain - 0.5)) * (1.0 - built) * (1.0 - smoothstep(0.0, 0.3, grown));
-  if (sand > 0.0) {
+  // A crown covers only a share of the pixels at its edge, and the sand goes on under it, else every palm has a
+  // grey rim. Trees write a full third channel, so their share is taken out of it first.
+  float shore = clamp((relief.b - grown) / max(1.0 - grown, 0.05), 0.0, 1.0);
+  float under = grown > 0.0 ? uTropic * smoothstep(0.35, 0.65, shore + 0.25 * (grain - 0.5)) * (1.0 - built) : sand;
+  if (under > 0.0) {
     // The tone of sand says how high it lies, smoothed, for the waves would show the blocks of the picture's packing.
-    tone = textureLod(uRelief, t, 3.0).g;
-    above = mix(above, 3.0 * (1.0 - tone) * (1.0 - tone), sand);
-    tone = mix(tone, 0.5, sand);
+    float lie = textureLod(uRelief, t, 3.0).g;
+    above = mix(above, 3.0 * (1.0 - lie) * (1.0 - lie), under);
+    if (sand > 0.0) tone = mix(lie, 0.5, sand);
   }
   // Rock, from wet and dark to bleached, and yellowish here and there.
   vec3 rock = mix(vec3(0.235, 0.235, 0.24), vec3(0.525, 0.51, 0.48), tone) * mix(vec3(0.97, 0.99, 1.02), vec3(1.04, 1.0, 0.94), wide);
@@ -925,13 +938,37 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     vec3 bloom = mix(vec3(0.85, 0.66, 0.06), vec3(0.80, 0.80, 0.74), smoothstep(0.4, 0.6, noise(ground * 0.04 + 23.0)));
     meadow = mix(meadow, bloom, flower * sward * (spring + 0.45 * summer));
   }
+  // A wet lowland far off is one greyish green: its dry plots and flowers would glare there as yellow strips.
+  if (uReeds > 0.0 && uSea.x == 0.0) meadow = mix(meadow, lush * 0.75, 0.85 * smoothstep(60.0, 220.0, away));
   vec3 albedo = mix(rock, meadow, smoothstep(0.02, 0.19, floor_ + 0.09 * (blade - 0.5) * sward));
   albedo = mix(albedo, vec3(0.13, 0.14, 0.08) * (0.7 + 0.6 * tone), smoothstep(0.22, 0.39, floor_));
-  if (sand > 0.0) {
+  if (under > 0.0) {
     // Trodden and blown about where it is dry, firm and dark where the last waves have been.
     float wet = smoothstep(0.55 + 1.2 * uSea.x * uSea.z, 0.12, above + 0.25 * (wide - 0.5));
     vec3 dryer = uSand * (0.80 + 0.16 * wide + 0.16 * close * (grain - 0.5));
-    albedo = mix(albedo, dryer * mix(vec3(1.0), vec3(0.62, 0.60, 0.56), max(wet, 0.8 * uRain)), sand);
+    albedo = mix(albedo, dryer * mix(vec3(1.0), vec3(0.62, 0.60, 0.56), max(wet, 0.8 * uRain)), under);
+    float close_ = under * (1.0 - smoothstep(14.0, 34.0, away));
+    if (close_ > 0.0) {
+      // Where on the beach: metres to the right of the camera and ahead of it, and across and along the shore.
+      vec2 at = view.xy * (uCameraZ - uLake - above) / max(-view.z, 0.05);
+      vec2 place = vec2(dot(at, vec2(0.97, 0.24)), dot(at, vec2(-0.24, 0.97)));
+      // Ripples that the water and the wind have left, clearer in some places than in others, and hollows of feet.
+      float phase = 14.0 * place.x + 5.0 * noise(place * vec2(0.9, 0.35)) + 1.8 * noise(at * 2.3);
+      float ripple = close_ * smoothstep(0.25, 0.65, noise(at * 0.22 + 7.0));
+      vec2 hollow = vec2(noise(at * 2.4 + vec2(0.18, 0.0)) - noise(at * 2.4 - vec2(0.18, 0.0)), noise(at * 2.4 + vec2(0.0, 0.18)) - noise(at * 2.4 - vec2(0.0, 0.18)));
+      vec2 slope = vec2(0.97, 0.24) * 0.55 * ripple * cos(phase) + hollow * 0.55 * close_ * (1.0 - wet);
+      vec3 ahead = direction(0.0, uHeading);
+      n = normalize(n + vec3(ahead.y, -ahead.x, 0.0) * slope.x + ahead * slope.y);
+      albedo *= 1.0 - 0.17 * ripple * smoothstep(0.2, -0.9, sin(phase));
+      // The tide line: a broken band of weed and rubbish where the last high water reached.
+      float line = 0.62 + 1.2 * uSea.x * uSea.z + 0.16 * (noise(vec2(place.y * 0.23, 3.0)) - 0.5);
+      float band = smoothstep(0.11, 0.025, abs(above - line));
+      // Shreds, not puddles: mostly the finest grain, for coarser noise gathers into dark blotches on the pale sand.
+      float shreds = 0.15 * noise(at * 3.5) + 0.35 * noise(at * 11.0) + 0.50 * noise(place * vec2(34.0, 19.0));
+      float clumps = smoothstep(0.56, 0.70, shreds) * smoothstep(0.08, 0.45, noise(vec2(place.y * 0.5, 11.0)));
+      albedo = mix(albedo, vec3(0.17, 0.135, 0.07) * (0.6 + 0.8 * noise(at * 23.0)), 0.6 * close_ * band * clumps);
+      albedo = mix(albedo, vec3(0.28, 0.22, 0.14), 0.5 * close_ * smoothstep(0.18, 0.0, abs(above - line)) * smoothstep(0.55, 0.75, noise(at * 7.0 + 31.0)));
+    }
   }
   if (uFields > 0.0) {
     // The tone says what grows on a field: ploughed earth, young crops, grass or ripe grain.
@@ -952,7 +989,8 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   float line = mix(uSnowLine, 0.0, uGround);
   if (height > line - 900.0 && uTropic == 0.0) {
     // Lower down on the shaded north sides than on the sunny ones.
-    load = smoothstep(line - 450.0, line + 450.0, height + (wide - 0.5) * 300.0 + n.y * 200.0);
+    // Not by the small bumps of great walls: they would move the line about and stipple the slopes with snow.
+    load = smoothstep(line - 450.0, line + 450.0, height + (wide - 0.5) * 300.0 + n.y * mix(200.0, 30.0, uCrags));
     float need = mix(1.25, 0.36, sqrt(load));
     // Much of it lies on the grass long before it holds on rock.
     float holds = relief.b + 0.16 * (tone - 0.5) + 0.14 * (grain - 0.5) + (0.05 + 0.20 * load) * smoothstep(0.03, 0.15, floor_);
@@ -993,6 +1031,7 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     window = smoothstep(0.75, 1.0, built) * smoothstep(0.55, 0.9, tone) * smoothstep(0.90, 0.99, data.b);
     albedo = mix(albedo, own * own, built);
     snow = mix(snow, smoothstep(0.2, 0.6, load) * smoothstep(0.45, 0.65, n.z), built);
+    if (uSea.x > 0.0) snow *= smoothstep(1.0, 4.5, above + 2.0 * (wide - 0.5));   // nor does it lie on the ledges the spray reaches
     if (uStream > 0.0) {
       vec3 wash = textureGrad(uWash, t, dx, dy).rgb;
       float shore = (wash.r - 0.5) * (wash.r > 0.5 ? 1.0 : 2.0), beat = 0.2 * wash.g;
@@ -1157,12 +1196,16 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
     // Down at the water it is the bottom seen through it, as on the other side of the line.
     albedo = mix(albedo, uSand * vec3(0.66, 0.74, 0.70), smoothstep(0.05 + 0.12 * noise(at / 1.8), 0.0, above));
     albedo = mix(albedo, vec3(0.74, 0.76, 0.76), lace(at, 0.72 * max(edge, 0.4 * sheet), length(vec2(dx.x, dy.y)) * away * uTanHalf));
-  } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && built + grown < 0.5) {
-    // Waves run up the rocks, one after another, and drain off them.
+  } else if (uSea.x > 0.0 && sand < 0.5 && above < 4.0 && (uTropic == 0.0 ? 0.0 : built) + grown < 0.5) {
+    // On a cold coast the ledges that the waves break on are built, too.
+    // Waves run up the rocks, one after another, and drain off them. A storm throws the cold surf high over the ledges.
     vec2 at = view.xy * away;
-    float run = (1.1 + 2.6 * uSea.x * uSea.z) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
-    float wash = lace(at + vec2(0.0, 2.0 * above), 0.80 * smoothstep(run + 0.3, run - 0.5, above), length(vec2(dx.x, dy.y)) * away * uTanHalf);
-    albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5));
+    float heavy = uTropic > 0.0 ? 0.0 : smoothstep(0.3, 0.7, uSea.x * uSea.z);
+    float run = (1.1 + 2.6 * uSea.x * uSea.z + 4.5 * heavy) * noise(vec2(dot(at, vec2(0.13, 0.05)) + 5.0, uTime / 3.4)) * (0.3 + 1.2 * noise(at * 0.35));
+    // It must fade out below the height where this stops, or it ends in a straight edge.
+    if (uTropic == 0.0) run = min(run, 3.7);
+    float wash = lace(at + vec2(0.0, 2.0 * above), mix(0.80, 1.0, heavy) * smoothstep(run + 0.3, run - 0.5, above), length(vec2(dx.x, dy.y)) * away * uTanHalf);
+    albedo = mix(albedo, vec3(0.70, 0.72, 0.73), wash * (1.0 - floor_ * 2.5) * (uTropic > 0.0 ? 1.0 : mix(0.6, 1.0, heavy)));
   }
 
   float baked = sunlight(shadows);
@@ -1232,19 +1275,21 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
   return vec4(veil(lit, t, away, height, day, dusk), cover);
 }
 
-// Random from pixel to pixel, but spread evenly among neighbours, which leaves less grain than hash().
-float even(vec2 pixel) {
-  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
-}
-
-// Whether a ray mirrored in the water, away metres off and seen down the given slope, has run into the land at a point.
-// The distances are stored in steps, which would draw contour lines on the water; loose differs from pixel to pixel and breaks them up.
-bool meets(vec2 at, float away, float slope, float loose) {
-  vec3 other = textureLod(uData, at, 0.0).rgb;
-  if (other.b < 0.5) return false;
-  float there = metres(other.r / (at.y < uShore ? 1.0 : other.b)) * loose;
+// How much land a ray mirrored in the water, away metres off and seen down the given slope, has run into at a point:
+// the coverage there, 0 to 1. The look is a few texels across: one drawn out down the picture keeps the tips of trees
+// sharper, but costs a lake half as much again. The distance is taken coarser: where it leaps from near trees to the
+// shore behind them, the mirrored height would leap with it and cut the reflection into hard-edged teeth.
+float meets(vec2 at, float away, float slope, float down) {
+  // On the sea, seen from high above, the steps are so long that a narrow strip of a far wall is mirrored as a row of
+  // squares. There the look grows with the step.
+  float lod = uSea.x > 0.0 ? max(2.5, log2(0.5 * down * float(textureSize(uData, 0).y))) : 2.5;
+  float covered = textureLod(uData, at, lod).b;
+  if (covered < 0.02) return 0.0;
+  vec3 around = textureLod(uData, at, lod + 1.0).rgb;
+  float there = metres(around.r / (at.y < uShore ? 1.0 : max(around.b, 0.02)));
   vec3 up = ray(at);
-  return there > away && up.z / length(up.xy) >= slope * (there - 2.0 * away) / there;
+  float soft = down * uTanHalf / PICTURE;
+  return there > away ? covered * smoothstep(-soft, soft, up.z / length(up.xy) - slope * (there - 2.0 * away) / there) : 0.0;
 }
 
 // The lake at a point of the pictures: a mirror that the wind ruffles, over water with a colour of its own; ice in winter.
@@ -1270,12 +1315,12 @@ float glints(vec2 source, float altitude, vec3 r, vec2 scale, float tilt, float 
 // The edge of the ice follows the depth, and one texel of it shows the blocks the picture was packed
 // in: take the mean over the water round about instead.
 float shelf(vec2 t, float depth) {
-  vec2 apart = 8.0 / vec2(textureSize(uRelief, 0));
+  vec2 apart = 4.0 / vec2(textureSize(uRelief, 0));
   float sum = 0.0, weight = 0.0;
-  for (float i = -1.0; i <= 1.0; i++) {
-    for (float j = -1.0; j <= 1.0; j++) {
+  for (float i = -1.0; i <= 1.0; i += 2.0) {
+    for (float j = -1.0; j <= 1.0; j += 2.0) {
       vec2 at = t + vec2(i, j) * apart;
-      float share = (2.0 - abs(i)) * (2.0 - abs(j)) * step(textureLod(uData, at, 0.0).b, 0.02);
+      float share = step(textureLod(uData, at, 0.0).b, 0.02);
       sum += share * textureLod(uRelief, at, 3.0).g;
       weight += share;
     }
@@ -1285,7 +1330,7 @@ float shelf(vec2 t, float depth) {
 
 // Metres from the shore at a place of the sea in the picture; land is the shore itself.
 float offshore(vec2 at) {
-  float depth = textureLod(uRelief, at, 0.0).g;
+  float depth = textureLod(uRelief, at, 3.0).g;
   return uSea.y * (1.0 - depth) * (1.0 - depth) * (1.0 - textureLod(uData, at, 0.0).b);
 }
 
@@ -1304,6 +1349,9 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   // Far out nothing throws a shadow, and there the pictures end.
   if (uTropic > 0.0) sunny = mix(sunny, smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast()), smoothstep(500.0, 1100.0, away));
 
+  // The sea is wavy and bright enough to show the square blocks in which the picture of the depth was packed: foam, waves
+  // and the strength of the mirror all hang on it.
+  if (uSea.x > 0.0) depth = shelf(t, depth);
   float pixel = 2.0 * uTanHalf * dx.x * away;
   float crest = 0.0;
   vec4 wind = uSea.x > 0.0 ? swells(place, pixel / down, crest) : ripples(place, pixel / down);
@@ -1346,39 +1394,55 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   if (ice < 0.999) {
     // Mirror: walk up the picture until the reflected ray runs into something, then close in on it.
     vec2 hit = vec2(t.x, 2.0 * uHorizon - t.y);
-    bool found = false;
     // Only a lake or a canal with reed banks is still enough for that: by the sea, whose palms count as reed too, the waves hide it.
     bool still = uReeds > 0.0 && uSea.x == 0.0;
-    float loose = 1.0 + (still ? 0.0 : 0.012) * (even(gl_FragCoord.yx + 31.0) - 0.5);
     // Below a bank that is only as high as its reed the first steps have to be short ones, and on a still canal all of
-    // them: where a ray only just clears an edge, long steps hit or miss it from pixel to pixel, which shows as grain.
-    // Elsewhere nothing is hit much above the mirror point, and a step of some eight pixels is short enough, so water close
-    // under a shore costs no more than it has to.
+    // them. Elsewhere nothing is hit much above the mirror point, and a step of some eight pixels is short enough, so water
+    // close under a shore costs no more than it has to.
     float stride = hit.y + (still ? 0.35 : 0.03) - t.y, bend = still ? 2.0 : 1.0;
     float steps = still ? 110.0 : clamp(ceil(stride * uSize.y / (scale.y * 8.0)), 16.0, 32.0);
-    float offset = even(gl_FragCoord.xy);
+    // Every pixel walks the same steps and gathers how much land lies on the way: steps or a verdict of its own for each
+    // would stipple every edge of the reflection.
+    float cover = 0.0, low = t.y;
+    bool solid = false;
     for (float i = 1.0; uReflections > 0.0 && i <= steps; i++) {
-      float s = i - offset, y = t.y + stride * pow(s / steps, bend);
-      if (!meets(vec2(t.x, y), away, slope, loose)) continue;
-      float low = t.y + stride * pow(max(s - 1.0, 0.0) / steps, bend);
-      for (int k = 0; k < 5; k++) {
-        float middle = 0.5 * (low + y);
-        if (meets(vec2(t.x, middle), away, slope, loose)) y = middle; else low = middle;
+      float y = t.y + stride * pow((i - 0.5) / steps, bend);
+      float down = y - low, there = meets(vec2(t.x, y), away, slope, down);
+      if (there > cover) {
+        cover = there;
+        if (!solid) hit.y = y;
       }
-      hit.y = y;
-      found = true;
-      break;
+      if (!solid && there >= 0.5) {
+        solid = true;
+        float under = low;
+        for (int k = 0; k < 3; k++) {
+          float middle = 0.5 * (under + hit.y);
+          if (meets(vec2(t.x, middle), away, slope, down) >= 0.5) hit.y = middle; else under = middle;
+        }
+      }
+      if (cover >= 0.8) break;
+      low = y;
     }
     // A slope turns the ray by twice its angle. Mostly the sides of the waves that face the camera are seen, which mirror what is higher up.
     float swing = PICTURE / uTanHalf;
     float lift = (waves * 2.4 + 0.35 * (1.0 - seen)) * tilt * swing;
     vec2 one = vec2(hit.x + 0.25 * waves * tilt * swing, max(hit.y + lift, t.y + 0.55 * (hit.y - t.y)));
-    vec3 mirrored = skyAt(vec2(0.5 + (one.x - 0.5) / scale.x, max(one.y + 0.5 * tilt * swing, uHorizon) / scale.y), day, dusk);
-    if (found) {
-      // Waves draw reflections out. One look, halfway up the stretch and blurred along it: a second one costs a third of the lake.
-      float blur = (1.5 + 140.0 * tilt * (1.0 - seen)) * uSize.y / 1200.0;
-      vec4 shore = land(one + vec2(0.0, 0.4 * tilt * swing), dx * min(blur, 6.0), dy * blur * (still ? 1.0 : 3.5), day, dusk);
-      mirrored = mix(shore.rgb * shore.a + mirrored * (1.0 - shore.a), mirrored, 0.35 * rough);
+    // The waves of the sea break up the disc of the Moon, which by day is faint: mirrored it would be an odd white blob.
+    moonInWater = uSea.x > 0.0 ? 0.0 : 1.0 - day;
+    // The sky is mirrored where it is whatever stands before it: looked up where the ray stopped, it would edge the land with a brighter strip.
+    float image = 2.0 * uHorizon - t.y, above = max(image + lift, t.y + 0.55 * (image - t.y)) + 0.5 * tilt * swing;
+    vec3 mirrored = skyAt(vec2(0.5 + (one.x - 0.5) / scale.x, max(above, uHorizon) / scale.y), day, dusk);
+    moonInWater = 1.0;
+    if (cover > 0.0) {
+      // Waves draw reflections out, and the farther the ray has come, the more they blur them. One look, halfway up the
+      // stretch and blurred along it: a second one costs a third of the lake.
+      float blur = (1.5 + 140.0 * tilt * (1.0 - seen)) * uSize.y / 1200.0 + 0.004 * (hit.y - t.y) * uSize.y / scale.y;
+      // Right under a ridge the colour is taken a little lower: at the very edge against the sky it is washed out and
+      // would outline the reflection.
+      vec2 at = one + vec2(0.0, 0.4 * tilt * swing), reach = vec2(0.0, 3.0 * length(dy) * blur);
+      at.y += reach.y * min(textureGrad(uData, at + reach, dx, dy).b - textureGrad(uData, at - reach, dx, dy).b, 0.0);
+      vec4 shore = land(at, dx * min(blur, 6.0), dy * blur * (still ? 1.0 : 3.5), day, dusk);
+      mirrored = mix(mix(mirrored, shore.rgb, min(shore.a, smoothstep(0.0, 0.8, cover))), mirrored, 0.35 * rough);
     }
     // What light comes back out of the water: over the shallows that of the ground, and then ever deeper blue and green.
     float murk = 1.0 - exp(-3.0 * depth);
@@ -1419,7 +1483,14 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
       // Where a wave runs into a rock it turns white, and in its lee hardly any foam is left.
       share = max(share * (1.0 - 0.7 * lee), facing * smoothstep(3.0 + 6.0 * swell, 0.0, off) * pow(1.0 - fract(line), 3.0) * (0.35 + 0.65 * swell));
       float foam = lace(place, min(share, 1.0), pixel / down);
-      col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), 0.9 * foam);
+      // Cold surf is half dissolved in the milky water round it, not hard white flecks. A storm lays the milk
+      // between the flecks and takes nothing off them.
+      float heavy = smoothstep(0.3, 0.7, swell);
+      if (uTropic == 0.0) {
+        float milk = smoothstep(0.0, 1.2, share) * (0.4 + 0.6 * noise(place * 0.45 + uTime * 0.07));
+        foam = mix(mix(foam, milk, 0.55), max(foam, milk), heavy);
+      }
+      col = mix(col, vec3(0.70, 0.72, 0.73) * illumination(vec3(0.0, 0.0, 1.0), sunny * max(sin(radians(uSunAlt)), 0.0), 0.9, 0.0, day, dusk), (uTropic > 0.0 ? 0.9 : mix(0.72, 0.9, heavy)) * foam);
     }
     // The Sun or the Moon on the waves, below where it stands in the sky.
     if (sunny > 0.0) col += sunColor() * sunny * glints(uSun, uSunAlt, r, scale, tilt, waves);
@@ -1519,11 +1590,12 @@ void main() {
 export const fragment = scenery(false);
 export const lakeFragment = scenery(true);
 
-// The same triangle, cut off at the horizon, above which there is no water.
+// The same triangle, cut off just above the horizon; its shader discards what is no water. Cut right at it, rounding can
+// leave a row of pixels that neither it nor the scenery draws: a black line along the sea.
 export const lakeVertex = `${common}
 void main() {
   vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
-  gl_Position = vec4(p, p.y - (2.0 * uHorizon / pictureScale().y - 1.0) + 1.0, 1.0);
+  gl_Position = vec4(p, p.y - (2.0 * (uHorizon / pictureScale().y + 2.0 / uSize.y) - 1.0) + 1.0, 1.0);
 }`;
 
 // The stars of the catalogue as points added to the finished picture, so that they cost next to nothing.

@@ -1,5 +1,5 @@
 """The two tropical beaches, made by rules like the headland in build.py: where their shores, boulders and cliffs are,
-and the shapes that no other view has, coconut palms and weathered granite.
+and the shapes that no other view has, coconut palms and weathered granite. Also the ledges of the headland itself.
 
 Everything is measured in metres to the right of the camera and ahead of it.
 """
@@ -7,6 +7,8 @@ import math
 import random
 
 import numpy as np
+
+import spis
 
 # Anse Source d'Argent. The land lies left of the line, which has points of (ahead, right).
 LAGOON = ((-80, 16), (0, 9.5), (14, 5.5), (30, 1.5), (50, -3), (80, -5), (105, 0), (128, 11), (150, 26), (166, 30), (180, 22), (205, 4),
@@ -63,6 +65,155 @@ def within(u, v, points):
     return np.where(odd, 1, -1) * to_line(u, v, points + points[:1])
 
 
+def kelingking_walls(ground):
+    """The limestone of Kelingking, as (role, places, quads) in metres to the right, ahead and above the sea.
+
+    The ground's own slopes are too coarse for it and only smear the paint, so walls of ledges and clefts stand a little
+    outside them, undercut where the sea beats. ground(right, ahead) is the height of the land."""
+    # Round the ridge: out along its right flank, about its end and back along the left one.
+    axis = spis.lay(np.array(RIDGE, float), 8.0, 0.7)
+    on = np.gradient(axis[:, :2], axis=0)
+    on /= np.hypot(*on.T)[:, None]
+    right = np.column_stack([on[:, 1], -on[:, 0]])
+    turn = np.linspace(0.0, math.pi, 90)[1:-1, None]
+    round_end = right[-1] * np.cos(turn) + on[-1] * np.sin(turn)
+    at = np.concatenate([axis[:, :2], np.repeat(axis[-1:, :2], len(turn), 0), axis[::-1, :2]])
+    way = np.concatenate([right, round_end, -right[::-1]])
+    wide = np.concatenate([axis[:, 3], np.repeat(axis[-1, 3], len(turn)), axis[::-1, 3]])
+    parts = face(ground, at, way, 0.8 * wide, wide + 36.0, 41)
+    # The cliffs of the island, from the far coast to the bay, so that their faces look out to sea.
+    coast = spis.lay(np.array(CLIFFS[3:16][::-1], float), 35.0, 0.9)
+    on = np.gradient(coast, axis=0)
+    on /= np.hypot(*on.T)[:, None]
+    way = np.column_stack([on[:, 1], -on[:, 0]])
+    parts += face(ground, coast - 42.0 * way, way, np.full(len(coast), 1.0), np.full(len(coast), 66.0), 53)
+    return parts + [part for seed, one in enumerate(STACKS, 61) for part in stack(*one, seed)]
+
+
+def ledges(ground, shore, seed):
+    """The rock of a cold coast: blocks of tilted beds standing just outside the ground's slope, as
+    (role, places, quads). shore is a line of (ahead, right) with the land on its left."""
+    line = np.array([(right, ahead) for ahead, right in shore if 0 <= ahead <= 200], float)
+    axis = spis.lay(line, 5.0, 0.35)
+    # Its columns look the way of a much rounder line, or they would cross one another inland of every corner.
+    on = np.gradient(spis.lay(line, 22.0, 0.35), axis=0)
+    on /= np.hypot(*on.T)[:, None]
+    way = np.column_stack([on[:, 1], -on[:, 0]])
+    u = np.append(0.0, np.cumsum(np.hypot(*np.diff(axis, axis=0).T)))[:, None]
+    origins = axis - 24.0 * way
+    out = np.arange(0.0, 46.0, 0.35)
+    places = origins[:, None] + way[:, None] * out[None, :, None]
+    height = ground(places[..., 0], places[..., 1])
+    # The walls stop at the first water beyond the top, or they would reach across it to every skerry.
+    summit = out[np.argmax(np.where(out < 24.0, height, -np.inf), axis=1)]
+    height = np.where(np.logical_or.accumulate((height < 0.2) & (out > summit[:, None]), axis=1), -1.0, height)
+    # The highest ground from each distance outward: how far out the slope reaches at any height.
+    height = np.maximum.accumulate(height[:, ::-1], axis=1)[:, ::-1]
+    top = np.clip(12.0 + 0.9 * spis.rough(u[:, 0] / 7, 0.5, seed, 2), 0.5, np.maximum(height[:, 0], 0.5))
+    z = -1.5 + np.linspace(0.0, 1.0, 46)[None] * (top[:, None] + 1.5)
+    # The beds climb along the shore. Each reaches as far out as the ground does at its bottom, so it ends in a ledge.
+    tilted = z + 0.22 * u + 0.8 * spis.rough(u / 11, z / 9, seed + 1, 2)
+    chance = np.random.default_rng(seed)
+    edges = np.cumsum(chance.uniform(0.8, 3.0, 256)) - 20.0
+    bed = np.searchsorted(edges, tilted) - 1
+    level = np.clip(z - (tilted - edges[bed]), 0.3, top[:, None])
+    far = np.array([out[np.maximum(np.searchsorted(-height[c], -level[c], side="right") - 1, 0)] for c in range(len(axis))])
+    far = np.mean([np.pad(far, ((2, 2), (0, 0)), mode="edge")[k:len(axis) + k] for k in range(5)], axis=0)
+    # Joints cut every bed into blocks of its own width; some stand out and some have fallen.
+    wide, luck = chance.uniform(1.8, 4.6, 64), chance.uniform(0.0, 1.0, (64, 64))
+    block = np.floor((u + 13.7 * bed + 1.2 * spis.rough(z / 2.0, bed * 0.37, seed + 2)) / wide[bed % 64]).astype(int)
+    share = luck[bed % 64, block % 64]
+    cleft = np.maximum(1 - np.abs(spis.rough((u - 0.35 * z) / 3.6, z / 24, seed + 4, 2)) / 0.10, 0)
+    stand = (1.8 + np.where(share < 0.14, -1.5, 2.4 * share - 1.3) + 0.3 * spis.rough(np.floor(tilted / 0.55) * 0.71, u / 2.5, seed + 3)
+             + 0.25 * spis.rough(u / 1.2, z, seed + 5, 3) + 0.8 * spis.rough(u / 15, z / 14, seed + 6, 2) - 1.0 * cleft)
+    front = np.dstack([origins[:, None] + way[:, None] * (far + np.maximum(stand, 0.25))[:, :, None], z])
+    back = origins + way * np.maximum(far[:, -1] - 2.0, 0.0)[:, None]
+    return [walled(front, np.column_stack([back, ground(back[:, 0], back[:, 1]) - 0.15]), u, z, "schist")]
+
+
+def surge(z, share):
+    """What the sea has done to a face at these heights: a notch eaten in at the waterline, with a lip over it."""
+    return share * (np.exp(-((z - 6.0) / 2.0) ** 2) - 4.5 * np.exp(-((z - 1.6) / 2.0) ** 2))
+
+
+def face(ground, origins, ways, crest, reach, seed):
+    """A wall over the ground's slope along columns that look the ways from their origins; crest is how far from the
+    origin its top edge is, reach how far out its foot may be."""
+    n, step = len(origins), 0.4
+    out = np.arange(0.0, reach.max(), step)
+    places = origins[:, None] + ways[:, None] * out[None, :, None]
+    # The highest ground from each distance outward: how far out the slope reaches at any height.
+    height = np.where(out[None] <= reach[:, None], ground(places[..., 0], places[..., 1]), 0.0)
+    height = np.maximum.accumulate(height[:, ::-1], axis=1)[:, ::-1]
+    top = np.maximum(height[np.arange(n), (crest / step).astype(int)], 1.0)
+    rows = np.linspace(0.0, 1.0, int((top.max() + 3.0) / 0.6) + 1)
+    z = -3.0 + rows[None] * (top[:, None] + 3.0)
+    # Below six metres the wall goes straight down, whatever the ground does.
+    level = np.minimum(np.maximum(z, 6.0), top[:, None])
+    far = np.array([out[np.maximum(np.searchsorted(-height[c], -level[c], side="right") - 1, 0)] for c in range(n)])
+    # Widened before it is smoothed, so no rib of the ground sticks through.
+    far = np.max([np.pad(far, ((3, 3), (0, 0)), mode="edge")[k:n + k] for k in range(7)], axis=0)
+    far = np.mean([np.pad(far, ((3, 3), (0, 0)), mode="edge")[k:n + k] for k in range(7)], axis=0)
+    middle = origins + ways * far[:, [far.shape[1] // 2]]
+    u = np.append(0.0, np.cumsum(np.hypot(*np.diff(middle, axis=0).T)))[:, None]
+    # In the bay it stands on the sand, out of the reach of the waves.
+    foot = origins + ways * far[:, :1]
+    shore = np.interp(foot[:, 0], *zip(*SURF))
+    sea = ~((foot[:, 0] > -40) & (foot[:, 0] < 200) & (foot[:, 1] < shore))
+    sea = np.convolve(np.pad(sea.astype(float), 12, mode="edge"), np.full(25, 0.04), "valid")[:, None]
+    stand = (2.8 + 0.8 * spis.broken(u, z, seed) + 2.2 * spis.rough(u / 23, z / 75, seed + 7, 2)
+             # Bands of harder rock stick out all along.
+             + 0.9 * spis.rough(np.floor((z + 0.12 * u) / 6.5) * 0.83, u / 26, seed + 8))
+    stand = np.maximum(stand, 1.5) + surge(z, sea)
+    front = origins[:, None] + ways[:, None] * (far + stand)[:, :, None]
+    front = np.dstack([front, z])
+    back = origins + ways * np.maximum(far[:, -1] - 6.0, 0.0)[:, None]
+    behind = np.minimum(ground(back[:, 0], back[:, 1]), top) + 0.3
+    # Scrub hangs over the top edge and holds on to the ledges, in patches with bare rock between.
+    chance = np.random.default_rng(seed)
+    green = spis.rough(u / 13, z / 11, seed + 9, 2) > 0.35
+    column, row = np.nonzero((stand[:, :-1] - stand[:, 1:] > 0.25) & (z[:, 1:] > 9.0) & green[:, 1:])
+    some = chance.choice(len(column), min(len(column), n), replace=False)
+    column, row = column[some], row[some]
+    rim = chance.integers(n, size=n // 3)
+    places = np.concatenate([front[column, row, :2], front[rim, -1, :2] - ways[rim] * 1.5])
+    heights = np.concatenate([z[column, row], top[rim]])
+    sizes = np.concatenate([chance.uniform(1.0, 2.8, len(column)), chance.uniform(1.6, 3.6, len(rim))])
+    bushes = ("shrub", np.column_stack([places, sizes, heights - 1.4]).tolist(), [])
+    return [walled(front, np.column_stack([back, behind]), u, z), bushes]
+
+
+def walled(front, back, u, z, role="limestone"):
+    """A face of columns and rows with a lid from its top edge to the points behind."""
+    lid = np.stack([front[:, -1], back], axis=1)
+    facade = np.dstack([np.broadcast_to(u, z.shape), z, z])
+    over = np.stack([facade[:, -1], facade[:, -1] + np.array([0.0, 4.0, 0.0])], axis=1)
+    return spis.packed(role, spis.net(front, np.ones((len(z) - 1, z.shape[1] - 1), bool), facade),
+                       spis.net(lid, np.ones((len(z) - 1, 1), bool), over))
+
+
+def stack(right, ahead, radius, high, seed):
+    """A rock alone in the sea, narrow at the waterline and uneven above it."""
+    turns = np.linspace(0.5 * math.pi, 2.5 * math.pi, int(math.tau * radius / 0.5) + 1)
+    around = (turns - turns[0]) * radius
+    z = np.broadcast_to(np.linspace(-3.0, high, int((high + 3.0) / 0.5) + 1), (len(turns), int((high + 3.0) / 0.5) + 1))
+    u = around[:, None]
+    wide = radius * np.interp(z / high, (0.0, 0.12, 0.4, 0.62, 0.85, 1.0), (0.98, 0.94, 0.80, 0.84, 0.66, 0.52))
+    size = 0.35 + radius / 28
+    wide = (wide + size * spis.broken(u, z, seed) + 0.20 * radius * spis.rough(u / (0.9 * radius), z / (1.1 * high), seed + 7, 2)
+            + surge(z, min(radius / 20, 1.0)))
+    way = np.column_stack([np.cos(turns), np.sin(turns)])
+    front = np.dstack([np.array([right, ahead]) + way[:, None] * wide[:, :, None], z])
+    back = np.column_stack([np.array([right, ahead]) + 0.2 * radius * way, np.full(len(turns), high - 1.5)])
+    # A tuft of forest on its head.
+    chance = np.random.default_rng(seed)
+    n = int(radius * radius / 9) + 6
+    away, turn = 0.5 * radius * np.sqrt(chance.random(n)), chance.uniform(0, math.tau, n)
+    places = np.array([right, ahead]) + away[:, None] * np.column_stack([np.cos(turn), np.sin(turn)])
+    bushes = np.column_stack([places, chance.uniform(1.5, 2.5 + radius / 12, n), np.full(n, high - 2.4)])
+    return [walled(front, back, u, z), ("shrub", bushes.tolist(), [])]
+
+
 def noise3(p, seed):
     """Smooth noise in space, 0..1, for points of (n, 3)."""
     table = np.random.default_rng(seed).random((64, 64, 64))
@@ -108,6 +259,35 @@ def granite(vertices, half, seed):
     # Its foot is in the ground.
     p[:, 2] += 0.38 * half[2]
     return p
+
+
+def weathered(vertices, half, seed):
+    """A boulder as granite() makes it, each with a shape of its own, cut by sharp runnels from the crown, a split or
+    two and a hollow at its foot. Also how deep in a cut every point lies, 0..1."""
+    dice = np.random.default_rng(seed + 1000)
+    p = granite(vertices, half, seed)
+    n = vertices / np.linalg.norm(vertices, axis=1)[:, None]
+    radius = math.sqrt(half[0] * half[1])
+    # Some widen to the top and some narrow, and none is a clean ball.
+    rise = np.clip(p[:, 2] / (0.62 * half[2]) - 0.6, -1.0, 1.0)
+    p[:, :2] *= ((1 + dice.uniform(-0.18, 0.08) * rise) * (1 + 0.24 * (noise3(n * 1.4 + 31, seed + 5) - 0.5)))[:, None]
+    p[:, 2] *= 1 + 0.20 * (noise3(n * 1.9 + 47, seed + 6) - 0.5)
+    around = np.arctan2(p[:, 1], p[:, 0])
+    ring = np.column_stack([np.cos(around), np.sin(around), 0.07 * p[:, 2] / half[2]])
+    # Runnels: narrow, with sharp ridges between them, on some sides only.
+    wave = noise3(ring * 2.4 * radius ** 0.6 + 60, seed + 7) + 0.08 * (noise3(n * 7.0 + 3, seed + 8) - 0.5)
+    run = np.maximum(1 - np.abs(wave - 0.5) / 0.10, 0) * np.clip(1.5 - 1.5 * np.abs(n[:, 2] - 0.25), 0, 1)
+    run *= np.clip(3.0 * noise3(n * 1.3 + 71, seed + 9) - 1.2, 0, 1)
+    crack = 0.0
+    for upright in (0.25, 1.6)[:1 + (dice.random() < 0.6)]:
+        way = dice.normal(size=3) * (1, 1, upright)
+        way /= np.linalg.norm(way)
+        off = n @ way - dice.uniform(-0.35, 0.45) + 0.16 * (noise3(n * 2.8 + 13, seed + 10) - 0.5)
+        crack = np.maximum(crack, np.maximum(1 - np.abs(off) / 0.032, 0))
+    foot = np.exp(-((p[:, 2] - 0.15 - 0.10 * half[2]) / (0.10 * half[2])) ** 2) * (0.4 + noise3(n * 2.5 + 19, seed + 11))
+    inward = radius * (0.060 * run + 0.040 * crack + 0.07 * foot)
+    p[:, :2] *= (1 - inward / np.maximum(np.hypot(p[:, 0], p[:, 1]), 0.35 * radius))[:, None]
+    return p, np.clip(np.maximum.reduce([0.7 * run, crack, 0.6 * foot]), 0, 1)
 
 
 def coconut(lean, fronds, seed, parts=20):

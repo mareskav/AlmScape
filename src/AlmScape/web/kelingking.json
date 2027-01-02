@@ -8,6 +8,7 @@
   "fov": 62.0,
   "horizon": 0.79,
   "height": 125,
+  "paint": true,
   "reeds": 99,
   "water": [
     0.012,

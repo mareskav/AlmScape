@@ -2,23 +2,23 @@
   "ansesource": [
     {
       "file": "ansesource-data.webp",
-      "size": 335806,
-      "sha256": "5c3adfd0a4ae53e04334a84d4aae4db2188531350c163f06e34899268772d6f0"
+      "size": 343108,
+      "sha256": "484aa871d47e4a9996089016babbb87838ba7e4dcf43fc3caafd265d1563745a"
     },
     {
       "file": "ansesource-normal.webp",
-      "size": 354518,
-      "sha256": "13bac4d3d997c3ef47c7a76d966a5ba1c83137ecf3ba9cfbf06d793fdc01eb45"
+      "size": 354974,
+      "sha256": "c9c5df33521cff94844097448df6b711607eec4b74ba37813a7c05977f92c42f"
     },
     {
       "file": "ansesource-relief.webp",
-      "size": 225856,
-      "sha256": "0b7875b5e3b40855c41990953402478ced23dc9933c2a9534fa14ab9c9188266"
+      "size": 232078,
+      "sha256": "fffc7ad41bf7697e64abd89f97817940d1050132c5ab305ed4d4a074b0484b93"
     },
     {
       "file": "ansesource-shadow.webp",
-      "size": 185358,
-      "sha256": "6e327d72e946e1d7340b83c3f480eb2a74182d7b8c8060aa9bbd9cfda39d3c30"
+      "size": 206034,
+      "sha256": "2a88c32d9e54564866e85e4d58b99dec2b46df6c7990a007810d8d88a2144155"
     }
   ],
   "bled": [
@@ -51,28 +51,28 @@
   "consuegra": [
     {
       "file": "consuegra-data.webp",
-      "size": 705394,
-      "sha256": "6273642a7d3c2b951c55b89aa70e4d07908d9ec6611c59ac65fccff6906dc1d8"
+      "size": 727226,
+      "sha256": "c293611afc252a24ffcc6a59e3cb20404b7c1b2e2659b7acd5aad11866345389"
     },
     {
       "file": "consuegra-normal.webp",
-      "size": 330794,
-      "sha256": "b62524e4588f7bd637d1364a80f8a6aad9515d7d4d1cd8246f946b2d90c1483d"
+      "size": 341322,
+      "sha256": "f52a2f4857cbcd9920ae83d9c8f61c9b08f714a88513eef288eb04f79d51d974"
     },
     {
       "file": "consuegra-paint.webp",
-      "size": 55586,
-      "sha256": "e8f2571bab1e3dd0c59ea6508b3dcb734b6d4d26025d589e85e2646c11b7f0b0"
+      "size": 55050,
+      "sha256": "4bcbc415f2ff900dd25171d005093ea5cf4fd43982043186b3539a42d4e78ee8"
     },
     {
       "file": "consuegra-relief.webp",
-      "size": 316004,
-      "sha256": "807be939d79ba8eb9d7dc397adf557e5fd734525ecebbe36139e82d45d380702"
+      "size": 329442,
+      "sha256": "3083b149dee174e50704760fddedd4a8eb6fece81eee4e28f77a84c2ec1e30cd"
     },
     {
       "file": "consuegra-shadow.webp",
-      "size": 394242,
-      "sha256": "5e34ca6a7b30518a6371276317680818e99c63f8c9d3cbd21f16388c2a24f26f"
+      "size": 401294,
+      "sha256": "5ecc46499ba535cf3567e8d5668e218d6a3f786cda861a4a6bfcc5847e776efd"
     }
   ],
   "fuji": [
@@ -105,116 +105,121 @@
   "hallstatt": [
     {
       "file": "hallstatt-data.webp",
-      "size": 920022,
-      "sha256": "f3f8998d6915d5353babc0ff7dbad4ffd92440ae99c2474ffb5ef28f76cff038"
+      "size": 916712,
+      "sha256": "bb38a6931d917bba490c30f065ec8d41133cd66770f27c76488ad8af4b8a2c69"
     },
     {
       "file": "hallstatt-normal.webp",
-      "size": 620694,
-      "sha256": "9d84b5370c8669bed7068c57c8dcc9efa3714a80a5fdc1910b958ae4b5a2b3bb"
+      "size": 645164,
+      "sha256": "3397b90d1611addd350df519f90e02c1334b7cb5d5cfbcf28a4c2797b05e83c1"
     },
     {
       "file": "hallstatt-relief.webp",
-      "size": 397080,
-      "sha256": "82828a60441d8d8317b25e4b82ea36b9b2b53a4ae27695914a01e94381c16610"
+      "size": 437196,
+      "sha256": "f2fa83b627dc4143fa191dd96c89ab6d1df10dc561d0aa69e51370471e0eac21"
     },
     {
       "file": "hallstatt-shadow.webp",
-      "size": 255634,
-      "sha256": "e93cb28a1465fd8104bd584ad365e6695f87808d0c393852a137c9f50e5771fa"
+      "size": 252428,
+      "sha256": "befa12be894254a4e3d29b250f2c6796c1543ce25c7aca55b07fb8ec182e105d"
     }
   ],
   "jungfrau": [
     {
       "file": "jungfrau-data.webp",
-      "size": 206548,
-      "sha256": "6c4040e70bb154ef85c1763966586970cf611c3d3c148aea6731d67c84f20d4a"
+      "size": 207144,
+      "sha256": "00b347a3687b1f6eeaa2315758d4e2a29f3e845feac85051121a615d42aaa55a"
     },
     {
       "file": "jungfrau-normal.webp",
-      "size": 740794,
-      "sha256": "9d628a630d92fb71d504d268fa3757d1ed67b8700e1664a3592c0d4462c390f8"
+      "size": 759888,
+      "sha256": "6d3bcade9871934a0bbecd3b5a0afd82bbdfb19612e6bd10c9d3534c31694030"
     },
     {
       "file": "jungfrau-relief.webp",
-      "size": 385034,
-      "sha256": "49d08a0e6b63ed0ec2838765bc35be17e2108b25a604919354f265c199828297"
+      "size": 416608,
+      "sha256": "89052e94f7960c7fdd80425ff2fc5acd9832477234f7945cf97b60ebfda3446b"
     },
     {
       "file": "jungfrau-shadow.webp",
-      "size": 195222,
-      "sha256": "ff5c89ca6ea85db23a980c250c93809dbebacdf52bc5f074f2a5159513bb089c"
+      "size": 189806,
+      "sha256": "1fb7eb5fff1d8e06b068114b9b2bd74ebbda147f0b736ad789bc0eca4fcdabef"
     }
   ],
   "kelingking": [
     {
       "file": "kelingking-data.webp",
-      "size": 288510,
-      "sha256": "99c6b8c53ca31dd05444f5a4a1ba988be3b788d1f872588b5e51f36077451147"
+      "size": 293918,
+      "sha256": "4e18d040fc32d5c1756154f59f419e92143697f5409875c94c131e2df25abbda"
     },
     {
       "file": "kelingking-normal.webp",
-      "size": 237564,
-      "sha256": "94cd4cef58e35de0e2c9008cdbb11e37179f3f4875d34b84deee9ecafea87f70"
+      "size": 314804,
+      "sha256": "15dcf690fde22a2e603e421f520daf0a5941913a364027fcb0442ce70680693e"
+    },
+    {
+      "file": "kelingking-paint.webp",
+      "size": 186698,
+      "sha256": "695b7d437536749fc1a1bcb95307b3b278d82a7b239a3a93330399f260aa6a7e"
     },
     {
       "file": "kelingking-relief.webp",
-      "size": 254598,
-      "sha256": "eeed50f703c78fd407990a476ef081c6ba7b7ca4a12e7cbcac17cda548756263"
+      "size": 256818,
+      "sha256": "fd35535e49415aec5c28d087054c6843ee4265baf465a1696ebe254f83cbc9c2"
     },
     {
       "file": "kelingking-shadow.webp",
-      "size": 351144,
-      "sha256": "2302a57594f125c519f025b01a62f2ee2dd86c4c87de22f3e74c841de73e21a4"
+      "size": 445304,
+      "sha256": "5c0cc4a7dcec6042769c5aded6e492d8cc1625f7692dd318ba2535441dd89f59"
     }
   ],
   "kinderdijk": [
     {
       "file": "kinderdijk-data.webp",
-      "size": 443098,
-      "sha256": "f00d8aa9aa4c421a671648957d165e8ab7bd9a6241840fb6cd81ceb82185a751"
+      "size": 438682,
+      "sha256": "547139471b8d429017c1a3b83eaa117d1fc7b32306ba244de09062f4d7cf3ba0"
     },
     {
       "file": "kinderdijk-normal.webp",
-      "size": 233398,
-      "sha256": "4092878cb929038b854f197904a65fc382c0cd4a674cdeb8575adbcfccb5cefe"
+      "size": 231552,
+      "sha256": "8eb4217c6f87961c9bb0c02f430ae01a2dbb61bae21b1d2268ac2be830a9e806"
     },
     {
       "file": "kinderdijk-paint.webp",
-      "size": 33656,
-      "sha256": "fd529b737078ac39ed93a6d9df73af1d0b36e0cee33c2da08839c3fb36a88dbd"
+      "size": 34392,
+      "sha256": "d24122721ef2852670f181c561666f867432191f5d70284eaf0665d9a20a46c8"
     },
     {
       "file": "kinderdijk-relief.webp",
-      "size": 186022,
-      "sha256": "98101422fea40eafc211dbd80b165afcd4bd3f234c61307f9ace0c5eb044c01c"
+      "size": 185996,
+      "sha256": "f08554ae039ebbfddbe23d545efae3a684f4c865d6813c4a4675543d8d6c627c"
     },
     {
       "file": "kinderdijk-shadow.webp",
-      "size": 292854,
-      "sha256": "a6b2be22a86807bf0bad19db365cebc9326553f4b28ff517ee9327081a2d4d06"
+      "size": 290730,
+      "sha256": "37f65ff3d1ac5332dcf50da032f3d228a8c21748ef3211ac9d95de79de3f27f1"
     }
   ],
   "matterhorn": [
     {
       "file": "matterhorn-data.webp",
-      "size": 94560,
-      "sha256": "a6aa0d603505bf570a0f68819941d4d19d3e8c4da8bcf5261e760dca173d79e2"
+      "size": 93948,
+      "sha256": "47e2623260777fa4b3de86bb88159dc60dff1b1034ded5bb9d698d639c9a8e2e"
     },
     {
       "file": "matterhorn-normal.webp",
-      "size": 808780,
-      "sha256": "d6c7b650574ea88c70119d40fa24c74c87c9c7b6a5516d89c87f5d83fcba5d20"
+      "size": 762854,
+      "sha256": "633d7b372a369edf7c716679646e1b36cf7c1c1268e64f471d601f13033778d7"
     },
     {
       "file": "matterhorn-relief.webp",
-      "size": 251220,
-      "sha256": "f0269f0d4eeaa0366d190436513d2b551952af237cc8f607a32a21335afe979e"
+      "size": 272874,
+      "sha256": "c406b05e549b64d04d598e843024e0577b001bd8c2e98bbc813524f15f71e8cb"
     },
     {
       "file": "matterhorn-shadow.webp",
-      "size": 138612,
-      "sha256": "9cc3018a2b5868cdfb8dd969638b36f05772e0ddcd2fd19dabdd5a5ab87f1d42"
+      "size": 135194,
+      "sha256": "79ea21527cf3369d73d5115f24c3e274288a4528a31741f410d9fed4937c84df"
     }
   ],
   "milesovka": [
@@ -269,23 +274,23 @@
   "oeschinensee": [
     {
       "file": "oeschinensee-data.webp",
-      "size": 628208,
-      "sha256": "cd13215e180b0c50e38ee41d8fd20b5fff26ae4c4d00a0fec0bc358d6f04e36b"
+      "size": 635476,
+      "sha256": "5917eecabdfa21c062eb55a9547150199501e98c111f3dc8038eb3e4732863da"
     },
     {
       "file": "oeschinensee-normal.webp",
-      "size": 733570,
-      "sha256": "c2474e45d92372b3c7ddf9f4ca2c469c5b19813902ce5074a20b1b00b36f01d4"
+      "size": 739876,
+      "sha256": "aca87388086098f855abacc4607c2b7c25ea1609b07b58168876875dadd41885"
     },
     {
       "file": "oeschinensee-relief.webp",
-      "size": 374326,
-      "sha256": "c87adce6892418355733a118f634767153e9cfa91c8fd209b0c923e377ba7951"
+      "size": 443362,
+      "sha256": "438e3be5a6e820e981f46610b0c604896ce46967eb9e52cfd877ac3ca5104ba6"
     },
     {
       "file": "oeschinensee-shadow.webp",
-      "size": 292646,
-      "sha256": "4f80b5ff75d8a8f9c1baf799be1ba97fdc91dbde189922ddc3b43c357f132524"
+      "size": 295180,
+      "sha256": "b750c1821ec7adff257f7461750972d3329bf6e0da3889cb30a9bbc1d99ca070"
     }
   ],
   "oirase": [
@@ -345,82 +350,82 @@
   "portlandhead": [
     {
       "file": "portlandhead-data.webp",
-      "size": 150626,
-      "sha256": "2f0695aa650266a586016e2611b549bea964b2cd0b0e2f34da15efefc17ef404"
+      "size": 145256,
+      "sha256": "6f285249b80e0a9241b8dade2b6e6faaac12a4567ddd9ebcccbc09a20e0b8d93"
     },
     {
       "file": "portlandhead-normal.webp",
-      "size": 366952,
-      "sha256": "e0cc9f53781d4519587c0171dce01fb8317a3dc180b9b31dadbc4b45926d09b3"
+      "size": 346476,
+      "sha256": "2d21c08876d44983e3e3769a8d0ba08ecc5d15fef888fdc69cf7682818b75c50"
     },
     {
       "file": "portlandhead-paint.webp",
-      "size": 48924,
-      "sha256": "ab4404e69ca8c7b74991740e7cdeb161e4b188ca56778e09a0f9d58e19e394da"
+      "size": 138470,
+      "sha256": "757e6d9d0cb35f19949b67aed8208d70cc00899fad25064c04ec180119351ccd"
     },
     {
       "file": "portlandhead-relief.webp",
-      "size": 138944,
-      "sha256": "8b9d8ba9731abfe327dc6c17512b163b38aec9432f892b1d9bef1d77ded96742"
+      "size": 124624,
+      "sha256": "7126845134b9064a9d65d07156869e2834dac666a5d2ec7b1907d2fbfc1ac02c"
     },
     {
       "file": "portlandhead-shadow.webp",
-      "size": 140152,
-      "sha256": "71d93ae98feb710a100c4d30851346e95a4412099f4a2e46df3efea4a2bc38e7"
+      "size": 193436,
+      "sha256": "5c165fa9c2a60fe64304aa9f18c6092278222188497f44f50590eed1b13612ef"
     }
   ],
   "spis": [
     {
       "file": "spis-data.webp",
-      "size": 300424,
-      "sha256": "d2d1c7620c6372f0c04a9f71513d6af91abfa74d4c42ff7384bcd866d9a13e0d"
+      "size": 315342,
+      "sha256": "703f95dd42ce532a26f9220bcd7423473ce933186a98a9b2fe5faaa2b8042344"
     },
     {
       "file": "spis-normal.webp",
-      "size": 350942,
-      "sha256": "38e8006714c36d0815acd5ffd400f7b65d1f5dc879aae623428ae9b24d606bf7"
+      "size": 322956,
+      "sha256": "45d6aa1c09a062bbd2ed5f9363cd70d2fea2a3abc29bfe6e4581497cfbf8774a"
     },
     {
       "file": "spis-paint.webp",
-      "size": 97208,
-      "sha256": "e68a4bae27f67d33e5dac3846c22b826c244df420bb7a76f678970aaaa10e3c5"
+      "size": 117814,
+      "sha256": "a4525f9622e178573b94eef5ba6f98ff49679d152eb437caa9ab89d57a8e1077"
     },
     {
       "file": "spis-relief.webp",
-      "size": 203520,
-      "sha256": "60eab24c04a63a34c8242a3fb474db7d24e1715f93295089aea71cec147ae565"
+      "size": 223552,
+      "sha256": "d08951a52442c6a73cd4c095e16651dbee43be239d55b06c5c66ba6d61a73867"
     },
     {
       "file": "spis-shadow.webp",
-      "size": 326958,
-      "sha256": "61c5dbe2658202e111569e1f2c781e558b6b30333ed01cae0353607aeb045c5c"
+      "size": 381792,
+      "sha256": "61e4c59edbd9d5c5a4db628791f8bcc91175ee7e929d0744af13acc82e7706b1"
     }
   ],
   "strbskepleso": [
     {
       "file": "strbskepleso-data.webp",
-      "size": 783974,
-      "sha256": "e4b1ed593683243347ac97634643739d00c279b22ddd7c068635a1bb352cbbf9"
+      "size": 773940,
+      "sha256": "7618f6d04651b7b814c11523e2cb915dfdf38a8bd2974a4865af240e71076b4c"
     },
     {
       "file": "strbskepleso-normal.webp",
-      "size": 320100,
-      "sha256": "587ac4eabbeb561a7645945819eb2659c5e8f0b475db227318ce51eebbb0b622"
+      "size": 319174,
+      "sha256": "de4d53c4d0b50d7b841e26cfe820cf5cc7238722cc2792600022b415e234748f"
     },
     {
       "file": "strbskepleso-paint.webp",
-      "size": 31074,
-      "sha256": "d1e914500450ebbe8369203c512b5c27eca25d7e7ab17d00c8434b7779c66fca"
+      "size": 31346,
+      "sha256": "bf80285ca7aa0418049f822c078201ee27431050f983b9729cffc30246716813"
     },
     {
       "file": "strbskepleso-relief.webp",
-      "size": 264238,
-      "sha256": "d5054ece565745c6be16289bab3874562f3e7227f74705a5e2aa08c87c0f256f"
+      "size": 265458,
+      "sha256": "c5ca742779bdac4630ab99a18837333d679f9f973348b85576a2cd7ad5719cdd"
     },
     {
       "file": "strbskepleso-shadow.webp",
-      "size": 419568,
-      "sha256": "58c75ef03f3fad0a845556d175d79dbc8531cd6f9a1bd6b01fa36267cf2cda45"
+      "size": 419344,
+      "sha256": "b228687e70dd5a01d2affe3b538dd841aeb414d8d1319675cb7eba1da309d49e"
     }
   ],
   "vratno": [
@@ -453,50 +458,50 @@
   "watzmann": [
     {
       "file": "watzmann-data.webp",
-      "size": 1105670,
-      "sha256": "b3d8fa545ee93172e12b107809fdff264919d7110a3a82f30f2356dd483d201b"
+      "size": 1111856,
+      "sha256": "14b45e81b6e102e9a42fe49b5a8c69066cff61f10c5388ba5e16c2f83d5c0b89"
     },
     {
       "file": "watzmann-normal.webp",
-      "size": 498122,
-      "sha256": "f1ae2e122c2a51c419f9f2fa4986bf8f9f1154104cd92a4961fdbec3d16efa9d"
+      "size": 501366,
+      "sha256": "ac5f654087ef9621c116a376c06d951956aefb7822e2b297975136670c818bb3"
     },
     {
       "file": "watzmann-relief.webp",
-      "size": 402832,
-      "sha256": "3429983ab45c30ed67f0a1a667cb6e407810cfd1e241cbce064a3ea7f00682ae"
+      "size": 418822,
+      "sha256": "18e6dbc8a3c830ffffb08dd3b6d003fa7aba92f63c141dea0fee6c90a27128b0"
     },
     {
       "file": "watzmann-shadow.webp",
-      "size": 297646,
-      "sha256": "b298a5c568572365e180ee2979d452c96a445c2e2fc981d783d41449224f4c61"
+      "size": 297202,
+      "sha256": "d378fed0dd58f3d1d23bbe37b439a5decafeab1daf310f66926a2876ebb9a4b5"
     }
   ],
   "westerheversand": [
     {
       "file": "westerheversand-data.webp",
-      "size": 756034,
-      "sha256": "a1186847ef559781c5afd5cf0278409c06ae8018921ec2fbfcc89298f1fba736"
+      "size": 780974,
+      "sha256": "76eb6eb52a0782d04951bfae6f75500e9690ec74da64bb257645fb053fb6af48"
     },
     {
       "file": "westerheversand-normal.webp",
-      "size": 342646,
-      "sha256": "8582dd7d2b70d6ea5fa2f8cad07b12d113d443eef3da09f618654e075e0fc564"
+      "size": 352170,
+      "sha256": "e2a1dc02ef2fed1b1de245694ae370448fad9e70b42b29f65ed334147b642417"
     },
     {
       "file": "westerheversand-paint.webp",
-      "size": 25460,
-      "sha256": "1a6960b0fa65021a30b7fb381b4ec401f70252beb1db7974c0ef6562f3943ee4"
+      "size": 25292,
+      "sha256": "52eac4a4b67cab25e39a6ed3244393eaf975c53f8281ebac2c9332b5ea1ced02"
     },
     {
       "file": "westerheversand-relief.webp",
-      "size": 272354,
-      "sha256": "41beab877e9f1601555b4b48007d0032e954b3f72f991e51b5f0d7785ecbae3d"
+      "size": 279832,
+      "sha256": "b76e77994e246f551e372a6695b4c84b17072c99c2af42a8ea0517cbde7c9282"
     },
     {
       "file": "westerheversand-shadow.webp",
-      "size": 414374,
-      "sha256": "a69ade313d8c3109e1fc7ac99fdb9496bb5697dff21c4c0a2c4c45f39d432404"
+      "size": 429306,
+      "sha256": "e934eab0dcb25581146e2433e470448ebabc443ba6dd84482e0acd88266860d1"
     }
   ]
 }

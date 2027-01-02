@@ -8,8 +8,11 @@ of a lighthouse, a single point, "chimney" the top of one, which smokes in the c
 import math
 from random import Random
 
+import numpy as np
+
 import oirase
 import plitvice
+import spis
 
 
 def box(role, x0, x1, y0, y1, z0, z1):
@@ -36,39 +39,49 @@ def hotel():
     parts = [("light", v, [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (0, 3, 5, 2)])]
     # The roof comes forward over the balconies.
     for x, out in ((left, -1.0), (right, 1.0)):
-        v = [(a + o, y, z + 0.8 * o * out) for y in (-1.9, deep + 1) for a, z in ((x, 0.0), (top, tall)) for o in (0.0, out)]
+        v = [(a + o, y, z + 0.8 * o * out) for y in (-3.4, deep + 1) for a, z in ((x, 0.0), (top, tall)) for o in (0.0, out)]
         parts += [("slate", v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]),
-                  beam("trim", (x + out * 0.5, -2.0, 0.0), (top + out * 0.5, -2.0, tall + 0.4), 0.2, 1.1)]
-    # Rows of rooms that get shorter with every floor, behind balconies.
+                  beam("trim", (x + out * 0.5, -3.5, 0.0), (top + out * 0.5, -3.5, tall + 0.4), 0.2, 1.4)]
+    # Rows of rooms that get shorter with every floor, behind balconies. Seen from across the lake a metre is some three
+    # pixels, so what is to be made out is made that big: deep slabs, their shade, and a wall out between every third room.
     for floor in range(16):
         z = 3.0 + floor * 3.6
         share = (z + 2.0) / tall
         x0, x1 = left + (top - left) * share + 2.5, right + (top - right) * share - 2.5
-        x = x0
+        x, room = x0, 0
         while x + 2.2 <= x1:
-            parts += [box("window", x, x + 2.2, -0.1, 0.0, z, z + 2.0), box("trim", x + 1.05, x + 1.15, -0.16, -0.1, z, z + 2.0),
-                      box("light", x + 2.6, x + 2.9, -1.4, 0.0, z - 1.0, z + 2.4)]
-            x += 3.4
+            parts += [box("window", x, x + 2.2, -0.1, 0.0, z, z + 2.0), box("trim", x + 1.05, x + 1.15, -0.16, -0.1, z, z + 2.0)]
+            if room % 3 == 2:
+                parts.append(box("light", x + 2.4, x + 3.2, -3.0, 0.0, z - 1.4, z + 2.2))
+            x, room = x + 3.4, room + 1
         if x > x0 and floor:
-            parts += [box("light", x0 - 0.5, x - 0.7, -1.6, 0.0, z - 1.25, z - 1.0), box("wood", x0 - 0.5, x - 0.7, -1.62, -1.5, z - 1.0, z - 0.1)]
+            parts += [box("trim", x0 - 0.5, x - 0.7, -2.6, 0.0, z - 1.4, z - 0.8), box("wood", x0 - 0.5, x - 0.7, -2.62, -2.4, z - 0.8, z + 0.1)]
+    # Dormers in the long roof, and on its ridge the chimneys and the head of the lift.
+    for row, z in enumerate((10.0, 22.0, 34.0)):
+        x = right + (top - right) * z / tall
+        for i in range(4 - row // 2):
+            y = 7.0 + 12.0 * i + 3.0 * row
+            parts += [box("wood", x - 1.0, x + 3.6, y - 2.4, y + 2.4, z, z + 3.4), box("window", x + 3.6, x + 3.7, y - 1.9, y + 1.9, z + 0.7, z + 2.8),
+                      box("trim", x - 2.4, x + 4.4, y - 2.9, y + 2.9, z + 3.4, z + 4.1)]
+    parts += [box("light", top - 4.0, top + 4.0, 16.0, 26.0, tall - 9.0, tall + 3.0), box("slate", top - 4.6, top + 4.6, 15.4, 26.6, tall + 3.0, tall + 4.0)]
+    parts += [box("stone", top - 1.2, top + 1.2, y, y + 2.4, tall - 4.0, tall + 2.6) for y in (36.0, 47.0)]
     return parts
 
 
 def ski_jump(height, run):
     """A jumping hill: the tower and the ramp that comes down from it towards the right."""
     top, lip = (0.0, 0.0, height), (run, -0.3 * run, 0.28 * height)
-    parts = [box("light", -1.6, 1.6, -2.0, 2.0, 0.0, height), box("light", -3.4, -2.4, -1.0, 1.0, 0.0, height),
+    parts = [box("light", -1.6, 1.6, -2.0, 2.0, 0.0, height), box("light", -3.6, -1.6, -1.2, 1.2, 0.0, height),
              box("light", -4.2, 4.2, -3.6, 3.6, height, height + 0.5), box("wood", -3.6, 3.6, -3.0, 3.0, height + 0.5, height + 1.6),
              box("window", -3.4, 3.4, -2.8, 2.8, height + 1.6, height + 3.4), box("slate", -4.4, 4.4, -3.8, 3.8, height + 3.4, height + 4.0)]
     at = [(top[0] + run * u, top[1] - 0.3 * run * u, height - 0.72 * height * u - 0.40 * height * u * (1 - u)) for u in (i / 8 for i in range(9))]
     for a, b in zip(at, at[1:]):
-        # The track, its railing and the truss below.
+        # The track and the truss below, grey and stout: thin white rails would only flicker through the trees.
         low = [(p[0], p[1], p[2] - 2.6) for p in (a, b)]
-        parts += [beam("light", a, b, 4.4, 0.4), beam("trim", (a[0], a[1], a[2] + 1.0), (b[0], b[1], b[2] + 1.0), 4.4, 0.18),
-                  beam("light", *low, 0.7, 0.4), beam("light", low[0], b, 0.5, 0.35)]
+        parts += [beam("stone", a, b, 4.4, 1.2), beam("stone", *low, 1.4, 0.9), beam("stone", low[0], b, 1.1, 0.8)]
     for i in (3, 6):
         x, y, z = at[i]
-        parts.append(box("light", x - 0.8, x + 0.8, y - 1.4, y + 1.4, -4.0, z))
+        parts.append(box("light", x - 1.2, x + 1.2, y - 1.4, y + 1.4, -4.0, z))
     return parts
 
 
@@ -350,123 +363,22 @@ def drum(role, cx, cy, radius, z0, z1, sides=96):
     return role, v, f + [tuple(range(sides, 2 * sides))]
 
 
-# Spiš Castle is traced from a photograph taken from the hills south-east of it: places are given as they appear in that
-# picture (639 pixels of it across, 425 down from its top at 72), and how many metres nearer (-) or farther (+) than
-# the middle of the castle they stand. Heights are above the sea, as the camera looks level from EYE.
-SPIS_AWAY, SPIS_EYE, SPIS_BEARING = 600.0, 625.0, 310.0
-
-
-def spis_at(across, down, deep):
-    wide = (SPIS_AWAY + deep) * 2 * math.tan(math.radians(13.5))
-    return ((across - 29) / 639 - 0.5) * wide, deep, SPIS_EYE + (0.5 - (down - 72) / 425) * wide / 1.6
-
-
-def ruin(points, thick, seed, holes=0.0):
-    """A broken wall through points of the photograph: (across, top, foot, deep)."""
-    random = Random(seed)
-    parts = []
-    for first, second in zip(points, points[1:]):
-        top0, top1 = spis_at(first[0], first[1], first[3]), spis_at(second[0], second[1], second[3])
-        low0, low1 = spis_at(first[0], first[2], first[3])[2], spis_at(second[0], second[2], second[3])[2]
-        long = math.hypot(top1[0] - top0[0], top1[1] - top0[1])
-        count = max(round(long / 0.8), 1)
-        crest, gap = 0.0, 0
-        for i in range(count):
-            a, b = i / count, (i + 1) / count
-            start, end = ([p + (q - p) * t for p, q in zip(top0, top1)] for t in (a, b))
-            low = low0 + (low1 - low0) * a - 12.0      # sunk into the ground
-            # Stone by stone the weather has eaten the top away, and here and there a whole piece of it fell.
-            last, crest = crest, 0.90 * crest + random.uniform(-0.42, 0.36) - (random.uniform(0.8, 2.2) if random.random() < 0.03 else 0)
-            # Neither its top nor its two edges are level.
-            tops = [level + max(c, -3.5) for level, c in ((start[2], last), (end[2], crest))]
-            hole = None
-            if i > gap and i < count - 1 and random.random() < 0.55 * holes:
-                gap, sill = i + random.choice((3, 5, 8)), min(tops) - random.choice((3.5, 3.6, 7.5, 11.5)) - random.uniform(1.3, 2.4)
-                if sill > low + 8.0:
-                    hole = sill, sill + random.uniform(1.5, 2.4)
-            inward = -min(1.1, 0.3 * thick)
-            nx, ny = (thick / 2 * d / math.hypot(end[0] - start[0], end[1] - start[1]) for d in (end[1] - start[1], start[0] - end[0]))
-            blocks = [(low, tops, 0.0)]
-            if hole:
-                # Behind a window the wall goes on, dark, an arm's length further in. Its sill and lintel are cut stone.
-                sill, head = hole
-                blocks = [(low, (sill,) * 2, 0.0), (head, tops, 0.0), (sill, (head,) * 2, inward),
-                          (sill - 0.22, (sill,) * 2, 0.07), (head, (head + 0.32,) * 2, 0.05)]
-            for floor, roofs, out in blocks:
-                v = [(px + side * nx * (1 + out / (thick / 2)), py + side * ny * (1 + out / (thick / 2)), top + (random.uniform(-0.5, 0.1) if side > 0 and not out and roofs is tops else 0) if up else floor)
-                     for (px, py, _), top in ((start, roofs[0]), (end, roofs[1])) for side in (-1, 1) for up in (0, 1)]
-                parts.append(("dark" if out < 0 else "light" if out else "lime", v, [(2, 3, 7, 6), (0, 4, 5, 1), (1, 5, 7, 3), (0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4)]))
-        if first is not points[0]:
-            # Two straight walls leave a wedge open where they meet at an angle.
-            parts.append(drum("lime", top0[0], top0[1], thick / 2, low0 - 12.0, top0[2] - 0.6))
-    return parts
-
-
-def shell_of(points, thick, seed, holes):
-    """A palace without its roof and floors: two thin walls and what closes them at the ends."""
-    apart = thick / 2 - 0.9
-    front, back = ([(across, top, foot, deep + side * apart) for across, top, foot, deep in points] for side in (-1, 1))
-    parts = ruin(front, 1.8, seed, holes) + ruin(back, 1.8, seed + 50, holes)
-    for number, end in enumerate((0, -1)):
-        parts += ruin([front[end], back[end]], 1.8, seed + 60 + number, holes)
-    return parts
-
-
-def crown(x, y, radius, foot, top, count=16):
-    """Merlons round the top of a tower."""
-    parts = []
-    for i in range(count):
-        turns = [math.tau * (i + share) / count for share in (0.0, 0.31, 0.62)]
-        v = [(x + r * math.cos(a), y + r * math.sin(a), z) for a in turns for r in (radius - 0.8, radius) for z in (foot, top)]
-        parts.append(("lime", v, [face for k in (0, 4) for face in ((k + 2, k + 6, k + 7, k + 3), (k + 1, k + 5, k + 4, k), (k + 1, k + 3, k + 7, k + 5))]
-                      + [(0, 2, 3, 1), (8, 9, 11, 10)]))
-    return parts
-
-
-def spis():
-    parts = []
-    # The wall of the great courtyard comes toward the camera down the slope to the left.
-    parts += ruin([(10, 368, 404, -150), (75, 361, 390, -125), (170, 344, 368, -85), (213, 326, 346, -40),
-                   (226, 314, 342, -24)], 2.5, 1)
-    # The long wall below the rock, the bastion before it, the gate.
-    parts += ruin([(155, 314, 342, -26), (225, 312, 342, -26), (300, 313, 344, -28)], 3.0, 2, 0.15)
-    parts += ruin([(300, 321, 347, -40), (336, 322, 349, -46), (384, 318, 343, -28), (388, 326, 343, -12)], 3.0, 3, 0.2)
-    parts += shell_of([(281, 293, 318, -24), (312, 291, 318, -24)], 8.0, 4, 0.6)
-    x, y, z = spis_at(161, 336, -28)
-    parts.append(drum("lime", x, y, 3.2, z - 18, z))
-    # The west end of the upper castle and its round bastion.
-    parts += shell_of([(245, 262, 294, -2), (272, 260, 292, -8), (298, 268, 292, -8)], 5.0, 5, 0.7)
-    x, y, z = spis_at(258, 259, -2)
-    parts.append(drum("lime", x, y, 6.5, z - 26, z))
-    # The palaces, front and back.
-    parts += shell_of([(290, 242, 288, 2), (297, 226, 288, 6), (312, 219, 288, 8), (346, 222, 288, 10)], 9.0, 6, 0.9)
-    parts += shell_of([(376, 236, 288, 12), (396, 234, 288, 8), (400, 223, 288, 8), (432, 224, 290, 8),
-                   (436, 250, 292, 2), (448, 248, 294, 2), (452, 232, 300, 8), (464, 236, 304, 14)], 8.0, 7, 0.9)
-    parts += ruin([(298, 258, 292, -12), (330, 250, 292, -14), (350, 262, 292, -10)], 4.0, 8, 0.7)
-    parts += ruin([(362, 249, 290, -6), (398, 256, 290, -8), (428, 252, 292, -4), (446, 270, 298, 0)], 4.0, 9, 0.7)
-    # The great round tower with its crown.
-    x, y, top = spis_at(361.5, 189, 6)
-    radius = spis_at(374.0, 189, 6)[0] - x
-    parts += [drum("lime", x, y, radius, top - 70, top - 2.2), drum("lime", x, y, radius * 1.08, top - 2.2, top - 0.9), *crown(x, y, radius * 1.08, top - 0.9, top + 0.5)]
-    parts.append(box("dark", x - 0.6, x + 0.6, y - radius * 1.02, y - radius * 0.9, top - 9, top - 7))
-    # Thorn and juniper have the slopes, thickest below the walls.
-    random = Random(10)
-    thickets = [(random.uniform(-150, 125), random.choice((random.gauss(-52, 9), random.uniform(-190, -45))), random.uniform(2, 9)) for _ in range(34)]
-    parts.append(("shrub", [(random.gauss(x, wide), random.gauss(y, 0.7 * wide), 0.6 + 2.8 * random.random() ** 2)
-                            for x, y, wide in thickets for _ in range(random.randint(2, 16))], []))
-    return [(SPIS_BEARING, SPIS_AWAY, 0.0, parts, 0.0)]
+def spis_castle():
+    return [(spis.BEARING, spis.AWAY, 0.0, spis.castle(), 0.0)]
 
 
 # Ground that the elevation data is too coarse for, or has the castle itself in: strips from one place of the
-# photograph to another (across, down, deep), the half width of their level top, how far their sides reach, and
+# photograph to another (across, down, deep, see spis.py), the half width of their level top, how far their sides reach, and
 # whether they are bare rock.
 GROUND = {
     "spis": [
         ((10, 404, -150), (170, 368, -85), 5.0, 70.0, False),
         ((170, 368, -85), (226, 343, -24), 5.0, 50.0, False),
         ((160, 344, -24), (390, 345, -26), 9.0, 55.0, False),
-        # The white rock of the upper castle, steep on all sides, and the crags that stand out of it.
-        ((256, 290, 6), (450, 290, 8), 15.0, 17.0, True),
+        # The white rock of the upper castle, steep on all sides but for the slope below the palace, and the crags that
+        # stand out of it.
+        ((276, 290, 6), (450, 290, 8), 15.0, 17.0, True),
+        ((376, 275, -12), (416, 284, -3), 3.0, 28.0, False),
         ((318, 303, -10), (356, 303, -10), 6.0, 13.0, True),
         ((236, 318, -4), (262, 294, 0), 4.0, 12.0, True),
         ((420, 292, -4), (462, 298, 6), 5.0, 14.0, True),
@@ -476,11 +388,11 @@ GROUND = {
 
 def ground(name):
     """The strips as ((east, north, height), (east, north, height), top, side, rocky), from the camera."""
-    ahead = math.sin(math.radians(SPIS_BEARING)), math.cos(math.radians(SPIS_BEARING))
+    ahead = math.sin(math.radians(spis.BEARING)), math.cos(math.radians(spis.BEARING))
 
     def world(place):
-        x, deep, z = spis_at(*place)
-        away = SPIS_AWAY + deep
+        x, deep, z = spis.spis_at(*place)
+        away = spis.AWAY + deep
         return ahead[0] * away + ahead[1] * x, ahead[1] * away - ahead[0] * x, z
 
     return [(world(a), world(b), *rest) for a, b, *rest in GROUND.get(name, [])]
@@ -491,6 +403,7 @@ def ground(name):
 # the next one across and down, the shift of each row to the left and the slope of the rows. "glows" are soft lights:
 # place and radius in picture coordinates (from the bottom left) and colour.
 LIGHTS = {
+    "spis": {"vigil": [0.52, 0.58, 0.19, 0.2]},
     "fuji": {"glows": [[0.205, 0.3, 0.085, 0.24, 0.085, 0.032, 0.012]]},
     # The floodlit church with its shine on the water, and the castle.
     "bled": {"vigil": [0.603, 0.385, 0.034, 0.055], "glows": [[0.599, 0.385, 0.022, 0.04, 0.11, 0.062, 0.018], [0.599, 0.33, 0.02, 0.04, 0.035, 0.02, 0.006], [0.385, 0.636, 0.032, 0.028, 0.1, 0.056, 0.016]]},
@@ -812,6 +725,13 @@ def cottage(long, deep, walls, roof, seed=1):
     return lift(parts, 1.0) + [tufts(seed, [(-x, -y), (0.05 * long, -y)], 2.0), tufts(seed + 1, [(0.25 * long, -y), (x, -y), (x, y)], 2.0)] + garden(Random(seed), long, deep, 9, 0.9, 2.6)
 
 
+def sheep():
+    """A grazing sheep, side on along x: a woolly body, the dark head down at the grass."""
+    body = loft("light", [(0, 0, 0.45, 0.20, 0.42), (0, 0, 0.68, 0.33, 0.56), (0, 0, 0.68, 0.34, 0.88), (0, 0, 0.46, 0.22, 1.05)], 12)
+    head = loft("dark", [(x, 0, 0.17, 0.12, z) for x, z in ((0.88, 0.22), (0.80, 0.42), (0.64, 0.68))], 8)
+    return [body, head] + [box("dark", x - 0.06, x + 0.06, y - 0.06, y + 0.06, -0.1, 0.5) for x in (-0.42, 0.42) for y in (-0.18, 0.18)]
+
+
 def kinderdijk():
     """Two rows of mills along the canal, all turned to the same wind, with the millers' houses."""
     def stand(ahead, aside, parts, facing=None, yaw=0.0):
@@ -823,6 +743,9 @@ def kinderdijk():
         (520, -78, 1.0), (640, -80, 1.02), (770, -79, 1.0), (910, -80, 0.98))]
     found += [stand(150, 66, cottage(11, 6.5, 2.9, 3.6, 1), yaw=-38), stand(262, 68, cottage(10, 6.0, 2.8, 3.4, 2), yaw=30),
               stand(366, 66, cottage(12, 6.5, 3.0, 3.6, 3), yaw=-30), stand(575, -92, cottage(12, 7.0, 3.0, 3.6, 4), yaw=20)]
+    # A small flock on the near pastures, and two up on the dyke.
+    found += [stand(ahead, aside, lift(sheep(), 1.0), yaw=turn) for ahead, aside, turn in (
+        (104, -15, 20), (111, -20, 165), (123, -14, -10), (160, -28, 195), (171, -31, 35), (176, -24, 150), (268, -34, 5), (271, -52, 170))]
     return found
 
 
@@ -973,7 +896,8 @@ def westerheversand():
         parts = house(15.0, 9.0, 3.6, 4.6, 5, "brick", "tile", size=(1.05, 1.45), panes=(2, 3), door=2, chimneys=2, leaf="green")
         parts += [tufts(20 + side, [(-7.7, 4.0), (-7.7, -4.8), (-0.8, -4.8)], 1.6), tufts(30 + side, [(0.8, -4.8), (7.7, -4.8), (7.7, 4.0)], 1.6)]
         parts += garden(Random(40 + side), 15.0, 9.0, 8, 1.0, 2.6)
-        found.append(stand(1.0, side * 17.0, parts, 6.0))
+        # A little before the tower, or its shadow cuts into the roof of one of them under the low winter sun.
+        found.append(stand(-2.5, side * 17.0, parts, 6.0))
     return found
 
 
@@ -1056,6 +980,73 @@ CASTLE = (472, 8, 20, 32.0, 16.0)
 CREST = ((-150, -4, 826), (0, 0, 830), (70, 8, 828), (150, -6, 833), (260, -30, 829), (380, -18, 838), (470, 6, 854), (560, 30, 846), (800, 90, 712), (1200, 140, 700))
 
 
+def consuegra_castle():
+    """Curtain walls and round towers about a square keep, restored only in part, on a crag of dark rock."""
+    def front(line, way, across, up):
+        return int(np.argmin(np.abs(line[:, 0] - across) + 1e3 * (way[:, 1] > -0.3))), up
+
+    def wall(line, thick, seed, openings=(), **more):
+        return spis.masonry(line, thick, seed, openings, sight=front, role="ochre", **more)
+
+    def run(points, high, bend=0.4):
+        return spis.lay(np.array([(x, y, high, 0.0) for x, y in points], float), bend)
+
+    def square(x0, x1, y0, y1, high, seed, openings=()):
+        mid = (x0 + x1) / 2
+        line = run([(mid, y1), (x0, y1), (x0, y0), (x1, y0), (x1, y1), (mid, y1)], high)
+        return wall(line, 1.4, seed, openings, lean=0.03, slots=2.4, worn=0.5)
+
+    def tower(x, y, high, radius, seed, openings=()):
+        turns = np.linspace(0.5 * math.pi, 2.5 * math.pi, int(math.tau * radius / spis.CELL) + 1)
+        line = np.column_stack([x + radius * np.cos(turns), y + radius * np.sin(turns), np.full(turns.shape, high), np.zeros(turns.shape)])
+        return wall(line, 1.2, seed, openings, lean=0.07, slots=2.0, worn=0.45)
+
+    def slit(across, up):
+        return (across, up, 0.7, 1.9, "dark")
+
+    # The outer wall, low and half fallen, with a bastion at either end.
+    parts = wall(run([(-33, -11), (-19, -15), (1, -13.5), (20, -15.5), (32, -10)], 3.8, 1.0), 1.6, 40, slots=2.6, worn=1.5)
+    parts += tower(-33, -11, 5.0, 2.6, 41) + tower(32, -10, 5.5, 2.8, 42)
+    parts += wall(run([(-24, -8), (24, -8)], 11.0), 2.4, 43, [(-14, 2.4, 2.4, 4.6, "dark", "arch"), slit(-7.2, 7.2), slit(7.6, 7.2), slit(14.5, 7.2)], slots=2.5, worn=0.7)
+    parts += wall(run([(-24, 8), (-24, -8)], 10.0), 2.0, 44) + wall(run([(24, -8), (24, 8)], 10.0), 2.0, 45)
+    parts += square(-27, -18, -10, -1, 14.0, 46, [slit(-22.5, 9.0)])
+    parts += square(-9, 9, -6, 7, 18.5, 47, [slit(-4.0, 14.5), slit(4.0, 14.5), (0.0, 12.6, 1.3, 2.2, "dark", "arch")])
+    parts += tower(-9, -6, 20.5, 2.0, 48) + tower(9, -6, 20.5, 2.0, 49)
+    for x, y, high, radius, seed in ((-24, -8, 13.0, 4.4, 50), (24, -8, 14.0, 4.8, 51), (24, 8, 13.0, 4.4, 52), (-2, -9, 15.0, 3.6, 53), (10, 5, 23.0, 4.2, 54)):
+        parts += tower(x, y, high, radius, seed, [slit(x - 0.4 * radius, 0.45 * high), slit(x + 0.5 * radius, 0.72 * high)])
+    # Rock breaks out of the slope under its walls, and scrub holds on to it.
+    for points, seed in (([(-39, 5), (-37, -13), (-22, -18.5), (-12, -17)], 61), ([(-4, -18), (10, -20), (24, -18), (36, -15), (41, -2), (39, 16)], 62)):
+        line = spis.lay(np.array([(x, y, -0.6, -11.0) for x, y in points], float), 2.0)
+        parts.append(spis.scarp(line, seed, 0.6, 7.0, 0.8, "quartzite"))
+    return parts
+
+
+def boulder(radius, high, seed):
+    """A knob of the ridge's own rock standing out of the grass."""
+    turns = np.linspace(0.5 * math.pi, 2.5 * math.pi, int(math.tau * radius / spis.CELL) + 1)
+    line = np.column_stack([radius * np.cos(turns), 0.7 * radius * np.sin(turns), np.full(turns.shape, 1.0 + high), np.full(turns.shape, 1.0)])
+    return spis.scarp(line, seed, 0.25, 0.7 * radius, 0.35, "quartzite")
+
+
+def scree(random):
+    """Boulders and thorny scrub in patches down both flanks of the ridge, where nobody mows between them."""
+    at, to_right, _ = zip(*CREST)
+
+    def places(count, near, far, patch):
+        while count:
+            ahead, off = random.uniform(30, 490), random.choice((-1, 1)) * random.uniform(near, far)
+            if spis.rough(off / 13, ahead / 17, patch, 2) > 0.15:
+                count -= 1
+                yield ahead, float(np.interp(ahead, at, to_right)) + off
+
+    found = []
+    for i, (ahead, aside) in enumerate(places(90, 9, 75, 71)):
+        radius = random.uniform(0.8, 2.6)
+        found.append(on_bearing(150.0, ahead, aside, [boulder(radius, radius * random.uniform(0.4, 0.8), 100 + i)], random.uniform(-60, 60)))
+    bushes = [(aside, ahead - 200.0, random.uniform(0.35, 1.3)) for ahead, aside in places(1500, 7, 80, 72)]
+    return found + [on_bearing(150.0, 200.0, 0.0, [("shrub", bushes, [])])]
+
+
 def consuegra():
     """White mills in a file along the ridge, the castle at its end and the town below."""
     def stand(ahead, aside, parts, yaw=0.0):
@@ -1063,38 +1054,8 @@ def consuegra():
 
     found = [stand(ahead, aside, round_mill(), yaw) for ahead, aside, yaw in (
         (62, 13, 34), (112, -9, 26), (160, 3, 40), (214, -30, 30), (268, -26, 36), (322, -27, 28))]
-    # The castle: a long wall with round towers and the keep, its crown broken by the years.
-    random = Random(12)
-
-    def broken(role, x0, x1, y0, y1, high, step=1.6, bite=1.1):
-        """The top of a wall, of which every piece has lost another share."""
-        crest, out = 0.0, []
-        for i in range(round((x1 - x0) / step)):
-            crest = 0.6 * crest + random.uniform(-bite, 0.35 * bite)
-            out.append(box(role, x0 + i * step, x0 + (i + 1) * step, y0, y1, high - 4.0, high + max(crest, -3.0)))
-        return out
-
-    def tower(x, y, high, radius=5.0):
-        """A round tower on a spreading foot, with what is left of its battlements."""
-        rings = [(radius + 1.6, -9.0), (radius + 1.0, -5.0), (radius + 0.25, 1.5), (radius, high)]
-        slits = [(turn, 0.45, z, z + 1.7, "dark") for turn, z in ((-20, 0.45 * high), (30, 0.7 * high)) if high > 9]
-        out = [(role, [(a + x, b + y, c) for a, b, c in v], f) for role, v, f in shell("ochre", rings, slits, 64, deep=0.7)]
-        out.append(loft("ochre", [(x, y, radius + 0.02, radius + 0.02, high - 1.6), (x, y, radius + 0.3, radius + 0.3, high - 1.3), (x, y, radius + 0.3, radius + 0.3, high - 0.1)], 64))
-        for i in range(14):
-            a = math.tau * i / 14
-            if random.random() < 0.7:
-                bx, by, w = x + (radius - 0.15) * math.cos(a), y + (radius - 0.15) * math.sin(a), 0.65
-                out.append(box("ochre", bx - w, bx + w, by - w, by + w, high - 0.4, high + random.uniform(0.4, 1.5)))
-        return out
-
-    slots = [(x, x + 0.7, 6.0, 7.8) for x in (-14.0, -7.5, 8.0, 14.5)]
-    castle = [pierced("ochre", -24, 24, -9.0, 9.0, -8.0, slots, 0.8), box("ochre", -24, 24, -7.1, 8, -9.0, 9.0), box("ochre", -9, 9, -7, 7, 9.0, 16.0),
-              box("ochre", -26, -18, -10, -1, -9.0, 12.0)]
-    castle += [box("dark", a, b, -7.2, -7.12, low, high) for a, b, low, high in slots]
-    castle += broken("ochre", -24, 24, -8.0, -6.6, 11.0) + broken("ochre", -9, 9, -7.0, -5.8, 19.0) + broken("ochre", -26, -18, -10.0, -8.8, 15.0)
-    for x, y, high in ((-24, -8, 13.0), (24, -8, 14.0), (24, 8, 13.0), (-2, -9, 15.0), (10, 5, 23.0)):
-        castle += tower(x, y, high)
-    found.append(stand(*CASTLE[:2], castle, CASTLE[2]))
+    found += scree(Random(12))
+    found.append(stand(*CASTLE[:2], consuegra_castle(), CASTLE[2]))
     for bearing, away, radius, seed in ((128.0, 590.0, 150.0, 21), (112.0, 850.0, 210.0, 22), (176.0, 900.0, 150.0, 23)):
         found += pueblo(bearing, away, radius, seed)
     return found
@@ -1149,6 +1110,6 @@ SNOW_RISE = {"fuji": 1400, "matterhorn": 500, "kinderdijk": -700, "portlandhead"
 # Islands of the views: where, half the length east to west and north to south, and the height, in metres.
 ISLANDS = {"bled": (46.36194, 14.09000, 82.0, 60.0, 10.0)}
 
-VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk, "portlandhead": portlandhead,
+VIEWS = {"strbskepleso": strbskepleso, "milesovka": milesovka, "spis": spis_castle, "bled": bled, "fuji": fuji, "kinderdijk": kinderdijk, "portlandhead": portlandhead,
          "westerheversand": westerheversand, "consuegra": consuegra, "plitvice": lambda: plitvice.view(box), "vratno": vratno,
          "oirase": oirase.view}

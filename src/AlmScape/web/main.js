@@ -224,6 +224,12 @@ function upload(images, formats, firstUnit, wrap = gl.CLAMP_TO_EDGE) {
 function showView() {
   textures.forEach(texture => gl.deleteTexture(texture));
   textures = [...upload(pictures.slice(0, 4), ['RGB', 'RGB', 'RGB', 'RGB'], 0), ...upload(pictures.slice(4), ['RGB', 'RGB', 'RGB'], PAINT_UNIT)];
+  // The land mirrored in the water is blurred mostly down the picture: four samples along that keep its shape across.
+  const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (anisotropy) {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  }
 }
 
 /** Fetches a sheet of sprites, once. Without it the view shows no trees. */
@@ -454,6 +460,7 @@ function draw(now) {
     uStorm: weather.storm,
     uFields: camera.fields ? 1 : 0,
     uFalls: camera.falls ? 1 : 0,
+    uCrags: camera.crags ? 1 : 0,
     uStream: camera.flow ? 1 : 0,
     uReeds: camera.reeds ?? 0,
     uWind: wind,
