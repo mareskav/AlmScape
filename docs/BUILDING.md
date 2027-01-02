@@ -101,3 +101,20 @@ py scene/stars.py hygdata_v40.csv.gz
 
 Oirase and the Plitvice Lakes are not offered yet. An empty file named `debug` in `%LOCALAPPDATA%\AlmScape` shows them
 after a restart of the program.
+
+## Microsoft Store package
+
+`installer/msix.ps1` makes `dist/msix-<arch>/` and, where the Windows SDK's `makeappx.exe` is, an `.msix` from it. The
+Store signs the package, so no certificate is needed. To try the folder without signing (Developer Mode on, the
+installed program closed):
+
+```powershell
+./installer/msix.ps1 -Runtime win-arm64
+Add-AppxPackage -Register dist/msix-arm64/AppxManifest.xml
+```
+
+For an upload, set the repository variables `STORE_NAME`, `STORE_PUBLISHER` and `STORE_PUBLISHER_NAME` to the values
+under *Product identity* in Partner Center, run the **store** workflow and upload both packages from its artifact.
+
+Run from the package, the program keeps its data in the package's own folder (taking the installed program's settings
+over on the first start), starts with Windows through the package's startup task and leaves updates to the Store.

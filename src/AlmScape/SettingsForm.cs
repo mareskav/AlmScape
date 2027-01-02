@@ -145,6 +145,7 @@ internal sealed partial class SettingsForm : Form
             warningsSaid = _warnings.Said,
             checkForUpdates = _settings.CheckForUpdates,
             autoUpdate = _settings.AutoUpdate,
+            canCheck = UpdateService.CanCheck,
             canInstall = UpdateService.CanInstall,
             canReport = _reports.Available,
             reports = _reports.Allowed,

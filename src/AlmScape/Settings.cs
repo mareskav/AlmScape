@@ -129,8 +129,13 @@ internal sealed partial class Settings
 
     public string ViewFor(string monitor) => MonitorViews.GetValueOrDefault(monitor, View);
 
-    public static readonly string Folder = Path.Combine(
+    private static readonly string Unpackaged = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlmScape");
+
+    // A package's writes to AppData are redirected where Notepad, say, does not look; its own folder is a real one.
+    public static readonly string Folder = Package.Is
+        ? Windows.Storage.ApplicationData.Current.LocalFolder.Path
+        : Unpackaged;
 
     public static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
@@ -151,6 +156,9 @@ internal sealed partial class Settings
     public static Settings Load()
     {
         Directory.CreateDirectory(Folder);
+        // Somebody coming from the installed copy keeps their choices.
+        var before = Path.Combine(Unpackaged, "settings.json");
+        if (Package.Is && !File.Exists(FilePath) && File.Exists(before)) File.Copy(before, FilePath);
         var settings = new Settings { FirstRun = !File.Exists(FilePath) };
         if (settings.FirstRun) settings.Save();
         else settings.Refresh();

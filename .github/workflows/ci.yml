@@ -21,6 +21,9 @@ jobs:
       - run: choco install innosetup --no-progress -y
       - run: ./build.ps1 -Installer
         shell: pwsh
+      # That the Store package still packs.
+      - run: ./installer/msix.ps1 -Runtime win-x64
+        shell: pwsh
       - name: Install and uninstall silently
         timeout-minutes: 10
         shell: pwsh

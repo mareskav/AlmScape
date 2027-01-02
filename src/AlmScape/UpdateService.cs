@@ -60,6 +60,9 @@ internal sealed class UpdateService(Settings settings)
     /// <summary>The user has asked for this install, so it does not wait for the settings window to close.</summary>
     public bool Requested { get; private set; }
 
+    /// <summary>The Store updates its own copy, which must not send anybody to another one.</summary>
+    public static bool CanCheck => !Package.Is;
+
     /// <summary>Asks now, also with the daily check switched off. False if GitHub could not be asked.</summary>
     public Task<bool> CheckNowAsync()
     {
@@ -85,6 +88,7 @@ internal sealed class UpdateService(Settings settings)
 
     public void Tick()
     {
+        if (!CanCheck) return;
         if (!settings.CheckForUpdates)
         {
             if (!_byHand) Newer = Ready = null;

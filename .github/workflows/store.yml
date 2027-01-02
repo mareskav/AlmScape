@@ -1,0 +1,30 @@
+# Run by hand: builds the Microsoft Store packages to upload to Partner Center. See docs/BUILDING.md.
+name: store
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    env:
+      ReportsUrl: ${{ vars.REPORTS_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ./installer/msix.ps1 -Name $env:STORE_NAME -Publisher $env:STORE_PUBLISHER -PublisherName $env:STORE_PUBLISHER_NAME
+        shell: pwsh
+        env:
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-packages
+          path: dist/*.msix
+          if-no-files-found: error
