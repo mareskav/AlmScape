@@ -957,10 +957,10 @@ vec4 land(vec2 t, vec2 dx, vec2 dy, float day, float dusk) {
       // The tide line: a broken band of weed and rubbish where the last high water reached.
       float line = 0.62 + 1.2 * uSea.x * uSea.z + 0.16 * (noise(vec2(place.y * 0.23, 3.0)) - 0.5);
       float band = smoothstep(0.11, 0.025, abs(above - line));
-      // Shreds, not puddles: grains of several sizes, thicker here and gone there.
-      float shreds = 0.35 * noise(at * 3.5) + 0.35 * noise(at * 11.0) + 0.30 * noise(place * vec2(34.0, 19.0));
-      float clumps = smoothstep(0.49, 0.58, shreds) * smoothstep(0.08, 0.45, noise(vec2(place.y * 0.5, 11.0)));
-      albedo = mix(albedo, vec3(0.075, 0.068, 0.030) * (0.5 + noise(at * 23.0)), 0.85 * close_ * band * clumps);
+      // Shreds, not puddles: mostly the finest grain, for coarser noise gathers into dark blotches on the pale sand.
+      float shreds = 0.15 * noise(at * 3.5) + 0.35 * noise(at * 11.0) + 0.50 * noise(place * vec2(34.0, 19.0));
+      float clumps = smoothstep(0.56, 0.70, shreds) * smoothstep(0.08, 0.45, noise(vec2(place.y * 0.5, 11.0)));
+      albedo = mix(albedo, vec3(0.17, 0.135, 0.07) * (0.6 + 0.8 * noise(at * 23.0)), 0.6 * close_ * band * clumps);
       albedo = mix(albedo, vec3(0.28, 0.22, 0.14), 0.5 * close_ * smoothstep(0.18, 0.0, abs(above - line)) * smoothstep(0.55, 0.75, noise(at * 7.0 + 31.0)));
     }
   }
@@ -1319,7 +1319,7 @@ float shelf(vec2 t, float depth) {
 
 // Metres from the shore at a place of the sea in the picture; land is the shore itself.
 float offshore(vec2 at) {
-  float depth = textureLod(uRelief, at, 0.0).g;
+  float depth = textureLod(uRelief, at, 3.0).g;
   return uSea.y * (1.0 - depth) * (1.0 - depth) * (1.0 - textureLod(uData, at, 0.0).b);
 }
 
@@ -1338,6 +1338,9 @@ vec3 lake(vec2 t, vec2 dx, vec2 dy, vec2 scale, float day, float dusk) {
   // Far out nothing throws a shadow, and there the pictures end.
   if (uTropic > 0.0) sunny = mix(sunny, smoothstep(0.0, 6.0, uSunAlt) * (1.0 - overcast()), smoothstep(500.0, 1100.0, away));
 
+  // The sea is wavy and bright enough to show the square blocks in which the picture of the depth was packed: foam, waves
+  // and the strength of the mirror all hang on it.
+  if (uSea.x > 0.0) depth = shelf(t, depth);
   float pixel = 2.0 * uTanHalf * dx.x * away;
   float crest = 0.0;
   vec4 wind = uSea.x > 0.0 ? swells(place, pixel / down, crest) : ripples(place, pixel / down);
